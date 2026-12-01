@@ -89,6 +89,21 @@ continue during AR startup or pauses. Heading recovery reuses the active route
 without restarting geographic progress. AR windows still require current session
 heading, tracking, an anchor and independent road-entry evidence.
 
+An A* floor ribbon also requires mapped walking geometry on the forward part
+of the route. A* carries walking access and source edge information with its
+route segments. The ribbon stops at the first span without qualifying evidence.
+Sidewalk tags on a roadway centerline cannot supply a separate walking line.
+An unsupported span uses the geographic maneuver card or 2D Map. The complete
+geographic route, measured progress, and arrival eligibility remain independent
+of this display limit. Mapped walking geometry still needs physical alignment
+checks and can contain temporary obstacles.
+
+The Camera maneuver card and route locator use the window applied to a
+compatible presented camera frame. A screen-relative locator can help point
+the phone toward the drawn route when it is outside the viewport. If the route
+is held or unavailable, the card uses geographic guidance and does not ask the
+user to follow invisible cyan geometry.
+
 A validated MLD replacement can carry its existing geographic-to-AR transform only
 with fresh paired GPS, the same session/tracking/world/heading frame, supported
 registration and consistent position. It retains road-entry status only when

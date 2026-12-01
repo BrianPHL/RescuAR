@@ -59,6 +59,7 @@ public partial class MyApplication
         {
             if (skipEvergineDraw)
             {
+                ARRouteRenderer.ExpireGuidanceDraw(drawGraphicsGeneration, Environment.TickCount64);
                 return;
             }
 
@@ -66,8 +67,8 @@ public partial class MyApplication
             // Bind it here so this draw cannot sample a disposed resize target.
             ARCameraBackgroundBehavior.ProcessDrawThreadWork(drawGraphicsGeneration);
 
-            ARCameraSpatialController.ProcessDrawThreadWork(
-                drawGraphicsGeneration);
+            var guidance = ARCameraSpatialController.ProcessDrawThreadWork(
+                drawGraphicsGeneration, camera.Metadata);
 
 #if RESCUAR_DIAGNOSTICS
             long profileRun = drawGraphicsGeneration > 0 ? ARPerformanceProfile.CurrentRun : 0;
@@ -83,6 +84,7 @@ public partial class MyApplication
                 ARPerformanceProfile.RecordPresentation(profileRun, camera.Metadata, now);
 #endif
                 ARCameraPresentationPolicy.RecordPresented(camera.Metadata, now);
+                ARRouteRenderer.CompleteGuidanceDraw(guidance, camera.Metadata, now);
             }
         }
         finally

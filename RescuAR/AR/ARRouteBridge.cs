@@ -72,7 +72,9 @@ public static class ARRouteBridge
             double.NaN,
         int sourceSegmentIndex =
             -1,
-        ARRoutePlacement placement = default)
+        ARRoutePlacement placement = default,
+        string? routeGeometryFingerprint = null,
+        long destinationVersion = 0)
     {
         ArgumentNullException.ThrowIfNull(
             points);
@@ -96,7 +98,10 @@ public static class ARRouteBridge
 
         lock (sync)
         {
-            if (current.Placement.HasSameOrigin(placement) && IsEquivalentPublication(
+            if (current.Placement.HasSameOrigin(placement) &&
+                current.DestinationVersion == destinationVersion &&
+                string.Equals(current.RouteGeometryFingerprint, routeGeometryFingerprint, StringComparison.Ordinal) &&
+                IsEquivalentPublication(
                     current,
                     points,
                     normalizedAlgorithm,
@@ -137,7 +142,7 @@ public static class ARRouteBridge
                         normalizedAlgorithm,
                         totalDistanceMeters,
                         copy,
-                        navigationState, placement);
+                         navigationState, placement, routeGeometryFingerprint, destinationVersion);
 
                 equivalentPublicationSuppressionCount =
                     0;
@@ -447,7 +452,9 @@ public static class ARRouteBridge
             double totalDistanceMeters,
             IReadOnlyList<ArHorizontalRoutePoint> points,
             RouteNavigationState navigationState,
-            ARRoutePlacement placement = default)
+            ARRoutePlacement placement = default,
+            string? routeGeometryFingerprint = null,
+            long destinationVersion = 0)
         {
             Version =
                 version;
@@ -470,6 +477,8 @@ public static class ARRouteBridge
             NavigationState =
                 navigationState;
             Placement = placement;
+            RouteGeometryFingerprint = routeGeometryFingerprint;
+            DestinationVersion = destinationVersion;
         }
 
         public long Version { get; }
@@ -480,6 +489,8 @@ public static class ARRouteBridge
         public IReadOnlyList<ArHorizontalRoutePoint> Points { get; }
         public RouteNavigationState NavigationState { get; }
         public ARRoutePlacement Placement { get; }
+        public string? RouteGeometryFingerprint { get; }
+        public long DestinationVersion { get; }
     }
 
     public readonly record struct RouteGeometryQualitySnapshot(

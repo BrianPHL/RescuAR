@@ -59,6 +59,9 @@ package must explicitly use `RescuArDiagnosticBuild=false` and be checked with
   leave the route active. A later qualified fix can enable a new confirmation.
 - Live tracked visual continuity is bounded by time, distance and frame/route
   ownership; it does not create geographic progress or arrival evidence.
+- A* floor guidance stops where mapped walking geometry ends. On unsupported
+  spans, the geographic card and 2D Map remain available. The Camera locator and
+  AR maneuver card use a compatible applied route and presented camera frame.
 - Network loss switches the controller label to `A-STAR · saved MLD path`,
   preserving the downloaded route and placement until a validated replacement.
   Saved geometry expires after five minutes; confirmed deviation/hazard can
@@ -177,6 +180,39 @@ It does not launch the app or change device settings. Use a new output directory
 for each trial.
 For a provider-controlled diagnostic trial, the retained device reliability report
 lists the launch override; record that override explicitly.
+
+## A* walking-line and camera guidance checks
+
+Use the same identified diagnostic APK on the Honor X9B and Galaxy A54. Keep
+the default Depth settings. Confirm the `A-STAR` provider and keep a matching
+screen recording and private field capture. Choose a safe route with a mapped
+footway or separate sidewalk, a corner, and a stretch of ordinary road or an
+unverified entrance. Include a marked crossing if one can be observed safely.
+
+1. Start on the mapped path. Once tracking and alignment qualify, expect cyan
+   on the mapped path. Compare it with visible landmarks. A sidewalk tag on a
+   roadway alone should leave the geographic card and 2D Map available.
+2. Approach the end of mapped walking geometry. Expect the ribbon and arrow
+   to stop at the boundary and drop out on the unsupported span. Verify the
+   geographic instructions continue, the app does not ask you to find cyan,
+   and 2D Map still shows the complete route. Resume on a later mapped footway
+   and expect cyan to return after normal qualification.
+3. From a safe stationary point, pan left and right across the path and turn
+   the phone back toward it. Expect a locator only when the drawable route is
+   off-screen. When cyan returns to view, expect the locator to disappear.
+   At the corner, check that the card does not direct you straight through a
+   visible turn. Repeat while moving slowly along the mapped path.
+4. Switch AR → 2D → AR and briefly interrupt tracking. Expect geographic
+   guidance while cyan is withheld. When the overlay returns, check for old
+   arrows, contradictory prompts, and skipped turns. Repeat one online MLD
+   trip to check guidance with the other provider.
+5. At the destination, check that proximity leaves the route active and that
+   **Keep guiding** does the same. Confirm only at the entrance. Expect the
+   completion screen to identify the result as user-confirmed.
+
+Record clip times for the first useful ribbon, boundary exit and re-entry,
+corner, and any cue or overlay mismatch. Collect the log bundle immediately
+after the trial with [the field collector](navigation-replay.md#collect-and-extract).
 
 ## Performance measurement
 

@@ -13,8 +13,11 @@ internal static class RouteDisplayProgressChecks
         RouteResult Route(string algorithm)
         {
             var a = C(0); var b = C(100); var c = C(100, 100);
-            return new(new[] { new RoutePoint(a, 0), new RoutePoint(b, a.DistanceTo(b)),
-                new RoutePoint(c, a.DistanceTo(b) + b.DistanceTo(c)) }, a.DistanceTo(b) + b.DistanceTo(c), algorithm);
+            double first = a.DistanceTo(b), total = first + b.DistanceTo(c);
+            RouteSegmentSource? Walkway(int edge) => algorithm == "AStar"
+                ? new RouteSegmentSource(edge, "progress-walkway-fixture", WalkingLineKind.MappedWalkway) : null;
+            return new(new[] { new RoutePoint(a, 0), new RoutePoint(b, first) { IncomingSegment = Walkway(1) },
+                new RoutePoint(c, total) { IncomingSegment = Walkway(2) } }, total, algorithm);
         }
         var previousGeneration = ARRenderGenerationBridge.Current;
         bool wasAccepting = ARRenderGenerationBridge.IsAcceptingFrames;
