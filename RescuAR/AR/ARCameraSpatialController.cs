@@ -688,8 +688,8 @@ public static class ARCameraSpatialController
                 : reason));
     }
 
-    public static void ProcessDrawThreadWork(
-        long drawGraphicsGeneration)
+    internal static ARRouteRenderer.PresentedGuidanceSnapshot ProcessDrawThreadWork(
+        long drawGraphicsGeneration, ARFrameMetadata cameraFrame)
     {
         Transform3D? camera;
         Camera3D? camera3D;
@@ -709,7 +709,7 @@ public static class ARCameraSpatialController
                 !ARRenderGenerationBridge.IsCurrentGraphics(
                     drawGraphicsGeneration))
             {
-                return;
+                return default;
             }
 
             camera =
@@ -749,7 +749,7 @@ public static class ARCameraSpatialController
             floodDepthRoot is null ||
             floodDepthRootTransform is null)
         {
-            return;
+            return default;
         }
 
         /*
@@ -772,25 +772,20 @@ public static class ARCameraSpatialController
         long rendererRouteVersion =
             ARRouteRenderer.AppliedRouteVersion;
 
-        ARFrameCoherencePolicy.TryGetSpatialFrameForCurrentCamera(
-            out ARCameraPoseBridge.SpatialSnapshot frame);
-
-        ARTrackingStateBridge.TrackingSnapshot trackingSnapshot =
-            ARTrackingStateBridge.Current;
-
         bool trackingValid =
-            frame.IsTracking &&
-            frame.Pose.IsTracking &&
-            trackingSnapshot.IsRenderableFor(
-                frame.Generation.SessionGeneration);
+            ARFrameCoherencePolicy.TryGetSpatialFrameForCurrentCamera(
+                out ARCameraPoseBridge.SpatialSnapshot frame);
 
         ARCameraPoseBridge.AnchorSnapshot anchor =
             frame.Anchor;
         ARRoutePlacement placement = ARRouteRenderer.AppliedPlacement;
         var mappedWindow = ARRouteBridge.Current;
-        if (MldGuidanceBridge.AppliesTo(mappedWindow))
-            routeRenderingAllowed = mappedWindow.Version == rendererRouteVersion &&
-                MldGuidanceBridge.CanRenderPath(mappedWindow, frame, NavigationDestinationBridge.Current.Version);
+        long destinationVersion = NavigationDestinationBridge.Current.Version;
+        bool currentWindow = mappedWindow.Version == rendererRouteVersion &&
+            (mappedWindow.DestinationVersion == 0 || mappedWindow.DestinationVersion == destinationVersion);
+        routeRenderingAllowed = currentWindow && (MldGuidanceBridge.AppliesTo(mappedWindow)
+            ? MldGuidanceBridge.CanRenderPath(mappedWindow, frame, destinationVersion)
+            : routeRenderingAllowed);
 
         if (anchor.IsAvailable &&
             anchor.ReferenceGeneration != appliedGroundReferenceGeneration)
@@ -1075,6 +1070,18 @@ public static class ARCameraSpatialController
                 frame);
         }
 
+        // Monitoring can advance the world frame during this draw. Suppress
+        // every spatial overlay until the camera supplies a pose for it.
+        if (trackingValid && !ARCameraPoseBridge.IsCurrentTrackingFrame(frame))
+        {
+            trackingValid = false;
+            frame = frame.AsUnavailable("Tracking or world frame changed during draw.");
+            anchor = frame.Anchor;
+            routeGroundHeightPlausible = false;
+            capsule.IsEnabled = false;
+            floodDepthRoot.IsEnabled = false;
+        }
+
         bool routeAlignmentCorrectionPending;
 
         lock (sync)
@@ -1209,6 +1216,9 @@ public static class ARCameraSpatialController
                 frame);
         }
         ARRouteRenderer.PublishVisibility(route.IsEnabled, routeRootTransform.Position, frame);
+        var guidance = ARRouteRenderer.CaptureGuidanceDraw(
+            route.IsEnabled && trackingValid && headingTrusted && !roadDiagnostic.Active,
+            routeRootTransform.Position, mappedWindow, frame, cameraFrame);
 
         LogVisualContinuityHoldIfChanged(
             trackingValid,
@@ -1239,7 +1249,7 @@ public static class ARCameraSpatialController
                 capsule,
                 capsuleTransform);
 
-            return;
+            return guidance;
         }
 
         appliedVersion =
@@ -1259,7 +1269,7 @@ public static class ARCameraSpatialController
                 capsule,
                 capsuleTransform);
 
-            return;
+            return default;
         }
 
         ARCameraPoseBridge.ProjectionSnapshot projection =
@@ -1349,6 +1359,7 @@ public static class ARCameraSpatialController
             camera,
             capsule,
             capsuleTransform);
+        return guidance;
     }
 
     private static void MonitorRouteAnchorRefinement(

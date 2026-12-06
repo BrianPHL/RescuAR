@@ -246,13 +246,13 @@ public sealed class PedestrianTurnGuidanceService
     /// bearing, so reverse the angular difference when classifying a turn.
     /// </summary>
     public VisibleTurnGuidanceSnapshot EvaluateVisibleRoute(
-        IReadOnlyList<ArHorizontalRoutePoint> points)
+        IReadOnlyList<ArHorizontalRoutePoint> points, int? enabledPointCount = null)
     {
         ArgumentNullException.ThrowIfNull(
             points);
 
-        if (points.Count <
-            2)
+        int pointCount = enabledPointCount ?? points.Count;
+        if (pointCount < 2 || pointCount > points.Count)
         {
             return VisibleTurnGuidanceSnapshot.Unavailable;
         }
@@ -262,7 +262,7 @@ public sealed class PedestrianTurnGuidanceService
                 .DistanceFromWindowStartMeters;
 
         double routeEnd =
-            points[^1]
+            points[pointCount - 1]
                 .DistanceFromWindowStartMeters;
 
         if (!double.IsFinite(
@@ -299,7 +299,7 @@ public sealed class PedestrianTurnGuidanceService
 
         samples.Add(
             GetArPointAtDistance(
-                points,
+                points, pointCount,
                 firstDistance));
 
         for (double offset = SampleSpacingMeters;
@@ -324,7 +324,7 @@ public sealed class PedestrianTurnGuidanceService
 
             samples.Add(
                 GetArPointAtDistance(
-                    points,
+                    points, pointCount,
                     distance));
 
             if (distance >=
@@ -338,12 +338,7 @@ public sealed class PedestrianTurnGuidanceService
         if (samples.Count <
             3)
         {
-            return new VisibleTurnGuidanceSnapshot(
-                true,
-                TurnInstruction.Continue,
-                double.NaN,
-                0.0,
-                horizonMeters);
+            return EvaluateUnsampledVisibleBend(points, pointCount, routeStart, horizonMeters);
         }
 
         double baselineBearing =
@@ -404,16 +399,35 @@ public sealed class PedestrianTurnGuidanceService
                 horizonMeters);
         }
 
-        return new VisibleTurnGuidanceSnapshot(
-            true,
-            TurnInstruction.Continue,
-            double.NaN,
-            0.0,
-            horizonMeters);
+        return EvaluateUnsampledVisibleBend(points, pointCount, routeStart, horizonMeters);
+    }
+
+    private static VisibleTurnGuidanceSnapshot EvaluateUnsampledVisibleBend(
+        IReadOnlyList<ArHorizontalRoutePoint> points, int pointCount, double routeStart, double horizonMeters)
+    {
+        // A real corner can fit between two regular samples or before the first
+        // one. Require mapped legs on both sides and leave reversal inference to
+        // the sustained-turn rule.
+        for (int i = 1; i < pointCount - 1; i++)
+        {
+            var previous = points[i - 1];
+            var corner = points[i];
+            var next = points[i + 1];
+            if (corner.DistanceFromWindowStartMeters - previous.DistanceFromWindowStartMeters < 1.0 ||
+                next.DistanceFromWindowStartMeters - corner.DistanceFromWindowStartMeters < 1.0) continue;
+            var at = new ArSamplePoint(corner.X, corner.Z);
+            double incoming = ArBearingDegrees(new ArSamplePoint(previous.X, previous.Z), at);
+            double outgoing = ArBearingDegrees(at, new ArSamplePoint(next.X, next.Z));
+            double angle = NormalizeSignedDegrees(incoming - outgoing);
+            if (double.IsFinite(angle) && Math.Abs(angle) >= MinimumTurnAngleDegrees && Math.Abs(angle) < 150.0)
+                return new(true, ClassifyTurn(angle), corner.DistanceFromWindowStartMeters - routeStart,
+                    angle, horizonMeters);
+        }
+        return new(true, TurnInstruction.Continue, double.NaN, 0.0, horizonMeters);
     }
 
     private static ArSamplePoint GetArPointAtDistance(
-        IReadOnlyList<ArHorizontalRoutePoint> points,
+        IReadOnlyList<ArHorizontalRoutePoint> points, int pointCount,
         double distanceMeters)
     {
         if (distanceMeters <=
@@ -426,7 +440,7 @@ public sealed class PedestrianTurnGuidanceService
         }
 
         for (int i = 0;
-             i < points.Count - 1;
+             i < pointCount - 1;
              i++)
         {
             ArHorizontalRoutePoint start =
@@ -473,8 +487,8 @@ public sealed class PedestrianTurnGuidanceService
         }
 
         return new ArSamplePoint(
-            points[^1].X,
-            points[^1].Z);
+            points[pointCount - 1].X,
+            points[pointCount - 1].Z);
     }
 
     private static double ArBearingDegrees(

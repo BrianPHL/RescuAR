@@ -82,7 +82,8 @@ public partial class CameraPage
         if (!AStarRouteDisplayPolicy.AppliesTo(route)) return;
         var window = ARRouteBridge.Current;
         if (!ReferenceEquals(activeRoute, route) || !window.IsAvailable || !window.Placement.IsFor(frame) ||
-            window.Algorithm != route.Algorithm) return;
+            window.RouteGeometryFingerprint != route.GeometryFingerprint ||
+            window.DestinationVersion != activeDestinationVersion) return;
         aStarPreviewOwner = new(activeDestinationVersion, route.GeometryFingerprint, window.Version,
             frame.Generation.SessionGeneration, frame.Anchor.ReferenceGeneration, frame.TrackingEpoch,
             frame.WorldFrame, _headingAlignmentService.CalibrationRevision);
@@ -99,6 +100,8 @@ public partial class CameraPage
         if (!preview.IsAvailable || preview.NavigationState.VisualKind != RouteVisualKind.RouteWindow ||
             !frame.IsFresh || !frame.IsTracking || !frame.Pose.IsTracking || !HasCurrentRouteHeading() ||
             !preview.Placement.IsFor(frame)) return false;
+        if (!TryGetObservedDisplayPosition(route, out var position) ||
+            !CanRetainAStarWalkingWindow(route, position.ProgressMeters, preview)) return false;
         var current = new AStarMappedPreviewPolicy.Owner(activeDestinationVersion, route.GeometryFingerprint,
             preview.Version, frame.Generation.SessionGeneration, frame.Anchor.ReferenceGeneration,
             frame.TrackingEpoch, frame.WorldFrame, _headingAlignmentService.CalibrationRevision);

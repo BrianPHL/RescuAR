@@ -17,7 +17,12 @@ internal static class ARRegistrationChecks
         var coordinates = field ? new[] { C(-182.659, 22.597), C(-105.393, 15.444), C(-89.019, 13.932), C(-4.071, 6.079) }
             : new[] { C(0), C(120), C(120, 40) };
         double d = 0;
-        var points = coordinates.Select((c, i) => { if (i > 0) d += coordinates[i - 1].DistanceTo(c); return new RoutePoint(c, d); }).ToArray();
+        var points = coordinates.Select((c, i) =>
+        {
+            if (i > 0) d += coordinates[i - 1].DistanceTo(c);
+            return new RoutePoint(c, d) { IncomingSegment = i > 0 && provider == "AStar"
+                ? new RouteSegmentSource(i, "registered-walkway-fixture", WalkingLineKind.MappedWalkway) : null };
+        }).ToArray();
         return new(points, d, provider);
     }
     private static RouteProgressTracker.RouteProgressUpdate Fix(RouteResult route, GeoCoordinate coordinate, double accuracy = 8)
@@ -67,7 +72,11 @@ internal static class ARRegistrationChecks
             : new[] { 2.059, 9.329, 10.842, 18.558, 22.339, 24.994 };
         var distance = mld ? new[] { 0.0, 89.886, 106.313, 190.041, 231.097, 260.052 }
             : new[] { 0.0, 78.986, 95.429, 179.151, 220.250, 249.120 };
-        var route = new RouteResult(east.Select((e, i) => new RoutePoint(C(e, north[i]), distance[i])).ToArray(),
+        var route = new RouteResult(east.Select((e, i) => new RoutePoint(C(e, north[i]), distance[i])
+        {
+            IncomingSegment = i > 0 && !mld
+                ? new RouteSegmentSource(i, "placement-fixture", WalkingLineKind.MappedWalkway) : null
+        }).ToArray(),
             distance[^1], provider);
         var originalPoints = route.Points.ToArray();
         var gps = Fix(route, mld ? C(2.085, -3.600) : C(.602, -2.591), mld ? 10.5 : 11.51);

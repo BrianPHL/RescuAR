@@ -74,8 +74,11 @@ deviation, reverse walk, new hazard or changed destination can require a route
 earlier. Expiry requests a background A* replacement only with a fresh qualified
 measured position. The existing route stays active while calculation runs or a
 candidate fails validation; expiry retries are at least 30 seconds apart.
-Hazard restrictions still apply immediately. Reconnection alone does not select
-MLD again within that trip. Explicit offline selection also controls hazard
+Hazard restrictions still apply immediately. Leaving Camera or reconnecting
+preserves the trip's offline selection and the original expiry and retry
+deadlines. Re-entering Camera can request the overdue replacement once a
+qualified position is available. Selecting another destination or ending the
+trip clears the handoff. Explicit offline selection also controls hazard
 replanning, regardless of the retained geometry's original algorithm.
 
 ## Camera navigation and AR
@@ -85,6 +88,21 @@ acquisition finishes. GPS progress, confirmed deviation and arrival evaluation
 continue during AR startup or pauses. Heading recovery reuses the active route
 without restarting geographic progress. AR windows still require current session
 heading, tracking, an anchor and independent road-entry evidence.
+
+An A* floor ribbon also requires mapped walking geometry on the forward part
+of the route. A* carries walking access and source edge information with its
+route segments. The ribbon stops at the first span without qualifying evidence.
+Sidewalk tags on a roadway centerline cannot supply a separate walking line.
+An unsupported span uses the geographic maneuver card or 2D Map. The complete
+geographic route, measured progress, and arrival eligibility remain independent
+of this display limit. Mapped walking geometry still needs physical alignment
+checks and can contain temporary obstacles.
+
+The Camera maneuver card and route locator use the window applied to a
+compatible presented camera frame. A screen-relative locator can help point
+the phone toward the drawn route when it is outside the viewport. If the route
+is held or unavailable, the card uses geographic guidance and does not ask the
+user to follow invisible cyan geometry.
 
 A validated MLD replacement can carry its existing geographic-to-AR transform only
 with fresh paired GPS, the same session/tracking/world/heading frame, supported
@@ -118,18 +136,43 @@ target during an unfinished conversion. Brief gaps retain the last presentation;
 sustained gaps show the existing camera overlay after two seconds of observed
 interruption, with a 2D Map fallback after 20 seconds. Recovery health uses
 completed camera draws as well as current textures, avoiding false covers when
-UI polling coincides with a conversion. This does not restart ARCore or remove
-the renderer's separate tracking/heading/ground safety gates.
+UI polling coincides with a conversion. An interrupted ARCore frame acquisition
+can trigger one serialized camera restart. Persistent or fatal failures expose
+the existing 2D fallback. Route changes do not restart ARCore. After tracking
+recovery or a world-frame change, the camera remains visible while route and
+ground overlays wait for a pose from the new tracking epoch and world frame.
+
+Depth occlusion uses the native image timestamp and projection from the matching
+camera pose. Route and flood renderers can reuse that copy for up to 250 ms while
+its tracking epoch, world frame and zoom still match. Permanent surface detach
+stops draws and hands off Vulkan cleanup before a replacement graphics context
+can start. Temporary surface recreation retains the graphics context.
 
 Online routing can continue if the offline graph fails. Arrival and mapped road
 access are held until the restriction graph is available; missing barrier data
 never authorizes check-in. GPS vicinity requires fresh, accurate independent
-observations within the configured boundary, rejects held or conflicting
-geographic evidence, and remains informational. Guidance continues until an
-eligible explicit user arrival action; vicinity alone does not complete the trip.
+observations within the configured boundary and remains informational. A new held
+or conflicting location observation revokes arrival eligibility, including for
+a dialog already open. Guidance continues until an eligible explicit user
+arrival action.
 
 Camera currently owns this navigation state. Leaving Camera stops its progress
 loop. Shared background/map navigation is a separate change.
+
+## Hazard updates and emergency shelters
+
+Hazard snapshot changes reassess the active route independently of GPS polling.
+Known unsafe guidance is held promptly. A replacement still needs a fresh,
+qualified measured origin, and the final route is checked against the latest
+known exclusions before acceptance. An expired feed is shown as expired. Its
+last known exclusions stay in effect until a complete newer snapshot replaces
+them.
+
+With no user-selected destination, emergency guidance can choose a shelter from
+a live directory updated within two minutes. Automatic selection requires an
+open or operational shelter with reported free capacity and a validated walking
+route. A user's choice takes precedence during lookup. If automatic selection
+cannot verify an eligible route, Camera opens the existing 2D shelter chooser.
 
 ## Validation
 

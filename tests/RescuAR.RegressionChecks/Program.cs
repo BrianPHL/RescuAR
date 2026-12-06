@@ -54,6 +54,7 @@ if (args.Contains("--field-replay"))
     NavigationDecisionReplayChecks.Run(Check);
     AStarReplacementContinuityChecks.Run(Check);
     ArrivalGuidanceChecks.Run(Check);
+    EmergencyShelterSelectionChecks.Run(Check);
     await OfflineHandoffChecks.RunAsync(Check);
     ARRegistrationChecks.Run(Check);
     RouteDisplayProgressChecks.Run(Check);
@@ -89,6 +90,16 @@ if (args.Contains("--ar-audit"))
     Console.WriteLine($"{passed} AR audit, route lookup, depth, registration and recovery checks passed.");
     return;
 }
+if (args.Contains("--camera-lifecycle"))
+{
+    ARCameraAcquisitionChecks.Run(Check);
+    ARCameraTeardownChecks.Run(Check);
+    ARCameraPresentationChecks.Run(Check);
+    CameraStartupChecks.Run(Check);
+    SurfaceResizeChecks.Run(Check);
+    Console.WriteLine($"{passed} camera lifecycle regression checks passed.");
+    return;
+}
 if (args.Contains("--offline-handoff"))
 {
     await OfflineHandoffChecks.RunAsync(Check);
@@ -110,6 +121,7 @@ if (args.Contains("--field-cadence"))
     await AStarLocationAcquisitionChecks.RunAsync(Check);
     NavigationStabilityChecks.Run(Check);
     ArrivalArrowChecks.Run(Check);
+    EmergencyShelterSelectionChecks.Run(Check);
     ARFieldValidationChecks.Run(Check);
     PdrMapMatchingChecks.Run(Check);
     RouteDisplayProgressChecks.Run(Check);
@@ -207,6 +219,8 @@ if (args.Contains("--mld-recovery"))
 }
 if (args.Contains("--route-visibility"))
 {
+    ARRoutePresentationChecks.Run(Check);
+    PresentedRouteCueChecks.Run(Check);
     await AStarLocationAcquisitionChecks.RunAsync(Check);
     await AStarRouteDisplayChecks.RunAsync(Check);
     await AStarHeadingRecoveryChecks.RunAsync(Check);
@@ -399,6 +413,9 @@ RouteResult Route(params GeoCoordinate[] coordinates)
     }
     return new RouteResult(points, distance, "AStar");
 }
+RouteResult AsMappedWalkingRoute(RouteResult route) => new(route.Points.Select((point, index) =>
+    index == 0 ? point : point with { IncomingSegment = new(index, "fixture-footway", WalkingLineKind.MappedWalkway) })
+    .ToArray(), route.TotalDistanceMeters, route.Algorithm, route.Provenance);
 var nodes = new Dictionary<int, RoadNode>();
 var edges = new List<RoadEdge>();
 RoadNode Node(int id, double x, double y)
@@ -772,8 +789,9 @@ Check(CanReach(separateRegions, C(0), C(20)) &&
     CanReach(separateRegions, C(10000), C(10020)) &&
     !CanReach(separateRegions, C(0), C(10000)),
     "separate regional extracts retain local connections without invented links");
-var dense = Route(Enumerable.Range(0,220)
+var denseGeometry = Route(Enumerable.Range(0,220)
     .Select(i => C(i*0.2, i%2 == 0 ? 0 : 0.2)).ToArray());
+var dense = new RouteResult(denseGeometry.Points, denseGeometry.TotalDistanceMeters, "MLD");
 ARRouteBridge.Clear();
 Check(new MLDARIntegrationService(new FixedRoutingService(dense))
     .PublishInitialRoute(dense,0,40,userCoordinate:C(0)),
@@ -1183,7 +1201,7 @@ foreach (float worldYaw in new[] { 0f, 0.53f, -1.2f, MathF.PI })
         Check(RoadApproachCuePolicy.TryGetAngle(C(0),target,yaw,cameraRotation,out double angle,out _) &&
             Math.Abs(angle)<0.001,
             $"cardinal target in front of camera produces a forward screen cue: {worldYaw}/{cardinal.Bearing}");
-        var offsetRoute = Route(target,C(cardinal.E*2,cardinal.N*2));
+        var offsetRoute = AsMappedWalkingRoute(Route(target,C(cardinal.E*2,cardinal.N*2)));
         var offsetPublisher = new MLDARIntegrationService(new FixedRoutingService(offsetRoute));
         bool initialOffsetPublished = offsetPublisher.PublishInitialRoute(offsetRoute,yaw,userCoordinate:C(0));
         var initialOffset = ARRouteBridge.Current;
@@ -1294,7 +1312,7 @@ Check(!RoadApproachCuePolicy.IsAccessDirectionReliable(35,null) &&
     !RoadApproachCuePolicy.IsAccessDirectionReliable(double.NaN,12) &&
     !RoadApproachCuePolicy.IsAccessDirectionReliable(51,12),
     "invalid or distant access targets cannot create an arrow");
-var mappedPreviewGeometry = Route(C(0),C(3),C(3,20));
+var mappedPreviewGeometry = AsMappedWalkingRoute(Route(C(0),C(3),C(3,20)));
 foreach (string algorithm in new[] { "AStar", "MLD (Railway OSRM)" })
 {
     var previewRoute = new RouteResult(mappedPreviewGeometry.Points,

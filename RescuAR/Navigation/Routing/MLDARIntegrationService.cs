@@ -83,7 +83,8 @@ public sealed class MLDARIntegrationService
         double arWindowMeters = 7.5,
         GeoCoordinate? userCoordinate = null,
         float arOriginOffsetX = 0.0f,
-        float arOriginOffsetZ = 0.0f)
+        float arOriginOffsetZ = 0.0f,
+        long destinationVersion = 0)
     {
         if (!IsCameraOffsetAcceptable(arOriginOffsetX, arOriginOffsetZ))
             return false;
@@ -129,7 +130,8 @@ public sealed class MLDARIntegrationService
                 logTag:
                     ProgressLogTag,
                 clearRouteOnFailure:
-                    true);
+                    true,
+                destinationVersion: destinationVersion);
 
         if (published)
         {
@@ -241,7 +243,8 @@ public sealed class MLDARIntegrationService
         GeoCoordinate? userCoordinate = null,
         ARRoutePlacement placement = default,
         RouteDisplayProgressPolicy.RegisteredReference? registeredReference = null,
-        TimeSpan? maximumRegistrationAge = null)
+        TimeSpan? maximumRegistrationAge = null,
+        long destinationVersion = 0)
     {
         ArgumentNullException.ThrowIfNull(
             route);
@@ -294,7 +297,7 @@ public sealed class MLDARIntegrationService
                     progressMeters,
                     sourceSegmentIndex),
                 ProgressLogTag,
-                clearRouteOnFailure, placement);
+                clearRouteOnFailure, placement, destinationVersion);
 
         if (published)
         {
@@ -388,7 +391,8 @@ public sealed class MLDARIntegrationService
         int sourceSegmentIndex,
         string logTag,
         bool clearRouteOnFailure,
-        ARRoutePlacement placement = default)
+        ARRoutePlacement placement = default,
+        long destinationVersion = 0)
     {
         if (!ValidateLocalRouteOriginOffset(
                 arOriginOffsetX,
@@ -430,6 +434,15 @@ public sealed class MLDARIntegrationService
                 "AR route window was capped by the moving-local-frame policy: " +
                 $"requested={arWindowMeters:F1} m, " +
                 $"applied={boundedWindowMeters:F1} m.");
+        }
+
+        boundedWindowMeters = AStarRouteDisplayPolicy.GetWalkableWindowMeters(route, startDistanceMeters, boundedWindowMeters);
+        if (boundedWindowMeters <= 0)
+        {
+            // Walking-access loss supersedes the ordinary window hold. A
+            // previously qualified ribbon can no longer guide this position.
+            if (ARRouteBridge.Current.IsAvailable) ARRouteBridge.Clear();
+            return false;
         }
 
         ArHorizontalRoutePoint[]? shifted = null;
@@ -498,7 +511,8 @@ public sealed class MLDARIntegrationService
             route.TotalDistanceMeters,
             RouteVisualKind.RouteWindow,
             startDistanceMeters,
-            sourceSegmentIndex, placement);
+            sourceSegmentIndex, placement, routeGeometryFingerprint: route.GeometryFingerprint,
+            destinationVersion: destinationVersion);
 
         return true;
     }

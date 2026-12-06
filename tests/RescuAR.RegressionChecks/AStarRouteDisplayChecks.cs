@@ -102,6 +102,7 @@ internal static class AStarRouteDisplayChecks
             check(!AStarRouteDisplayPolicy.AppliesTo(mld) && AStarRouteDisplayPolicy.LimitWindow(mld, 40) == 40 &&
                 !AStarRouteDisplayPolicy.TryGetDisplayPosition(mld, new(), DateTimeOffset.UtcNow, null, out _),
                 "MLD lock: A* display policy cannot alter MLD's window or position path");
+            await CheckWalkingLineAsync(check);
         }
         finally
         {
@@ -109,5 +110,71 @@ internal static class AStarRouteDisplayChecks
             if (accepting) ARRenderGenerationBridge.Activate(previous);
             else ARRenderGenerationBridge.Invalidate();
         }
+    }
+
+    private static async Task CheckWalkingLineAsync(Action<bool, string> check)
+    {
+        static GeoJsonRoadFeature Way(string id, string highway, double start, double end,
+            IReadOnlyDictionary<string, string>? tags = null) => new()
+        {
+            OsmId = id,
+            Highway = highway,
+            Coordinates = [C(start), C(end)],
+            Tags = tags ?? new Dictionary<string, string>()
+        };
+
+        var graph = new RoadGraphBuilder().Build(new[]
+        {
+            Way("sidewalk", "footway", 0, 80, new Dictionary<string, string> { ["footway"] = "sidewalk" }),
+            Way("zebra", "footway", 80, 85, new Dictionary<string, string> { ["footway"] = "crossing", ["crossing"] = "marked" }),
+            Way("centerline", "residential", 85, 165, new Dictionary<string, string> { ["sidewalk"] = "both" }),
+            Way("unmarked", "footway", 165, 173, new Dictionary<string, string> { ["footway"] = "crossing", ["crossing"] = "unmarked" }),
+            Way("conditional", "footway", 173, 180, new Dictionary<string, string> { ["foot:conditional"] = "no @ (sunset-sunrise)" }),
+            Way("path", "pedestrian", 180, 285)
+        });
+        var router = new AStarRoutingService(graph, "walking-line-fixture");
+        var route = (await router.FindRouteAsync(C(12), C(277)))!;
+        var reverse = (await router.FindRouteAsync(C(277), C(12)))!;
+        var sameEdge = (await router.FindRouteAsync(C(64), C(12)))!;
+        var byWay = route.Points.Skip(1).Select(p => p.IncomingSegment!.Value).ToArray();
+        check(byWay.Select(p => p.WalkingLine).SequenceEqual(new[]
+            {
+                WalkingLineKind.MappedWalkway, WalkingLineKind.MarkedCrossing,
+                WalkingLineKind.SharedRoad, WalkingLineKind.Unknown, WalkingLineKind.Unknown,
+                WalkingLineKind.MappedWalkway
+            }) && byWay.Select(p => p.WayId).SequenceEqual(new[] { "sidewalk", "zebra", "centerline", "unmarked", "conditional", "path" }),
+            "A* walking line: route provenance follows each directed graph segment, including marked and ambiguous crossings");
+        check(reverse.Points[^1].IncomingSegment is { WayId: "sidewalk" } reverseEdge &&
+            sameEdge.Points[1].IncomingSegment == reverseEdge && reverseEdge.DirectedEdgeId != byWay[0].DirectedEdgeId,
+            "A* walking line: reverse partial and same-segment routes use the actual directed source");
+
+        var publisher = new MLDARIntegrationService(router);
+        bool Publish(RouteResult candidate, double progress, double horizon) =>
+            RouteDisplayProgressPolicy.TryAtDistance(candidate, progress, out var display) &&
+            publisher.PublishProgressWindow(candidate, progress, display.RoadCoordinate, 0, 0, 0,
+                horizon, clearRouteOnFailure: false, sourceSegmentIndex: display.SegmentIndex);
+        double crossingEnd = route.Points[2].DistanceFromStartMeters;
+        double clippedStart = crossingEnd - 7;
+        check(Publish(route, clippedStart, 20) && ARRouteBridge.Current.Points[^1].DistanceFromWindowStartMeters <= 7.001 &&
+            Math.Abs(ARRouteBridge.Current.Points[^1].DistanceFromWindowStartMeters - 7) < 0.01,
+            "A* walking line: a qualified crossing is included, then the floor ribbon clips at the shared-road boundary");
+        check(Publish(route, clippedStart, 2) && Math.Abs(ARRouteBridge.Current.Points[^1].DistanceFromWindowStartMeters - 2) < .01,
+            "A* walking line: walking qualification cannot extend a shorter requested hazard prefix");
+        check(!Publish(route, crossingEnd, 7.5) && !ARRouteBridge.Current.IsAvailable &&
+            !AStarRouteDisplayPolicy.CanRetainWalkingWindow(route, crossingEnd, clippedStart, 7),
+            "A* walking line: exact entry into a shared road clears the previous bridge even when ordinary publication would retain it");
+
+        double walkwayRestart = route.Points[^2].DistanceFromStartMeters;
+        check(Publish(route, walkwayRestart, 7.5) &&
+            !AStarRouteDisplayPolicy.CanRetainWalkingWindow(route, clippedStart, walkwayRestart, 7.5),
+            "A* walking line: a later mapped walkway may publish without retaining a window across the unsupported gap");
+        var unknown = new RouteResult(route.Points.Select(p => p with { IncomingSegment = null }).ToArray(),
+            route.TotalDistanceMeters, route.Algorithm, route.Provenance);
+        check(unknown.GeometryFingerprint == route.GeometryFingerprint && !Publish(unknown, walkwayRestart, 7.5) &&
+            !ARRouteBridge.Current.IsAvailable,
+            "A* walking line: identical coordinates without segment evidence cannot reuse a previously qualified floor ribbon");
+        var mld = new RouteResult(unknown.Points, route.TotalDistanceMeters, "MLD (Railway OSRM)", new RouteProvenance("MLD"));
+        check(Publish(mld, crossingEnd, 7.5) && ARRouteBridge.Current.IsAvailable,
+            "MLD lock: offline A* walking evidence is not required for an MLD window");
     }
 }

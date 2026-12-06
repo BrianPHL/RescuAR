@@ -5,4 +5,17 @@ namespace RescuAR.Navigation.Models;
 /// </summary>
 public sealed record RoutePoint(
     GeoCoordinate Coordinate,
-    double DistanceFromStartMeters);
+    double DistanceFromStartMeters)
+{
+    public RouteSegmentSource? IncomingSegment { get; init; }
+}
+
+public readonly record struct RouteSegmentSource(int DirectedEdgeId, string? WayId, WalkingLineKind WalkingLine);
+
+public enum WalkingLineKind
+{
+    Unknown,
+    SharedRoad,
+    MappedWalkway,
+    MarkedCrossing
+}

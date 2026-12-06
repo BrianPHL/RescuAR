@@ -23,7 +23,7 @@ namespace RescuAR.AR;
 /// Route points are local X/Z coordinates whose root is positioned on the
 /// current ARCore ground anchor by ARCameraSpatialController.
 /// </summary>
-public static class ARRouteRenderer
+public static partial class ARRouteRenderer
 {
     private const string LogTag =
         "RescuAR-ARRoute";
@@ -328,6 +328,9 @@ public static class ARRouteRenderer
 
             activeSegmentCount =
                 0;
+            appliedGuidancePoints = [];
+            presentedGuidance = default;
+            lastGuidanceNotification = long.MinValue;
 
             Volatile.Write(
                 ref depthOcclusionRequested,
@@ -444,6 +447,7 @@ public static class ARRouteRenderer
         appliedRouteVersion =
             snapshot.Version;
         lock (sync) appliedPlacement = snapshot.Placement;
+        appliedGuidancePoints = [];
 
         if (!snapshot.IsAvailable ||
             snapshot.Points.Count <
@@ -607,6 +611,7 @@ public static class ARRouteRenderer
 
         activeSegmentCount =
             renderedSegmentCount;
+        appliedGuidancePoints = renderPoints;
 
         ARRouteBridge.PublishGeometryQuality(
             snapshot,
@@ -665,6 +670,9 @@ public static class ARRouteRenderer
             activeSegmentCount = 0;
             boundGraphicsGeneration = 0;
             visibility = default;
+            appliedGuidancePoints = [];
+            presentedGuidance = default;
+            lastGuidanceNotification = long.MinValue;
             Volatile.Write(ref depthOcclusionRequested, 0);
         }
     }
@@ -800,9 +808,9 @@ public static class ARRouteRenderer
             return;
         }
 
-        ARDepthOcclusionBridge.DepthSnapshot depth =
-            ARFrameCoherencePolicy.GetDepthForSpatialFrame(
-                frame);
+        using var depthLease = DepthOcclusionRequested
+            ? ARFrameCoherencePolicy.AcquireDepthForSpatialFrame(frame) : null;
+        var depth = depthLease?.Snapshot ?? ARDepthOcclusionBridge.DepthSnapshot.Unavailable;
 
         int routeSlotCount = Math.Min(slots.Length, MaxRouteSegments);
         ApplyCameraVisualPolicy(

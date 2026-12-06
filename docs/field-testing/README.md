@@ -2,6 +2,10 @@
 
 Aligned with source on 2026-11-05, starting at `dev` revision `60986f0` plus the
 [A* continuity, arrival and exact replay changes](../changes/2026-11-05-navigation-replay-and-astar-continuity.md).
+The [November 27 trip guidance changes](../changes/2026-11-27-ar-trip-guidance-safeguards.md)
+extend the arrival, hazard, shelter selection and offline re-entry cases.
+The [AR release gate and profiling record](../changes/2026-11-27-ar-release-gate-and-profiling.md)
+tracks package identity and performance evidence for the Phase 3 candidate.
 This is the current procedure. Dated reports retain their own candidate results;
 none establishes acceptance of a later build.
 
@@ -12,8 +16,9 @@ From the repository root, build a diagnostic candidate for field evidence:
 
 ```powershell
 $fieldRevision = (git rev-parse HEAD).Trim()
+$projectFile = (Resolve-Path ./RescuAR.weproj).Path
 ./build/Verify-ARCoreReleaseReadiness.ps1
-dotnet publish RescuAR.MAUI/RescuAR.MAUI.csproj -c Release -f net9.0-android -r android-arm64 -p:AndroidPackageFormats=apk -p:RescuArDiagnosticBuild=true "-p:RescuArSourceRevision=$fieldRevision"
+dotnet publish RescuAR.MAUI/RescuAR.MAUI.csproj -c Release -f net9.0-android -r android-arm64 -p:AndroidPackageFormats=apk -p:RescuArDiagnosticBuild=true "-p:EvergineProjectFilePath=$projectFile" "-p:RescuArSourceRevision=$fieldRevision"
 ```
 
 If source has uncommitted edits, retain the diff and identify the candidate with
@@ -25,7 +30,7 @@ the original machine; a filename in a report is not a reproducible source releas
 Run package verification against the exact candidate path:
 
 ```powershell
-./build/Test-ARCorePackage.ps1 -ArtifactPath "<absolute-path-to-candidate.apk>" -ExpectedDiagnosticBuild true -OutputDirectory artifacts/package-evidence
+./build/Test-ARCorePackage.ps1 -ArtifactPath "<absolute-path-to-candidate.apk>" -ExpectedDiagnosticBuild true -ExpectedSourceRevision $fieldRevision -OutputDirectory artifacts/package-evidence
 ```
 
 Native ELF verification needs the configured NDK tools. For rebuilding the native
@@ -49,20 +54,33 @@ package must explicitly use `RescuArDiagnosticBuild=false` and be checked with
   observation's freshness requirement. Held or conflicting geographic readings
   cannot vote. Vicinity does not end guidance; only eligible explicit user arrival
   does. Pin overlap alone is not entry evidence.
+- When a fresh held or conflicting fix arrives, the arrival action must become
+  unavailable. If the confirmation dialog is already open, accepting it must
+  leave the route active. A later qualified fix can enable a new confirmation.
 - Live tracked visual continuity is bounded by time, distance and frame/route
   ownership; it does not create geographic progress or arrival evidence.
+- A* floor guidance stops where mapped walking geometry ends. On unsupported
+  spans, the geographic card and 2D Map remain available. The Camera locator and
+  AR maneuver card use a compatible applied route and presented camera frame.
 - Network loss switches the controller label to `A-STAR · saved MLD path`,
   preserving the downloaded route and placement until a validated replacement.
   Saved geometry expires after five minutes; confirmed deviation/hazard can
   require an earlier replacement. Fresh position and normal safety checks still
-  gate acceptance. Reconnection does not automatically switch this trip back.
+  gate acceptance. Leaving Camera and reconnecting preserve the original expiry
+  and provider ownership for the retained trip.
   Same-corridor A* replacement remaps progress while retaining registration
   uncertainty and support age. An unsupported transform holds AR instead of
   immediately reseeding from the same disputed fix. Qualified A* previews retain
   the existing eight-second ceiling and all ownership/position/hazard gates.
 - Missing camera background blocks scene presentation. Brief conversion gaps
   must not reveal a skybox; sustained interruption shows camera recovery and
-  eventually offers 2D Map. No route change intentionally restarts ARCore.
+  eventually offers 2D Map. Camera acquisition tolerates brief missing frames,
+  attempts one serialized restart per interruption, and exposes 2D Map on
+  persistent failure. No route change intentionally restarts ARCore.
+- After tracking recovers, AR overlays wait for a camera pose within the new
+  tracking epoch and world frame. A Depth image needs its own matching camera
+  pose before it can contribute to an overlay. Reuse is limited to 250 ms and
+  the same tracking epoch, world frame and zoom.
 - Diagnostic logging does not bypass Depth crash protections. SM-A546E/API 34
   and SM-A546E or SM-A156E/API 36+ retain the baseline quarantine. A controlled
   diagnostic experiment requires `rescuar.arcore.force_depth_on`; explicit
@@ -76,18 +94,17 @@ startup candidates. Their field targets remain targets, not verified results.
 
 ## Focused host checks
 
-For GPS/AR cadence and recovery changes, use:
+From the repository root, run the shared release gate with PowerShell 7, a .NET
+9 SDK, the .NET 8 runtime and the pinned Evergine Core add-on available to the
+build user. The gate builds the normal Evergine regression project once with
+`RescuAR.weproj`, then runs the focused AR suites.
 
 ```powershell
-dotnet run --project tests/RescuAR.RegressionChecks/RescuAR.RegressionChecks.csproj -- --field-cadence
-dotnet run --project tests/RescuAR.RegressionChecks/RescuAR.RegressionChecks.csproj -- --offline-handoff
-dotnet run --project tests/RescuAR.RegressionChecks/RescuAR.RegressionChecks.csproj -- --ar-audit
-dotnet run --project tests/RescuAR.RegressionChecks/RescuAR.RegressionChecks.csproj -- --field-replay
-./tests/NavigationReplay.ExportChecks.ps1
+./build/Test-ARCoreRegression.ps1
 ```
 
-Select different focused checks for other changes. A host check or successful APK
-build does not measure street alignment, device sensor cadence or crash freedom.
+For an already restored checkout, add `-NoRestore`. A host check or successful
+APK build does not measure street alignment, device sensor cadence or crash freedom.
 Before another physical walk, follow [exact capture and local replay](navigation-replay.md).
 The existing November 5 logs support a synthetic relative reconstruction only;
 their redacted absolute GPS cannot be recovered.
@@ -127,6 +144,28 @@ a matching screen recording and logs for each trial.
    Separately test a safe deviation before expiry and reconnect during the trip;
    both must retain local controller ownership. Record actual placement, camera
    gaps and recovery messages; host checks do not establish these results.
+8. Leave Camera after an offline handoff. Return once while still offline and
+   once after reconnecting in a separate trial. Expect the same route and A*
+   controller, with the five-minute timer measured from the original handoff.
+9. In a controlled test, publish a route-blocking hazard while GPS is stalled.
+   Expect the unsafe section and its turn instructions to be held promptly.
+   Expect any detour request to wait for qualified GPS. While a route request is
+   already running, change the applicable hazard and verify the old result
+   cannot replace guidance through the affected section.
+10. Trigger the emergency shelter flow with a full or unreachable nearest
+    shelter. Expect a validated route to an eligible shelter or the shelter
+    chooser. Select a shelter manually while automatic selection is pending and
+    verify that the late result preserves the user's choice.
+11. Run 20 Camera exit/re-entry cycles and test background/resume. Interrupt
+    the camera if the device permits, then restore access. Expect recent camera
+    frames after recovery or the 2D fallback if recovery is exhausted. During
+    rapid exit/re-entry, verify one Vulkan cleanup acknowledgement per retired
+    graphics generation and no frames from that generation afterwards.
+12. On a Depth-capable device allowed by the baseline policy, pan quickly with
+    flood and route overlays active and briefly interrupt tracking. During the
+    interruption, expect old occlusion and placement to drop out until compatible
+    camera, pose and Depth data return. Record mask misalignment, camera gaps or
+    image exhaustion.
 
 After a trial, collect existing device evidence from the repository root:
 
@@ -142,6 +181,65 @@ for each trial.
 For a provider-controlled diagnostic trial, the retained device reliability report
 lists the launch override; record that override explicitly.
 
+## A* walking-line and camera guidance checks
+
+Use the same identified diagnostic APK on the Honor X9B and Galaxy A54. Keep
+the default Depth settings. Confirm the `A-STAR` provider and keep a matching
+screen recording and private field capture. Choose a safe route with a mapped
+footway or separate sidewalk, a corner, and a stretch of ordinary road or an
+unverified entrance. Include a marked crossing if one can be observed safely.
+
+1. Start on the mapped path. Once tracking and alignment qualify, expect cyan
+   on the mapped path. Compare it with visible landmarks. A sidewalk tag on a
+   roadway alone should leave the geographic card and 2D Map available.
+2. Approach the end of mapped walking geometry. Expect the ribbon and arrow
+   to stop at the boundary and drop out on the unsupported span. Verify the
+   geographic instructions continue, the app does not ask you to find cyan,
+   and 2D Map still shows the complete route. Resume on a later mapped footway
+   and expect cyan to return after normal qualification.
+3. From a safe stationary point, pan left and right across the path and turn
+   the phone back toward it. Expect a locator only when the drawable route is
+   off-screen. When cyan returns to view, expect the locator to disappear.
+   At the corner, check that the card does not direct you straight through a
+   visible turn. Repeat while moving slowly along the mapped path.
+4. Switch AR → 2D → AR and briefly interrupt tracking. Expect geographic
+   guidance while cyan is withheld. When the overlay returns, check for old
+   arrows, contradictory prompts, and skipped turns. Repeat one online MLD
+   trip to check guidance with the other provider.
+5. At the destination, check that proximity leaves the route active and that
+   **Keep guiding** does the same. Confirm only at the entrance. Expect the
+   completion screen to identify the result as user-confirmed.
+
+Record clip times for the first useful ribbon, boundary exit and re-entry,
+corner, and any cue or overlay mismatch. Collect the log bundle immediately
+after the trial with [the field collector](navigation-replay.md#collect-and-extract).
+
+## Performance measurement
+
+Use one verified diagnostic APK on both devices and compare the installed hash
+against its package report. Record OS, ARCore version, route, provider, Depth
+mode, movement, battery and starting thermal conditions. Use a fresh app process
+for each trial and label AR guidance, flood visualization and 2D fallback trials
+separately. Include Camera entry and a sustained route segment in the AR trials.
+Capture the trial promptly so startup and timing records remain in Android's logs.
+
+The field collector writes `ar-performance-profile.json` alongside replay evidence.
+To reprocess saved logs from the repository root:
+
+```powershell
+./build/Export-ARPerformanceProfile.ps1 -LogPaths "<bundle>/navigation-logcat.txt" -TrialManifestPath "<bundle>/trial.json" -OutputDirectory "<bundle>"
+```
+
+Review sample counts and run boundaries before comparing frame intervals, camera
+gaps, native image import, conversion and scene draw/present time. First-camera
+timing starts when the image worker starts. Use the recording to measure the full
+time from Camera entry. The first route overlay measures qualifying geometry in a
+completed draw. Camera gaps are measured between distinct presented images, so
+record any outage that lasts through the end of the trial separately. Conversion
+timing includes time until the app observes GPU completion. Managed heap samples
+and post-trial Android process memory snapshots describe different things. Report
+growth only when the trial contains comparable samples over time.
+
 ## Acceptance boundary
 
 Record the build, device/OS/ARCore versions, provider, Depth flags, visible failure
@@ -150,11 +248,10 @@ placement at known street/sidewalk references; GPS/compass consistency alone doe
 not establish surveyed alignment. Sustained useful AR, recovery-time/visibility
 and placement targets remain unverified without those measurements.
 
-For performance comparisons, retain the same APK/profile, route, Depth mode and
-device conditions. Record camera gaps, frame-time distribution, managed allocation/
-GC rate and thermal state; distinguish native import/conversion waits from route
-projection and UI work. Source operation-count checks establish bounded lookup
-work, not device FPS, battery savings or a measured Vulkan bottleneck.
+Use the performance report to decide whether to investigate Vulkan import reuse
+or multiple conversion targets. Compare equivalent trials and keep unmeasured
+metrics open. Source operation-count checks establish bounded lookup work, not
+device FPS, battery savings or a measured Vulkan bottleneck.
 
 Report actual results and matching evidence before further behavior-dependent
 fixes. The [finding matrix](../../ARCORE_FINAL_FINDING_VALIDATION_MATRIX.md)

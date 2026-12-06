@@ -11,7 +11,6 @@ using RescuAR.MAUI.Services.Navigation;
 using RescuAR.MAUI.Services.Location;
 using RescuAR.App.Models;
 using RescuAR.App.Services.Reports;
-using RescuAR.App.Services.AreaStatus;
 using RescuAR.App.Services.Flood;
 using RescuAR.Navigation.Guidance;
 using RescuAR.Navigation.Hazards;
@@ -290,33 +289,9 @@ namespace RescuAR.App.Views.Camera
 
         private bool lowLightFallbackActive;
 
-        private const double RouteLocatorVisibleHalfAngleDegrees =
-            32.0;
-
-        private const double RouteLocatorBehindAngleDegrees =
-            145.0;
-
-        private const float RouteLocatorMinimumTargetDistanceMeters =
-            2.5f;
-
-        private enum RouteLocatorDirection
-        {
-            Hidden = 0,
-            Left = 1,
-            Right = 2,
-            Behind = 3
-        }
-
-        private RouteLocatorDirection lastLoggedRouteLocatorDirection =
-            RouteLocatorDirection.Hidden;
-
-        private RouteLocatorDirection pendingRouteLocatorDirection =
-            RouteLocatorDirection.Hidden;
-
-        private int pendingRouteLocatorConfirmationCount;
-
-        private const int RouteLocatorConfirmationRefreshes =
-            2;
+        private ARRouteRenderer.RouteLocatorDirection lastLoggedRouteLocatorDirection;
+        private readonly PresentedRouteCueConfirmation<ARRouteRenderer.RouteLocatorDirection> locatorConfirmation = new();
+        private int presentedGuidanceRefreshPending;
 
 #if RESCUAR_DIAGNOSTICS
         private static readonly bool IndoorRouteTestMode =
@@ -473,23 +448,11 @@ namespace RescuAR.App.Views.Camera
 
         private bool cameraRouteAlignmentInitialized;
 
-        private TurnGuidanceFamily pendingTurnGuidanceFamily =
-            TurnGuidanceFamily.Unavailable;
-
-        private int pendingTurnGuidanceConfirmationCount;
-
-        private const int TurnGuidanceChangeRequiredConfirmations =
-            2;
+        private readonly PresentedRouteCueConfirmation<TurnGuidanceFamily> turnConfirmation = new();
+        private long presentedTurnWindowVersion = -1;
 
         private string lastLoggedTurnConsolidationSignature =
             string.Empty;
-
-        private PedestrianTurnGuidanceService.TurnInstruction
-            lastLoggedTurnInstruction =
-                PedestrianTurnGuidanceService.TurnInstruction.Continue;
-
-        private int lastLoggedTurnDistanceBucket =
-            -1;
 
         private enum TurnGuidanceFamily
         {
@@ -841,18 +804,9 @@ namespace RescuAR.App.Views.Camera
                         SetTurnGuidanceVisible(false);
                         if (mapRouteSummaryPanel != null) mapRouteSummaryPanel.IsVisible = false;
                     }
-                    else if (!emergencyAdvisoryVisible &&
-                             !safeZoneConfirmed &&
-                             !cameraPipelineTerminalFailureVisible &&
-                             (activeRoute != null || lastTurnGuidance.IsAvailable))
+                    else if (!emergencyAdvisoryVisible && !safeZoneConfirmed && activeRoute is not null)
                     {
-                        if (lastTurnGuidance.IsAvailable)
-                        {
-                            ApplyPrototypeTurnGuidance(
-                                lastTurnGuidance);
-                        }
-
-                        SetTurnGuidanceVisible(true);
+                        RefreshTurnGuidancePanelForCurrentState();
                     }
                     else
                     {
@@ -1047,7 +1001,6 @@ namespace RescuAR.App.Views.Camera
 
             RefreshEmergencyStatusBanner();
             RefreshArTrackingStatusBanner();
-            RefreshRouteLocatorCue();
             ArrangeArOverlays();
             RefreshCameraMapNavigation();
         }
@@ -1286,6 +1239,12 @@ namespace RescuAR.App.Views.Camera
 
         private void RefreshArTrackingStatusBanner()
         {
+            RefreshArTrackingStatusBannerCore();
+            RefreshTurnGuidancePanelForCurrentState();
+        }
+
+        private void RefreshArTrackingStatusBannerCore()
+        {
             if (safeZoneConfirmed)
             {
                 arTrackingStatusBanner.IsVisible = false;
@@ -1342,7 +1301,9 @@ namespace RescuAR.App.Views.Camera
             ARTrackingStateBridge.TrackingSnapshot trackingSnapshot =
                 _arCoreService.TrackingSnapshot;
 
-            if (pageIsVisible && currentCameraModuleView == CameraModuleViewMode.ArCamera &&
+            bool walkingLineHeld = currentCameraModuleView == CameraModuleViewMode.ArCamera &&
+                HoldAStarWalkingLineIfUnqualified();
+            if (!walkingLineHeld && pageIsVisible && currentCameraModuleView == CameraModuleViewMode.ArCamera &&
                 activeRoute is { } trackedRoute)
                 TryPublishReadyRouteWindow(trackedRoute, "AR/REGISTERED-MOTION");
             bool headingTrusted = HasCurrentRouteHeading();
@@ -1712,6 +1673,10 @@ namespace RescuAR.App.Views.Camera
                     DisplayMessage = "Checking AR placement — geographic guidance continues" };
             confidence = ResolveMldPresentation(confidence, route, placementFrame);
             confidence = PresentNavigationQuality(confidence, route, placementFrame, headingTrusted, gpsFresh);
+            if (walkingLineHeld && !routeHazardBlocksGuidance && !lowLightFallbackActive)
+                confidence = confidence with { AllowsRouteGeometry = false,
+                    State = ARGuidanceConfidencePolicy.GuidanceConfidenceState.Recovery,
+                    DisplayMessage = "Mapped walking line unavailable — follow text guidance or use 2D Map" };
             bool confidenceChanged =
                 confidence.State !=
                     lastArGuidanceConfidence.State ||
@@ -1786,8 +1751,6 @@ namespace RescuAR.App.Views.Camera
 
             arTrackingStatusBanner.IsVisible =
                 shouldShow;
-
-            RefreshTurnGuidancePanelForCurrentState();
 
             if (!shouldShow)
             {
@@ -1976,464 +1939,182 @@ namespace RescuAR.App.Views.Camera
                        ARCameraSpatialController.SpatialContinuityState.ShortHold;
         }
 
-        private void RefreshRouteLocatorCue()
+        private void RefreshRouteLocatorCue(ARRouteRenderer.PresentedGuidanceSnapshot? presented)
         {
 #if RESCUAR_DIAGNOSTICS
             if (ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active)
             {
                 ARRoadApproachBridge.Clear();
                 arrivalNoticeCategory = "HIDDEN";
+                locatorConfirmation.Reset();
                 routeLocatorPanel.IsVisible = false;
                 return;
             }
 #endif
-            if (TryShowArrivalStatus()) return;
-            if (TryShowRouteHazardStatus()) return;
-            if (TryShowMldRecoveryState()) return;
-            if (TryShowRoadApproachCue()) return;
-            if (TryShowNavigationFallback()) return;
+            if (TryShowArrivalStatus() || TryShowRouteHazardStatus() || TryShowMldRecoveryState() ||
+                TryShowRoadApproachCue() || TryShowNavigationFallback())
+            {
+                locatorConfirmation.Reset();
+                return;
+            }
+
             routeLocatorIcon.IsVisible = true;
             routeLocatorIcon.Rotation = 0;
-            RouteLocatorDirection candidateDirection =
-                RouteLocatorDirection.Hidden;
-
-            double signedAngleDegrees =
-                0.0;
-
-            bool routeVisibleInView =
-                false;
-
-            if (currentCameraModuleView ==
-                    CameraModuleViewMode.ArCamera &&
-                pageIsVisible &&
-                !emergencyAdvisoryVisible &&
-                !safeZoneConfirmed &&
-                !dynamicRerouteInProgress &&
-                lastArGuidanceConfidence.AllowsRouteGeometry &&
-                TryGetRouteLocatorAngle(
-                    out signedAngleDegrees,
-                    out routeVisibleInView) &&
-                !routeVisibleInView)
+            var direction = ARRouteRenderer.RouteLocatorDirection.None;
+            if (presented is { RouteVisible: false, HasNavigableGeometry: true } view &&
+                view.LocatorDirection != ARRouteRenderer.RouteLocatorDirection.None)
             {
-                double absoluteAngle =
-                    Math.Abs(
-                        signedAngleDegrees);
-
-                if (absoluteAngle >=
-                    RouteLocatorBehindAngleDegrees)
-                {
-                    candidateDirection =
-                        RouteLocatorDirection.Behind;
-                }
-                else if (absoluteAngle >
-                         RouteLocatorVisibleHalfAngleDegrees)
-                {
-                    candidateDirection =
-                        signedAngleDegrees <
-                            0.0
-                            ? RouteLocatorDirection.Left
-                            : RouteLocatorDirection.Right;
-                }
+                if (locatorConfirmation.Observe(view.RouteVersion, view.FrameTimestamp, view.LocatorDirection))
+                    direction = view.LocatorDirection;
+            }
+            else
+            {
+                locatorConfirmation.Reset();
             }
 
-            RouteLocatorDirection direction =
-                StabilizeRouteLocatorDirection(
-                    candidateDirection);
-
-            routeLocatorPanel.IsVisible =
-                direction !=
-                    RouteLocatorDirection.Hidden;
-
+            routeLocatorPanel.IsVisible = direction != ARRouteRenderer.RouteLocatorDirection.None;
             switch (direction)
             {
-                case RouteLocatorDirection.Left:
-                    routeLocatorIcon.Source =
-                        "lucide_arrow_up_left_teal.png";
-                    routeLocatorLabel.Text =
-                        "Look left to find the cyan route";
+                case ARRouteRenderer.RouteLocatorDirection.Left:
+                    routeLocatorIcon.Source = "lucide_arrow_up_left_teal.png";
+                    routeLocatorLabel.Text = "Look left to find the cyan route";
                     break;
-
-                case RouteLocatorDirection.Right:
-                    routeLocatorIcon.Source =
-                        "lucide_arrow_up_right_teal.png";
-                    routeLocatorLabel.Text =
-                        "Look right to find the cyan route";
+                case ARRouteRenderer.RouteLocatorDirection.Right:
+                    routeLocatorIcon.Source = "lucide_arrow_up_right_teal.png";
+                    routeLocatorLabel.Text = "Look right to find the cyan route";
                     break;
-
-                case RouteLocatorDirection.Behind:
-                    routeLocatorIcon.Source =
-                        signedAngleDegrees <
-                            0.0
-                            ? "lucide_arrow_up_left_teal.png"
-                            : "lucide_arrow_up_right_teal.png";
-                    routeLocatorLabel.Text =
-                        "Turn your phone around to find the cyan route";
+                case ARRouteRenderer.RouteLocatorDirection.Behind:
+                    routeLocatorIcon.Source = "lucide_undo_2_green.png";
+                    routeLocatorLabel.Text = "Turn your phone around to find the cyan route";
                     break;
             }
-
 #if ANDROID
-            if (direction !=
-                lastLoggedRouteLocatorDirection)
-            {
-                LogDetailedDebug(
-                    RouteLogTag,
-                    "ROUTE LOCATOR CUE: " +
-                    $"direction={direction}, " +
-                    $"cameraToRouteAngle={signedAngleDegrees:F1} deg, " +
-                    $"routeVisibleInView={routeVisibleInView}. " +
-                    "Cue is view-only; route geometry and search decisions " +
-                    "remain unchanged.");
-            }
+            if (direction != lastLoggedRouteLocatorDirection)
+                LogDetailedDebug(RouteLogTag, $"ROUTE LOCATOR CUE: direction={direction}, " +
+                    $"presentedWindow={presented?.RouteVersion}, routeVisibleInView={presented?.RouteVisible}.");
 #endif
-
-            lastLoggedRouteLocatorDirection =
-                direction;
+            lastLoggedRouteLocatorDirection = direction;
         }
 
-        private RouteLocatorDirection StabilizeRouteLocatorDirection(
-            RouteLocatorDirection candidate)
+        private void OnPresentedGuidanceChanged()
         {
-            /*
-             * Hiding a locator that is no longer trustworthy must be
-             * immediate. Showing it (or changing its side) requires two
-             * consecutive one-second observations so phone rotation and
-             * route-window updates do not make the cue flicker.
-             */
-            if (candidate ==
-                RouteLocatorDirection.Hidden)
-            {
-                pendingRouteLocatorDirection =
-                    RouteLocatorDirection.Hidden;
-
-                pendingRouteLocatorConfirmationCount =
-                    0;
-
-                return RouteLocatorDirection.Hidden;
-            }
-
-            if (candidate ==
-                lastLoggedRouteLocatorDirection)
-            {
-                pendingRouteLocatorDirection =
-                    RouteLocatorDirection.Hidden;
-
-                pendingRouteLocatorConfirmationCount =
-                    0;
-
-                return candidate;
-            }
-
-            if (candidate !=
-                pendingRouteLocatorDirection)
-            {
-                pendingRouteLocatorDirection =
-                    candidate;
-
-                pendingRouteLocatorConfirmationCount =
-                    1;
-
-                return RouteLocatorDirection.Hidden;
-            }
-
-            pendingRouteLocatorConfirmationCount++;
-
-            if (pendingRouteLocatorConfirmationCount <
-                RouteLocatorConfirmationRefreshes)
-            {
-                return RouteLocatorDirection.Hidden;
-            }
-
-            pendingRouteLocatorDirection =
-                RouteLocatorDirection.Hidden;
-
-            pendingRouteLocatorConfirmationCount =
-                0;
-
-            return candidate;
-        }
-
-        private static bool TryGetRouteLocatorAngle(
-            out double signedAngleDegrees,
-            out bool routeVisibleInView)
-        {
-            signedAngleDegrees =
-                0.0;
-
-            routeVisibleInView =
-                false;
-
-            ARCameraPoseBridge.SpatialSnapshot spatial =
-                ARCameraPoseBridge.CurrentFrame;
-
-            ARRouteBridge.RouteSnapshot route =
-                ARRouteBridge.Current;
-
-            if (!spatial.IsTracking ||
-                !spatial.Pose.IsTracking ||
-                !spatial.Anchor.IsAvailable ||
-                !route.Placement.IsFor(spatial) ||
-                !route.IsAvailable ||
-                route.Points.Count <
-                    2)
-            {
-                return false;
-            }
-
-            Quaternion rotation =
-                new(
-                    spatial.Pose.RotationX,
-                    spatial.Pose.RotationY,
-                    spatial.Pose.RotationZ,
-                    spatial.Pose.RotationW);
-
-            float quaternionLengthSquared =
-                rotation.LengthSquared();
-
-            if (!float.IsFinite(
-                    quaternionLengthSquared) ||
-                quaternionLengthSquared <
-                    0.0001f)
-            {
-                return false;
-            }
-
-            Quaternion cameraInverseRotation =
-                Quaternion.Inverse(
-                    Quaternion.Normalize(
-                        rotation));
-
-            bool preferredTargetAvailable =
-                false;
-
-            float preferredTargetDistance =
-                float.MaxValue;
-
-            double preferredTargetAngle =
-                0.0;
-
-            bool fallbackTargetAvailable =
-                false;
-
-            float fallbackTargetDistance =
-                float.MinValue;
-
-            double fallbackTargetAngle =
-                0.0;
-
-            bool previousPointAvailable =
-                false;
-
-            bool previousPointInFront =
-                false;
-
-            double previousPointAngle =
-                0.0;
-
-            for (int i = 0;
-                 i < route.Points.Count;
-                 i++)
-            {
-                ArHorizontalRoutePoint point =
-                    route.Points[i];
-
-                float worldX =
-                    (route.Placement.IsAvailable ? route.Placement.AnchorX : spatial.Anchor.PositionX) +
-                        point.X;
-
-                float worldZ =
-                    (route.Placement.IsAvailable ? route.Placement.AnchorZ : spatial.Anchor.PositionZ) +
-                        point.Z;
-
-                float deltaX =
-                    worldX -
-                        spatial.Pose.PositionX;
-
-                float deltaZ =
-                    worldZ -
-                        spatial.Pose.PositionZ;
-
-                Vector3 cameraLocalDelta =
-                    Vector3.Transform(
-                        new Vector3(
-                            deltaX,
-                            0.0f,
-                            deltaZ),
-                        cameraInverseRotation);
-
-                float distance =
-                    MathF.Sqrt(
-                        cameraLocalDelta.X *
-                            cameraLocalDelta.X +
-                        cameraLocalDelta.Z *
-                            cameraLocalDelta.Z);
-
-                if (!float.IsFinite(distance) ||
-                    distance <
-                        0.10f)
+            if (Interlocked.Exchange(ref presentedGuidanceRefreshPending, 1) != 0) return;
+            if (!Dispatcher.Dispatch(() =>
                 {
-                    continue;
-                }
-
-                bool pointInFront =
-                    cameraLocalDelta.Z <
-                        -0.10f;
-
-                double pointAngle =
-                    NormalizeSignedDegrees(
-                        RadiansToDegrees(
-                            Math.Atan2(
-                                cameraLocalDelta.X,
-                                -cameraLocalDelta.Z)));
-
-                /*
-                 * Camera-local +X is screen-right. This is the coordinate
-                 * system the user actually sees and avoids the former
-                 * world-azimuth sign inversion. Suppress the locator whenever
-                 * a route point or segment already crosses the visible view.
-                 */
-                if (pointInFront &&
-                    Math.Abs(pointAngle) <=
-                        RouteLocatorVisibleHalfAngleDegrees)
-                {
-                    signedAngleDegrees =
-                        pointAngle;
-
-                    routeVisibleInView =
-                        true;
-
-                    return true;
-                }
-
-                if (previousPointAvailable &&
-                    previousPointInFront &&
-                    pointInFront &&
-                    Math.Sign(previousPointAngle) !=
-                        Math.Sign(pointAngle))
-                {
-                    signedAngleDegrees =
-                        0.0;
-
-                    routeVisibleInView =
-                        true;
-
-                    return true;
-                }
-
-                previousPointAvailable =
-                    true;
-
-                previousPointInFront =
-                    pointInFront;
-
-                previousPointAngle =
-                    pointAngle;
-
-                if (distance >=
-                        RouteLocatorMinimumTargetDistanceMeters &&
-                    distance <
-                        preferredTargetDistance)
-                {
-                    preferredTargetAvailable =
-                        true;
-
-                    preferredTargetDistance =
-                        distance;
-
-                    preferredTargetAngle =
-                        pointAngle;
-                }
-
-                if (distance >
-                    fallbackTargetDistance)
-                {
-                    fallbackTargetAvailable =
-                        true;
-
-                    fallbackTargetDistance =
-                        distance;
-
-                    fallbackTargetAngle =
-                        pointAngle;
-                }
-            }
-
-            if (preferredTargetAvailable)
-            {
-                signedAngleDegrees =
-                    preferredTargetAngle;
-
-                return true;
-            }
-
-            if (fallbackTargetAvailable)
-            {
-                signedAngleDegrees =
-                    fallbackTargetAngle;
-
-                return true;
-            }
-
-            return false;
+                    Interlocked.Exchange(ref presentedGuidanceRefreshPending, 0);
+                    if (!pageIsVisible || cameraMapWindowStopped ||
+                        currentCameraModuleView != CameraModuleViewMode.ArCamera) return;
+                    RefreshTurnGuidancePanelForCurrentState();
+                }))
+                Interlocked.Exchange(ref presentedGuidanceRefreshPending, 0);
         }
 
         private void RefreshTurnGuidancePanelForCurrentState()
         {
+            if (Dispatcher.IsDispatchRequired)
+            {
+                Dispatcher.Dispatch(RefreshTurnGuidancePanelForCurrentState);
+                return;
+            }
+
+            RouteResult? acceptedRoute;
+            RouteProgressTracker.ProgressSnapshot progress;
+            ARRouteRenderer.PresentedGuidanceSnapshot? presented = null;
+            long trip;
+            bool canShowTurn;
+            lock (routeProgressFusionSync)
+            {
+                var destination = NavigationDestinationBridge.Current;
+                trip = activeDestinationVersion;
+                acceptedRoute = activeRoute;
+                progress = _routeProgressTracker.Current;
+                canShowTurn = currentCameraModuleView == CameraModuleViewMode.ArCamera &&
+                    pageIsVisible && !cameraMapWindowStopped && !emergencyAdvisoryVisible &&
+                    !safeZoneConfirmed && !routeHazardBlocksGuidance && destination.IsAvailable &&
+                    destination.Version == trip && acceptedRoute is not null && progress.HasRoute;
+                bool hasCurrentPosition = canShowTurn && HasCurrentGuidancePosition(progress, NavigationClock.UtcNow);
+                if (hasCurrentPosition && !dynamicRerouteInProgress && !cameraPipelineTerminalFailureVisible &&
+                    lastArGuidanceConfidence.AllowsRouteGeometry && !arPositionObservationHeld)
+                {
+                    var window = ARRouteBridge.Current;
+                    if (window.DestinationVersion == trip &&
+                        string.Equals(window.RouteGeometryFingerprint, acceptedRoute!.GeometryFingerprint, StringComparison.Ordinal) &&
+                        ARRouteRenderer.TryGetPresentedGuidance(window, ARCameraPoseBridge.CurrentFrame, out var view))
+                        presented = view;
+                }
+            }
+
             if (currentCameraModuleView == CameraModuleViewMode.Map2D)
             {
+                RefreshRouteLocatorCue(null);
+                ClearPresentedTurnGuidance();
                 RefreshCameraMapNavigation();
                 return;
             }
 #if RESCUAR_DIAGNOSTICS
             if (ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active)
-            {
-                SetTurnGuidanceVisible(false);
-                return;
-            }
+                canShowTurn = false;
 #endif
-            if (dynamicRerouteInProgress)
+            if (!canShowTurn || dynamicRerouteInProgress)
             {
+                RefreshRouteLocatorCue(null);
+                ClearPresentedTurnGuidance();
+                if (!string.IsNullOrEmpty(_lastSpokenInstruction)) CancelCameraInstructionSpeech();
+                if (canShowTurn) ApplyPrototypeReroutingState();
+                else SetTurnGuidanceVisible(false);
                 return;
             }
 
-            RouteResult? acceptedRoute;
+            PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance = default;
+            double horizon = double.NaN;
+            bool hasPresentedTurn = presented is { RouteVisible: true, HasNavigableGeometry: true } visible &&
+                TryBuildPresentedTurnGuidance(acceptedRoute!, progress, visible, out guidance, out horizon);
 
-            RouteProgressTracker.ProgressSnapshot progress;
-
-            lock (routeProgressFusionSync)
+            // A draw or trip can change while evaluating the maneuver. Validate
+            // both cues against the same presentation before updating the UI.
+            if (presented is { } prior && !IsCurrentPresentedGuidance(acceptedRoute!, trip, prior))
+                presented = null;
+            RefreshRouteLocatorCue(presented);
+            if (presented.HasValue && hasPresentedTurn)
             {
-                acceptedRoute =
-                    activeRoute;
-
-                progress = _routeProgressTracker.Current;
-            }
-
-            bool shouldShow =
-                currentCameraModuleView ==
-                    CameraModuleViewMode.ArCamera &&
-                pageIsVisible &&
-                !emergencyAdvisoryVisible &&
-                !safeZoneConfirmed &&
-                NavigationDestinationBridge.Current.IsAvailable &&
-                acceptedRoute is not null && progress.HasRoute;
-
-            if (!shouldShow)
-            {
-                SetTurnGuidanceVisible(false);
-
-                return;
-            }
-
-            PedestrianTurnGuidanceService.TurnGuidanceSnapshot currentGuidance;
-            lock (turnGuidanceSync) currentGuidance = lastTurnGuidance;
-            if (currentGuidance.IsAvailable && lastArGuidanceConfidence.AllowsRouteGeometry &&
-                HasCurrentGuidancePosition(progress, NavigationClock.UtcNow))
-            {
-                ApplyPrototypeTurnGuidance(currentGuidance);
+                ApplyPrototypeTurnGuidance(guidance, horizon);
                 SetTurnGuidanceVisible(true);
                 return;
             }
-            if (!TryShowGeographicRecoveryGuidance(acceptedRoute, progress))
+            ClearPresentedTurnGuidance();
+            if (!TryShowGeographicRecoveryGuidance(acceptedRoute, trip))
+            {
+                if (!string.IsNullOrEmpty(_lastSpokenInstruction)) CancelCameraInstructionSpeech();
                 SetTurnGuidanceVisible(false);
+            }
+        }
+
+        private bool IsCurrentPresentedGuidance(RouteResult route, long trip,
+            ARRouteRenderer.PresentedGuidanceSnapshot prior)
+        {
+            lock (routeProgressFusionSync)
+            {
+                var window = ARRouteBridge.Current;
+                if (trip != activeDestinationVersion || NavigationDestinationBridge.Current.Version != trip ||
+                    !ReferenceEquals(route, activeRoute) || window.Version != prior.RouteVersion ||
+                    arPositionObservationHeld || routeHazardBlocksGuidance || dynamicRerouteInProgress ||
+                    safeZoneConfirmed || emergencyAdvisoryVisible ||
+                    !HasCurrentGuidancePosition(_routeProgressTracker.Current, NavigationClock.UtcNow) ||
+                    !ARRouteRenderer.TryGetPresentedGuidance(window, ARCameraPoseBridge.CurrentFrame, out var current))
+                    return false;
+
+                // Camera presentation keeps running while the UI builds its
+                // card. A newer draw is compatible if cue ownership and the
+                // values that drove the decision have stayed the same.
+                if (current.Generation != prior.Generation || current.TrackingEpoch != prior.TrackingEpoch ||
+                    current.WorldFrame != prior.WorldFrame || current.GroundReference != prior.GroundReference ||
+                    current.RouteVisible != prior.RouteVisible || current.LocatorDirection != prior.LocatorDirection ||
+                    current.EnabledPointCount != prior.EnabledPointCount)
+                    return false;
+                double limit = cameraAlignedWithVisibleRoute ? CameraRouteAlignmentExitDegrees : CameraRouteAlignmentEnterDegrees;
+                bool stillAligned = current.CameraToEntryHeadingDegrees is double angle && Math.Abs(angle) <= limit;
+                return !prior.RouteVisible || stillAligned == cameraAlignedWithVisibleRoute;
+            }
         }
 
         private void RefreshEmergencyStatusBanner()
@@ -2450,7 +2131,7 @@ namespace RescuAR.App.Views.Camera
             DisasterAdvisory? advisory =
                 lastEmergencyAdvisoryForStatus;
 
-            if (advisory is null && ApplyRouteHazardStatusBanner())
+            if ((routeHazardBlocksGuidance || advisory is null) && ApplyRouteHazardStatusBanner())
             {
                 cameraModeStatusBanner.IsVisible = !safeZoneConfirmed;
                 return;
@@ -3051,6 +2732,7 @@ namespace RescuAR.App.Views.Camera
         {
             if (e.Parameter is ShelterSearchDisplayItem item && item.Center != null)
             {
+                CancelEmergencyShelterSearch();
                 _selectedShelterFor2DMap = item.Center;
                 if (mapDestinationSelectedLabel != null)
                 {
@@ -3216,6 +2898,8 @@ namespace RescuAR.App.Views.Camera
 
             pageIsVisible =
                 true;
+            ARRouteRenderer.PresentedGuidanceChanged -= OnPresentedGuidanceChanged;
+            ARRouteRenderer.PresentedGuidanceChanged += OnPresentedGuidanceChanged;
             RefreshForegroundLocationOwnership();
 
             // Reconcile the trip before a pending view request can synchronously
@@ -3260,6 +2944,7 @@ namespace RescuAR.App.Views.Camera
 
             SubscribeEmergencyAdvisories();
             SubscribeConnectivityChanges();
+            SubscribeRouteHazards();
             _arCoreService.LifecycleChanged -=
                 OnArCoreLifecycleChanged;
             _arCoreService.LifecycleChanged +=
@@ -3312,6 +2997,9 @@ namespace RescuAR.App.Views.Camera
 #endif
             pageIsVisible =
                 false;
+            ARRouteRenderer.PresentedGuidanceChanged -= OnPresentedGuidanceChanged;
+            locatorConfirmation.Reset();
+            ClearPresentedTurnGuidance();
             RefreshForegroundLocationOwnership();
             StopCameraMapDisplay();
             UnobserveCameraMapWindow();
@@ -3325,9 +3013,9 @@ namespace RescuAR.App.Views.Camera
             UnsubscribeDestinationChanged();
             UnsubscribeEmergencyAdvisories();
             UnsubscribeConnectivityChanges();
+            UnsubscribeRouteHazards();
             _arCoreService.LifecycleChanged -=
                 OnArCoreLifecycleChanged;
-            offlineRouteHandoff.Reset();
             HideEmergencyAdvisoryOverlay(
                 "Camera tab exited",
                 restoreTurnGuidance: false);
@@ -4134,33 +3822,20 @@ namespace RescuAR.App.Views.Camera
 
                 if (!CanApplyRouteRequest(destination.Version, cancellationToken)) return false;
 
-                // Reports may change while the routing provider is working.
-                // An unsafe result is never accepted, drawn, or handed to AR.
-                var currentHazards = _hazardReroutingService.GetRouteHazards();
-                if (route is { Points.Count: >= 2 } &&
-                    (RouteHazardGeometry.IsDestinationExcluded(destination.Coordinate, currentHazards) ||
-                     !RouteHazardGeometry.IsSegmentSafeFromOrigin(origin, route.Points[0].Coordinate, origin, currentHazards) ||
-                     !RouteHazardGeometry.RouteAvoidsHazardsFromOrigin(route, origin, currentHazards)))
-                {
-                    routeStartupFailureMessage = "Route blocked by a reported hazard. Choose another shelter or retry.";
-                    pendingInitialRoute = null;
-                    startupWork.Cancel();
-                    try { await headingWork; } catch (OperationCanceledException) { }
-                    return false;
-                }
-
                 if ((route is null || route.Points.Count < 2) &&
-                    currentCameraModuleView == CameraModuleViewMode.Map2D &&
-                    !RouteHazardGeometry.IsDestinationExcluded(destination.Coordinate, currentHazards))
+                    currentCameraModuleView == CameraModuleViewMode.Map2D)
                 {
-                    route = await TryBuild2DMapOfflineRouteAsync(
-                        origin,
-                        destination.Coordinate,
-                        currentHazards,
-                        cancellationToken);
-                    if (!CanApplyRouteRequest(destination.Version, cancellationToken)) return false;
+                    var currentHazards = _hazardReroutingService.GetRouteHazards();
+                    if (!RouteHazardGeometry.IsDestinationExcluded(destination.Coordinate, currentHazards))
+                    {
+                        route = await TryBuild2DMapOfflineRouteAsync(
+                            origin,
+                            destination.Coordinate,
+                            currentHazards,
+                            cancellationToken);
+                        if (!CanApplyRouteRequest(destination.Version, cancellationToken)) return false;
+                    }
                 }
-
                 if (route is null || route.Points.Count < 2)
                 {
                     pendingInitialRoute = null;
@@ -4200,6 +3875,16 @@ namespace RescuAR.App.Views.Camera
                     return false;
                 }
 
+                // Reports can change while the provider is working. Accept against the current snapshot.
+                if (!_hazardReroutingService.TryAcceptRoute(route, origin, destination.Coordinate))
+                {
+                    routeStartupFailureMessage = "Route blocked by a reported hazard. Choose another shelter or retry.";
+                    pendingInitialRoute = null;
+                    startupWork.Cancel();
+                    try { await headingWork; } catch (OperationCanceledException) { }
+                    return false;
+                }
+
                 ARRouteBridge.Clear();
                 ClearRoadApproachCue();
                 lastHeadingAlignment = null;
@@ -4222,7 +3907,6 @@ namespace RescuAR.App.Views.Camera
 
                 ResetArRouteVisualMode("new route requires independent road-entry confirmation");
                 _routeProgressTracker.SetRoute(route);
-                _hazardReroutingService.AcceptRoute(route, origin);
                 positionObservationHeld = false;
                 ClearRouteHazardNotice();
                 LogAcceptedRoute(route, destination.Version, "START");
@@ -4288,6 +3972,7 @@ namespace RescuAR.App.Views.Camera
 
                 _headingRevalidationPolicy.Reset("new geographic route accepted");
 
+                RetainRouteAfterNetworkLoss("initial route accepted");
                 UpdateTurnGuidance();
 
                 StartRouteProgress();
@@ -4746,39 +4431,61 @@ namespace RescuAR.App.Views.Camera
                 $"activeAlgorithm='{activeRoute?.Algorithm ?? "<none>"}'.");
 #endif
 
-            RetainRouteAfterNetworkLoss($"ConnectivityChanged:{e.NetworkAccess}");
+            RetainRouteAfterNetworkLoss($"ConnectivityChanged:{e.NetworkAccess}",
+                e.NetworkAccess == NetworkAccess.Internet, Environment.TickCount64,
+                NavigationDestinationBridge.Current.Version);
         }
 
         /// <summary>Change the trip controller without changing geometry, progress,
         /// registration, voice guidance or the route's true provider provenance.</summary>
-        private void RetainRouteAfterNetworkLoss(string reason)
+        private void RetainRouteAfterNetworkLoss(string reason, bool? observedInternet = null,
+            long? observedAt = null, long? observedTrip = null)
         {
 #if ANDROID
             if (Dispatcher.IsDispatchRequired)
             {
-                Dispatcher.Dispatch(() => RetainRouteAfterNetworkLoss(reason));
+                Dispatcher.Dispatch(() => RetainRouteAfterNetworkLoss(reason, observedInternet, observedAt, observedTrip));
                 return;
             }
-            if (!pageIsVisible || safeZoneConfirmed || activeRoute is not { } route) return;
+            long trip = activeDestinationVersion;
+            var destination = NavigationDestinationBridge.Current;
+            if (safeZoneConfirmed || activeRoute is not { } route || !destination.IsAvailable ||
+                destination.Version != trip || (observedTrip.HasValue && observedTrip.Value != trip)) return;
+
+            bool active = pageIsVisible && !cameraMapWindowStopped;
+            if (!active && !observedInternet.HasValue) return;
             long now = Environment.TickCount64;
-            bool changed = offlineRouteHandoff.Observe(route, activeDestinationVersion,
-                Connectivity.Current.NetworkAccess == NetworkAccess.Internet, now);
+            bool changed = offlineRouteHandoff.Observe(route, trip,
+                observedInternet ?? (Connectivity.Current.NetworkAccess == NetworkAccess.Internet), observedAt ?? now);
             if (changed)
             {
                 Log.Info(RerouteLogTag,
                     $"OFFLINE HANDOFF: controller=AStar; geometry='{route.Algorithm}'; " +
                     $"savedLifetimeMs={OfflineRouteHandoffPolicy.SavedRouteLifetimeMilliseconds}; reason='{reason}'.");
-                RefreshArTrackingStatusBanner();
-                RefreshCameraMapNavigation();
+                if (active)
+                {
+                    RefreshArTrackingStatusBanner();
+                    RefreshCameraMapNavigation();
+                }
             }
+            if (!active) return;
             LocationReading? reading;
-            lock (routeProgressFusionSync) reading = latestRouteStartupReading;
-            bool qualified = !positionObservationHeld && !routeRequestInProgress &&
-                !dynamicRerouteInProgress && IsCurrentRouteStartupLocationAcceptable(reading);
-            if (offlineRouteHandoff.TryBeginRefresh(route, activeDestinationVersion, now, qualified))
+            bool qualified;
+            lock (routeProgressFusionSync)
+            {
+                reading = latestRouteStartupReading;
+                qualified = !routeRequestInProgress && !dynamicRerouteInProgress &&
+                    IsQualifiedBackgroundRerouteReading(route, reading);
+            }
+            if (offlineRouteHandoff.TryBeginRefresh(route, trip, now, qualified))
                 _ = TryDynamicRerouteAsync(reading!.Coordinate, "saved MLD route expired", backgroundRefresh: true);
 #endif
         }
+
+        // Evaluate under routeProgressFusionSync so confidence belongs to this measured fix.
+        private bool IsQualifiedBackgroundRerouteReading(RouteResult route, LocationReading? reading) =>
+            !positionObservationHeld && reading is not null && IsCurrentRouteStartupLocationAcceptable(reading) &&
+            navigationStability.IsCurrentReliableFix(route, reading.Coordinate, reading.ObservationTime, NavigationClock.UtcNow);
 
         private static bool IsMldRoute(
             RouteResult route)
@@ -4828,6 +4535,7 @@ namespace RescuAR.App.Views.Camera
             NavigationDestinationBridge.DestinationSnapshot destination =
                 NavigationDestinationBridge.Current;
             if (destination.Version == observedDestinationVersion) return;
+            CancelEmergencyShelterSearch();
             RefreshForegroundLocationOwnership();
             observedDestinationVersion = destination.Version;
 
@@ -4990,6 +4698,7 @@ namespace RescuAR.App.Views.Camera
             Dispatcher.Dispatch(
                 RefreshCameraModuleDynamicUi);
 
+            ApplyPreparedEmergencyRoute(destination);
             StartRouteRequestIfPossible();
         }
 
@@ -6268,95 +5977,6 @@ namespace RescuAR.App.Views.Camera
         }
 #endif
 
-        private bool StartHazardRerouteIfNeeded(
-            RouteResult route,
-            double progressMeters,
-            GeoCoordinate origin)
-        {
-#if ANDROID
-            if (safeZoneConfirmed ||
-                !pageIsVisible ||
-                !origin.IsValid ||
-                !ReferenceEquals(
-                    route,
-                    activeRoute) ||
-                !activeDestinationCoordinate.HasValue)
-            {
-                return false;
-            }
-
-            HazardReroutingService.HazardRouteAssessment assessment =
-                _hazardReroutingService.AssessRoute(
-                    route,
-                    progressMeters,
-                    Connectivity.Current.NetworkAccess ==
-                        NetworkAccess.Internet);
-
-            UpdateRouteHazardNotice(route, assessment);
-
-            if (!assessment.IsUnsafe ||
-                assessment.PrimaryHazard is null)
-            {
-                return false;
-            }
-
-            RouteHazard hazard =
-                assessment.PrimaryHazard;
-
-            // Safety monitoring continues during an outage, but uncertain
-            // estimates are never promoted to routing origins or failed-route caches.
-            if (!navigationStability.Current.Reliable) return true;
-
-            if (dynamicRerouteInProgress ||
-                routeRequestInProgress)
-            {
-                LogDetailedDebug(
-                    HazardRerouteLogTag,
-                    "Unsafe route is already known, but another route operation " +
-                    "is active. Hazard-aware rerouting owns this GPS cycle and " +
-                    "will be reconsidered on the next route-progress poll.");
-
-                return true;
-            }
-
-            if (!_hazardReroutingService.TryReserveReroute(
-                    assessment,
-                    out string reservationReason))
-            {
-                LogDetailedDebug(
-                    HazardRerouteLogTag,
-                    "Hazard reroute not repeated yet: " +
-                    $"id='{DiagnosticPrivacyPolicy.FormatRouteLabel(hazard.Id)}', reason='{reservationReason}'.");
-
-                return true;
-            }
-
-            Log.Warn(
-                HazardRerouteLogTag,
-                "HAZARD-DRIVEN REROUTE TRIGGERED: " +
-                $"id='{DiagnosticPrivacyPolicy.FormatRouteLabel(hazard.Id)}', " +
-                $"category='{hazard.Category}', " +
-                $"severity='{hazard.Severity}', " +
-                $"distanceAhead={assessment.DistanceAheadMeters:F1} m, " +
-                $"activeAlgorithm='{route.Algorithm}', " +
-                $"hazardsToAvoid={assessment.ActiveHazards.Count}. " +
-                "Current AR guidance will remain visible until a safe " +
-                "replacement route is publishable.");
-
-            _ =
-                TryDynamicRerouteAsync(
-                    origin,
-                    $"ROUTE_HAZARD:{hazard.Id}",
-                    hazardsToAvoid: assessment.ActiveHazards,
-                    triggeringHazard: hazard,
-                    hazardAssessment: assessment);
-
-            return true;
-#else
-            return false;
-#endif
-        }
-
 #if RESCUAR_DIAGNOSTICS
         private void OnDeveloperHazardRerouteTestClicked(
             object? sender,
@@ -6605,12 +6225,17 @@ namespace RescuAR.App.Views.Camera
                 }
 
                 LocationReading? rerouteReading;
-                lock (routeProgressFusionSync) rerouteReading = latestRouteStartupReading;
-                if (positionObservationHeld || !IsCurrentRouteStartupLocationAcceptable(rerouteReading) ||
-                    rerouteReading!.Coordinate.DistanceTo(origin) > 5)
+                bool needsReliableFix = backgroundRefresh || hazardAssessment.HasValue;
+                lock (routeProgressFusionSync)
                 {
-                    lastRerouteResult = "PositionUncertain";
-                    return false;
+                    rerouteReading = latestRouteStartupReading;
+                    if (positionObservationHeld || !IsCurrentRouteStartupLocationAcceptable(rerouteReading) ||
+                        rerouteReading!.Coordinate.DistanceTo(origin) > 5 ||
+                        (needsReliableFix && !IsQualifiedBackgroundRerouteReading(routeBeforeReroute, rerouteReading)))
+                    {
+                        lastRerouteResult = "PositionUncertain";
+                        return false;
+                    }
                 }
                 var replanningHazards = hazardsToAvoid ?? _hazardReroutingService.GetRouteHazards();
                 RouteReplacementResult replacement =
@@ -6636,18 +6261,6 @@ namespace RescuAR.App.Views.Camera
                 if (!CanApplyRouteRequest(destinationVersion, cancellationToken))
                 {
                     lastRerouteResult = "Cancelled";
-                    return false;
-                }
-                var latestHazards = _hazardReroutingService.GetRouteHazards();
-                if (replacementRoute is { Points.Count: >= 2 } &&
-                    (RouteHazardGeometry.IsDestinationExcluded(destination, latestHazards) ||
-                     !RouteHazardGeometry.IsSegmentSafeFromOrigin(origin, replacementRoute.Points[0].Coordinate, origin, latestHazards) ||
-                     !RouteHazardGeometry.RouteAvoidsHazardsFromOrigin(replacementRoute, origin, latestHazards)))
-                {
-                    lastRerouteResult = "ReplacementRejected";
-                    UpdateRouteHazardNotice(routeBeforeReroute, _hazardReroutingService.AssessRoute(
-                        routeBeforeReroute, _routeProgressTracker.Current.CommittedProgressMeters,
-                        Connectivity.Current.NetworkAccess == NetworkAccess.Internet));
                     return false;
                 }
                 if (replacementRoute is null ||
@@ -6718,6 +6331,7 @@ namespace RescuAR.App.Views.Camera
                 {
                     destinationStillCurrent =
                         CanApplyRouteRequest(destinationVersion, cancellationToken) &&
+                        ReferenceEquals(activeRoute, routeBeforeReroute) &&
                         activeDestinationCoordinate.HasValue &&
                         activeDestinationCoordinate.Value ==
                             destination &&
@@ -6748,9 +6362,18 @@ namespace RescuAR.App.Views.Camera
                         if (positionObservationHeld ||
                             !IsCurrentRouteStartupLocationAcceptable(latestRouteStartupReading) ||
                             latestRouteStartupReading!.Coordinate.DistanceTo(origin) > 5 ||
+                            (needsReliableFix && !IsQualifiedBackgroundRerouteReading(routeBeforeReroute, latestRouteStartupReading)) ||
                             (offlineRouteHandoff.OfflineSelected && !HybridRoutingService.IsOfflineRoute(replacementRoute)))
                         {
                             lastRerouteResult = "PositionOrProviderChanged";
+                            return false;
+                        }
+                        if (!_hazardReroutingService.TryAcceptRoute(replacementRoute, origin, destination))
+                        {
+                            lastRerouteResult = "ReplacementRejected";
+                            UpdateRouteHazardNotice(routeBeforeReroute, _hazardReroutingService.AssessRoute(
+                                routeBeforeReroute, _routeProgressTracker.Current.CommittedProgressMeters,
+                                Connectivity.Current.NetworkAccess == NetworkAccess.Internet));
                             return false;
                         }
                         routeAccepted = true;
@@ -6761,8 +6384,6 @@ namespace RescuAR.App.Views.Camera
 
                         _routeProgressTracker.SetRoute(
                             replacementRoute);
-                        _hazardReroutingService.AcceptRoute(replacementRoute, origin,
-                            hazardAware ? hazardsToAvoid : null);
                         positionObservationHeld = false;
                         LogAcceptedRoute(replacementRoute, destinationVersion, hazardAware ? "HAZARD" : "REPLAN");
                         // Match the current physical observation to the new route now.
@@ -7006,7 +6627,7 @@ namespace RescuAR.App.Views.Camera
                         "Complete" &&
                     lastRerouteResult !=
                         "HazardComplete" &&
-                    lastTurnGuidance.IsAvailable)
+                    activeRoute is not null)
                 {
                     Dispatcher.Dispatch(
                         () =>
@@ -7028,252 +6649,55 @@ namespace RescuAR.App.Views.Camera
 #endif
         }
 
-        private void UpdateTurnGuidance()
+        private void UpdateTurnGuidance() =>
+            Dispatcher.Dispatch(RefreshTurnGuidancePanelForCurrentState);
+
+        private bool TryBuildPresentedTurnGuidance(
+            RouteResult route, RouteProgressTracker.ProgressSnapshot progress,
+            ARRouteRenderer.PresentedGuidanceSnapshot view,
+            out PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance, out double horizon)
         {
-            if (currentCameraModuleView == CameraModuleViewMode.Map2D)
-            {
-                Dispatcher.Dispatch(RefreshCameraMapNavigation);
-                return;
-            }
-#if RESCUAR_DIAGNOSTICS
-            if (ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active)
-            {
-                Dispatcher.Dispatch(() => SetTurnGuidanceVisible(false));
-                return;
-            }
-#endif
-            RouteResult? acceptedRoute;
-
-            RouteProgressTracker.ProgressSnapshot acceptedProgress;
-
-            ARRouteBridge.RouteSnapshot visibleRoute;
-
-            /*
-             * Capture the accepted geographic route, its matched progress, and
-             * the currently displayed AR route under the same outer lock used
-             * by route replacement and GPS/PDR fusion. Turn geometry stays tied
-             * to the visible AR window, while the displayed total remaining
-             * distance comes only from accepted tracker progress.
-             */
-            lock (routeProgressFusionSync)
-            {
-                acceptedRoute =
-                    activeRoute;
-
-                acceptedProgress =
-                    _routeProgressTracker.Current;
-
-                visibleRoute =
-                    ARRouteBridge.Current;
-            }
-
-            RouteNavigationState navigationState =
-                visibleRoute.NavigationState;
-
-            bool visibleRouteMatchesAcceptedRoute =
-                acceptedRoute is not null &&
-                string.Equals(
-                    visibleRoute.Algorithm,
-                    acceptedRoute.Algorithm,
-                    StringComparison.Ordinal) &&
-                double.IsFinite(
-                    visibleRoute.TotalDistanceMeters) &&
-                double.IsFinite(
-                    acceptedRoute.TotalDistanceMeters) &&
-                Math.Abs(
-                    visibleRoute.TotalDistanceMeters -
-                    acceptedRoute.TotalDistanceMeters) <=
-                        0.50;
-
-            if (acceptedRoute is null ||
-                !acceptedProgress.HasRoute ||
-                !visibleRoute.IsAvailable ||
-                !visibleRouteMatchesAcceptedRoute ||
-                !navigationState.IsAvailable ||
-                navigationState.VisualKind !=
-                    RouteVisualKind.RouteWindow)
-            {
-                if (TryShowGeographicRecoveryGuidance(acceptedRoute, acceptedProgress)) return;
-                ResetTurnGuidance();
-
-#if ANDROID
-                LogDetailedDebug(
-                    TurnLogTag,
-                    "TURN GUIDANCE HELD: visible AR geometry is not a " +
-                    "validated window for the accepted route/progress state. " +
-                    $"routeVersion={visibleRoute.Version}, " +
-                    $"visualKind={navigationState.VisualKind}, " +
-                    $"routeMatches={visibleRouteMatchesAcceptedRoute}, " +
-                    $"acceptedProgress={acceptedProgress.HasRoute}.");
-#endif
-
-                Dispatcher.Dispatch(
-                    () =>
-                    {
-                        SetTurnGuidanceVisible(false);
-                    });
-
-                return;
-            }
-
-            PedestrianTurnGuidanceService.TurnGuidanceSnapshot mapGuidance =
-                _turnGuidanceService.Evaluate(
-                    acceptedRoute,
-                    acceptedProgress.CommittedProgressMeters,
-                    acceptedProgress.SegmentIndex);
-
-            if (mapGuidance.IsAvailable)
-            {
-                mapGuidance =
-                    mapGuidance with
-                    {
-                        RemainingRouteMeters =
-                            Math.Max(
-                                0.0,
-                                acceptedProgress.RemainingMeters)
-                    };
-            }
-
-            PedestrianTurnGuidanceService.VisibleTurnGuidanceSnapshot
-                visibleGuidance =
-                    _turnGuidanceService.EvaluateVisibleRoute(
-                        visibleRoute.Points);
-
-            bool cameraHeadingAvailable =
-                TryGetCameraToVisibleRouteHeading(
-                    visibleRoute,
-                    out double cameraToRouteHeadingDegrees);
-
-            bool cameraAligned;
-
-            string consolidationReason;
-
-            PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance;
-
+            var map = _turnGuidanceService.Evaluate(route, progress.CommittedProgressMeters, progress.SegmentIndex)
+                with { RemainingRouteMeters = Math.Max(0.0, progress.RemainingMeters) };
+            var visible = _turnGuidanceService.EvaluateVisibleRoute(view.Points, view.EnabledPointCount);
+            horizon = visible.IsAvailable ? visible.VisibleHorizonMeters : double.NaN;
             lock (turnGuidanceSync)
             {
-                lastVisibleTurnGuidance =
-                    visibleGuidance;
-
-                lastCameraToRouteHeadingDegrees =
-                    cameraHeadingAvailable
-                        ? cameraToRouteHeadingDegrees
-                        : null;
-
-                cameraAligned =
-                    UpdateCameraRouteAlignment(
-                        cameraHeadingAvailable,
-                        cameraToRouteHeadingDegrees);
-
-                guidance =
-                    ConsolidateTurnGuidance(
-                        mapGuidance,
-                        visibleGuidance,
-                        cameraHeadingAvailable,
-                        cameraToRouteHeadingDegrees,
-                        cameraAligned,
-                        out consolidationReason);
-
-                guidance =
-                    StabilizeTurnGuidance(
-                        guidance,
-                        consolidationReason,
-                        out string stabilizedReason);
-
-                consolidationReason =
-                    stabilizedReason;
-
-                lastTurnGuidanceConsolidationReason =
-                    consolidationReason;
-
-                lastTurnGuidance =
-                    guidance;
-            }
-
-            int distanceBucket =
-                guidance.IsAvailable &&
-                double.IsFinite(
-                    guidance.DistanceToTurnMeters)
-                    ? (int)Math.Floor(
-                        guidance.DistanceToTurnMeters /
-                        5.0)
-                    : -1;
-
-#if ANDROID
-            string consolidationSignature =
-                $"{mapGuidance.Instruction}|" +
-                $"{GetDistanceBucket(mapGuidance.DistanceToTurnMeters)}|" +
-                $"{visibleGuidance.Instruction}|" +
-                $"{GetDistanceBucket(visibleGuidance.DistanceToTurnMeters)}|" +
-                $"{guidance.Instruction}|" +
-                $"{distanceBucket}|" +
-                $"{(cameraHeadingAvailable ? Math.Round(cameraToRouteHeadingDegrees / 5.0) : double.NaN)}|" +
-                consolidationReason;
-
-            if (guidance.IsAvailable &&
-                !string.Equals(
-                    consolidationSignature,
-                    lastLoggedTurnConsolidationSignature,
-                    StringComparison.Ordinal))
-            {
-                LogDetailedDebug(
-                    TurnLogTag,
-                    "TURN GUIDANCE CONSOLIDATED: " +
-                    $"mapInstruction={mapGuidance.Instruction}, " +
-                    $"mapDistance=" +
-                    $"{(double.IsFinite(mapGuidance.DistanceToTurnMeters) ? mapGuidance.DistanceToTurnMeters.ToString("F1") : "<none>")} m, " +
-                    $"mapAngle={mapGuidance.TurnAngleDegrees:F1} deg, " +
-                    $"cyanInstruction={visibleGuidance.Instruction}, " +
-                    $"cyanDistance=" +
-                    $"{(double.IsFinite(visibleGuidance.DistanceToTurnMeters) ? visibleGuidance.DistanceToTurnMeters.ToString("F1") : "<none>")} m, " +
-                    $"cyanAngle={visibleGuidance.TurnAngleDegrees:F1} deg, " +
-                    $"cyanHorizon={visibleGuidance.VisibleHorizonMeters:F1} m, " +
-                    $"cameraToRoute=" +
-                    $"{(cameraHeadingAvailable ? cameraToRouteHeadingDegrees.ToString("F1") : "<unavailable>")} deg, " +
-                    $"cameraAligned={cameraAligned}, " +
-                    $"finalInstruction={guidance.Instruction}, " +
-                    $"finalText='{guidance.DisplayText}', " +
-                    $"reason='{consolidationReason}', " +
-                    $"remaining={guidance.RemainingRouteMeters:F1} m, " +
-                    $"visualProgress={navigationState.WindowStartProgressMeters:F1} m, " +
-                    $"acceptedProgress={acceptedProgress.CommittedProgressMeters:F1} m, " +
-                    $"publicationLag=" +
-                    $"{Math.Max(0.0, acceptedProgress.CommittedProgressMeters - navigationState.WindowStartProgressMeters):F1} m, " +
-                    $"sourceSegment={navigationState.SourceSegmentIndex}, " +
-                    $"routeVersion={visibleRoute.Version}");
-
-                lastLoggedTurnConsolidationSignature =
-                    consolidationSignature;
-
-                lastLoggedTurnInstruction =
-                    guidance.Instruction;
-
-                lastLoggedTurnDistanceBucket =
-                    distanceBucket;
-            }
-#endif
-
-            Dispatcher.Dispatch(
-                () =>
+                if (presentedTurnWindowVersion != view.RouteVersion)
                 {
-                    if (!guidance.IsAvailable ||
-#if RESCUAR_DIAGNOSTICS
-                        ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active ||
+                    presentedTurnWindowVersion = view.RouteVersion;
+                    cameraRouteAlignmentInitialized = false;
+                }
+
+                lastVisibleTurnGuidance = visible;
+                lastCameraToRouteHeadingDegrees = view.CameraToEntryHeadingDegrees;
+                bool aligned = UpdateCameraRouteAlignment(view.CameraToEntryHeadingDegrees);
+                guidance = ConsolidateTurnGuidance(map, visible, aligned, out string reason);
+                if (!guidance.IsAvailable || guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.FollowRoute)
+                    turnConfirmation.Reset();
+                else if (guidance.Instruction != PedestrianTurnGuidanceService.TurnInstruction.Arrive &&
+                    !turnConfirmation.Observe(view.RouteVersion, view.FrameTimestamp, GetTurnGuidanceFamily(guidance.Instruction)))
+                {
+                    guidance = CreateCheckCyanRouteGuidance(guidance);
+                    reason += "; CHANGE_PENDING";
+                }
+
+                lastTurnGuidance = guidance;
+                lastTurnGuidanceConsolidationReason = reason;
+#if ANDROID
+                string signature = $"{map.Instruction}|{visible.Instruction}|{guidance.Instruction}|" +
+                    $"{GetDistanceBucket(guidance.DistanceToTurnMeters)}|{reason}";
+                if (signature != lastLoggedTurnConsolidationSignature)
+                {
+                    LogDetailedDebug(TurnLogTag, $"TURN GUIDANCE CONSOLIDATED: mapInstruction={map.Instruction}, " +
+                        $"cyanInstruction={visible.Instruction}, cyanHorizon={horizon:F1} m, cameraAligned={aligned}, " +
+                        $"finalInstruction={guidance.Instruction}, reason='{reason}', routeVersion={view.RouteVersion}, " +
+                        $"presentedFrame={view.FrameTimestamp}, remaining={guidance.RemainingRouteMeters:F1} m");
+                    lastLoggedTurnConsolidationSignature = signature;
+                }
 #endif
-                        currentCameraModuleView !=
-                            CameraModuleViewMode.ArCamera ||
-                        emergencyAdvisoryVisible ||
-                        safeZoneConfirmed)
-                    {
-                        SetTurnGuidanceVisible(false);
-
-                        return;
-                    }
-
-                    // The status refresh uses this same presentation decision;
-                    // do not alternate raw/consolidated and recovery writers.
-                    RefreshTurnGuidancePanelForCurrentState();
-                });
+            }
+            return guidance.IsAvailable;
         }
 
         private PedestrianTurnGuidanceService.TurnGuidanceSnapshot
@@ -7282,20 +6706,18 @@ namespace RescuAR.App.Views.Camera
                     mapGuidance,
                 PedestrianTurnGuidanceService.VisibleTurnGuidanceSnapshot
                     visibleGuidance,
-                bool cameraHeadingAvailable,
-                double cameraToRouteHeadingDegrees,
-                bool cameraAligned,
-                out string reason)
+                bool cameraAligned, out string reason)
         {
-            if (!mapGuidance.IsAvailable ||
-                !visibleGuidance.IsAvailable)
+            if (!mapGuidance.IsAvailable)
             {
-                reason =
-                    "MAP_OR_CYAN_GUIDANCE_UNAVAILABLE";
+                reason = "MAP_GUIDANCE_UNAVAILABLE";
+                return mapGuidance;
+            }
 
-                return PedestrianTurnGuidanceService
-                    .TurnGuidanceSnapshot
-                    .Unavailable;
+            if (!visibleGuidance.IsAvailable)
+            {
+                reason = "CYAN_MANEUVER_UNAVAILABLE";
+                return CreateCheckCyanRouteGuidance(mapGuidance);
             }
 
             if (mapGuidance.Instruction ==
@@ -7360,15 +6782,8 @@ namespace RescuAR.App.Views.Camera
             {
                 if (!cameraAligned)
                 {
-                    reason =
-                        cameraHeadingAvailable
-                            ? "CAMERA_NOT_ALIGNED_WITH_CYAN_ENTRY"
-                            : "CAMERA_HEADING_UNAVAILABLE";
-
-                    return CreateFollowCyanRouteGuidance(
-                        mapGuidance,
-                        cameraHeadingAvailable,
-                        cameraToRouteHeadingDegrees);
+                    reason = "CAMERA_NOT_ALIGNED_WITH_CYAN_ENTRY";
+                    return CreateCheckCyanRouteGuidance(mapGuidance);
                 }
 
                 reason =
@@ -7385,15 +6800,8 @@ namespace RescuAR.App.Views.Camera
             {
                 if (!cameraAligned)
                 {
-                    reason =
-                        cameraHeadingAvailable
-                            ? "CAMERA_NOT_ALIGNED_WITH_CYAN_ENTRY"
-                            : "CAMERA_HEADING_UNAVAILABLE";
-
-                    return CreateFollowCyanRouteGuidance(
-                        mapGuidance,
-                        cameraHeadingAvailable,
-                        cameraToRouteHeadingDegrees);
+                    reason = "CAMERA_NOT_ALIGNED_WITH_CYAN_ENTRY";
+                    return CreateCheckCyanRouteGuidance(mapGuidance);
                 }
 
                 reason =
@@ -7415,15 +6823,8 @@ namespace RescuAR.App.Views.Camera
             {
                 if (!cameraAligned)
                 {
-                    reason =
-                        cameraHeadingAvailable
-                            ? "CAMERA_NOT_ALIGNED_WITH_CYAN_ENTRY"
-                            : "CAMERA_HEADING_UNAVAILABLE";
-
-                    return CreateFollowCyanRouteGuidance(
-                        mapGuidance,
-                        cameraHeadingAvailable,
-                        cameraToRouteHeadingDegrees);
+                    reason = "CAMERA_NOT_ALIGNED_WITH_CYAN_ENTRY";
+                    return CreateCheckCyanRouteGuidance(mapGuidance);
                 }
 
                 reason =
@@ -7441,353 +6842,28 @@ namespace RescuAR.App.Views.Camera
                     ? "MAP_CYAN_TURN_DISTANCE_DISAGREEMENT"
                     : $"MAP_CYAN_DISAGREE_{mapFamily}_VS_{visibleFamily}";
 
-            return CreateFollowCyanRouteGuidance(
-                mapGuidance,
-                cameraHeadingAvailable: false,
-                cameraToRouteHeadingDegrees: 0.0);
+            return CreateCheckCyanRouteGuidance(mapGuidance);
         }
 
-        private static PedestrianTurnGuidanceService.TurnGuidanceSnapshot
-            CreateFollowCyanRouteGuidance(
-                PedestrianTurnGuidanceService.TurnGuidanceSnapshot
-                    mapGuidance,
-                bool cameraHeadingAvailable,
-                double cameraToRouteHeadingDegrees)
+        private static PedestrianTurnGuidanceService.TurnGuidanceSnapshot CreateCheckCyanRouteGuidance(
+            PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance) =>
+            guidance with { Instruction = PedestrianTurnGuidanceService.TurnInstruction.FollowRoute,
+                DisplayText = "Check the cyan route and walking access" };
+
+        private bool UpdateCameraRouteAlignment(double? cameraToRouteHeadingDegrees)
         {
-            string displayText =
-                "Follow the cyan route";
-
-            if (cameraHeadingAvailable)
+            if (cameraToRouteHeadingDegrees is not double angle || !double.IsFinite(angle))
             {
-                double absoluteAngle =
-                    Math.Abs(
-                        cameraToRouteHeadingDegrees);
-
-                if (absoluteAngle >=
-                    RouteLocatorBehindAngleDegrees)
-                {
-                    displayText =
-                        "Point the phone toward the cyan route";
-                }
-                else if (cameraToRouteHeadingDegrees >
-                    CameraRouteAlignmentExitDegrees)
-                {
-                    displayText =
-                        "Face the cyan route — look right";
-                }
-                else if (cameraToRouteHeadingDegrees <
-                    -CameraRouteAlignmentExitDegrees)
-                {
-                    displayText =
-                        "Face the cyan route — look left";
-                }
-            }
-
-            return new PedestrianTurnGuidanceService.TurnGuidanceSnapshot(
-                true,
-                PedestrianTurnGuidanceService.TurnInstruction.FollowRoute,
-                mapGuidance.DistanceToTurnMeters,
-                mapGuidance.TurnAngleDegrees,
-                mapGuidance.RemainingRouteMeters,
-                displayText);
-        }
-
-        private bool UpdateCameraRouteAlignment(
-            bool cameraHeadingAvailable,
-            double cameraToRouteHeadingDegrees)
-        {
-            if (!cameraHeadingAvailable ||
-                !double.IsFinite(
-                    cameraToRouteHeadingDegrees))
-            {
-                cameraAlignedWithVisibleRoute =
-                    false;
-
-                cameraRouteAlignmentInitialized =
-                    false;
-
+                cameraAlignedWithVisibleRoute = false;
+                cameraRouteAlignmentInitialized = false;
                 return false;
             }
 
-            double absoluteAngle =
-                Math.Abs(
-                    cameraToRouteHeadingDegrees);
-
-            if (!cameraRouteAlignmentInitialized)
-            {
-                cameraAlignedWithVisibleRoute =
-                    absoluteAngle <=
-                        CameraRouteAlignmentEnterDegrees;
-
-                cameraRouteAlignmentInitialized =
-                    true;
-
-                return cameraAlignedWithVisibleRoute;
-            }
-
-            if (cameraAlignedWithVisibleRoute)
-            {
-                if (absoluteAngle >
-                    CameraRouteAlignmentExitDegrees)
-                {
-                    cameraAlignedWithVisibleRoute =
-                        false;
-                }
-            }
-            else if (absoluteAngle <=
-                CameraRouteAlignmentEnterDegrees)
-            {
-                cameraAlignedWithVisibleRoute =
-                    true;
-            }
-
+            double limit = cameraRouteAlignmentInitialized && cameraAlignedWithVisibleRoute
+                ? CameraRouteAlignmentExitDegrees : CameraRouteAlignmentEnterDegrees;
+            cameraAlignedWithVisibleRoute = Math.Abs(angle) <= limit;
+            cameraRouteAlignmentInitialized = true;
             return cameraAlignedWithVisibleRoute;
-        }
-
-        private static bool TryGetCameraToVisibleRouteHeading(
-            ARRouteBridge.RouteSnapshot route,
-            out double signedAngleDegrees)
-        {
-            signedAngleDegrees =
-                0.0;
-
-            ARCameraPoseBridge.SpatialSnapshot spatial =
-                ARCameraPoseBridge.CurrentFrame;
-
-            ARTrackingStateBridge.TrackingSnapshot tracking =
-                ARTrackingStateBridge.Current;
-
-            if (!route.IsAvailable ||
-                route.Points.Count <
-                    2 ||
-                !ARRenderGenerationBridge.IsCurrentSession(
-                    route.Generation) ||
-                !spatial.IsFresh ||
-                !spatial.IsTracking ||
-                !spatial.Pose.IsTracking ||
-                !ARRenderGenerationBridge.IsCurrent(
-                    spatial.Generation) ||
-                route.Generation.SessionGeneration !=
-                    spatial.Generation.SessionGeneration ||
-                !tracking.IsRenderableFor(
-                    spatial.Generation.SessionGeneration))
-            {
-                return false;
-            }
-
-            Quaternion rotation =
-                new(
-                    spatial.Pose.RotationX,
-                    spatial.Pose.RotationY,
-                    spatial.Pose.RotationZ,
-                    spatial.Pose.RotationW);
-
-            float lengthSquared =
-                rotation.LengthSquared();
-
-            if (!float.IsFinite(
-                    lengthSquared) ||
-                lengthSquared <
-                    0.0001f)
-            {
-                return false;
-            }
-
-            rotation =
-                Quaternion.Normalize(
-                    rotation);
-
-            Vector3 cameraForward =
-                Vector3.Transform(
-                    new Vector3(
-                        0.0f,
-                        0.0f,
-                        -1.0f),
-                    rotation);
-
-            double cameraMagnitude =
-                Math.Sqrt(
-                    cameraForward.X *
-                        cameraForward.X +
-                    cameraForward.Z *
-                        cameraForward.Z);
-
-            if (!double.IsFinite(
-                    cameraMagnitude) ||
-                cameraMagnitude <
-                    0.10)
-            {
-                return false;
-            }
-
-            ArHorizontalRoutePoint routeStart =
-                route.Points[0];
-
-            double routeDeltaX =
-                0.0;
-
-            double routeDeltaZ =
-                0.0;
-
-            bool routeTangentAvailable =
-                false;
-
-            for (int i = 1;
-                 i < route.Points.Count;
-                 i++)
-            {
-                routeDeltaX =
-                    route.Points[i].X -
-                        routeStart.X;
-
-                routeDeltaZ =
-                    route.Points[i].Z -
-                        routeStart.Z;
-
-                double tangentLength =
-                    Math.Sqrt(
-                        routeDeltaX *
-                            routeDeltaX +
-                        routeDeltaZ *
-                            routeDeltaZ);
-
-                if (double.IsFinite(
-                        tangentLength) &&
-                    tangentLength >=
-                        2.0)
-                {
-                    routeTangentAvailable =
-                        true;
-
-                    break;
-                }
-            }
-
-            if (!routeTangentAvailable)
-            {
-                return false;
-            }
-
-            double cameraAzimuthDegrees =
-                Normalize360Degrees(
-                    RadiansToDegrees(
-                        Math.Atan2(
-                            cameraForward.X,
-                            cameraForward.Z)));
-
-            double routeAzimuthDegrees =
-                Normalize360Degrees(
-                    RadiansToDegrees(
-                        Math.Atan2(
-                            routeDeltaX,
-                            routeDeltaZ)));
-
-            signedAngleDegrees = MapToArCoordinates.CalculateCameraRelativeAngle(
-                routeAzimuthDegrees, cameraAzimuthDegrees);
-
-            return double.IsFinite(
-                signedAngleDegrees);
-        }
-
-        private PedestrianTurnGuidanceService.TurnGuidanceSnapshot
-            StabilizeTurnGuidance(
-                PedestrianTurnGuidanceService.TurnGuidanceSnapshot candidate,
-                string candidateReason,
-                out string stabilizedReason)
-        {
-            stabilizedReason =
-                candidateReason;
-
-            if (!candidate.IsAvailable)
-            {
-                pendingTurnGuidanceFamily =
-                    TurnGuidanceFamily.Unavailable;
-
-                pendingTurnGuidanceConfirmationCount =
-                    0;
-
-                return candidate;
-            }
-
-            TurnGuidanceFamily candidateFamily =
-                GetTurnGuidanceFamily(
-                    candidate.Instruction);
-
-            TurnGuidanceFamily currentFamily =
-                lastTurnGuidance.IsAvailable
-                    ? GetTurnGuidanceFamily(
-                        lastTurnGuidance.Instruction)
-                    : TurnGuidanceFamily.Unavailable;
-
-            /*
-             * A disagreement or camera misalignment must suppress an unsafe
-             * directional command immediately. Recovery into a directional
-             * command is still confirmed below.
-             */
-            if (candidateFamily ==
-                TurnGuidanceFamily.FollowRoute)
-            {
-                pendingTurnGuidanceFamily =
-                    TurnGuidanceFamily.Unavailable;
-
-                pendingTurnGuidanceConfirmationCount =
-                    0;
-
-                return candidate;
-            }
-
-            if (currentFamily ==
-                    TurnGuidanceFamily.Unavailable ||
-                currentFamily ==
-                    candidateFamily)
-            {
-                pendingTurnGuidanceFamily =
-                    TurnGuidanceFamily.Unavailable;
-
-                pendingTurnGuidanceConfirmationCount =
-                    0;
-
-                return candidate;
-            }
-
-            if (pendingTurnGuidanceFamily !=
-                candidateFamily)
-            {
-                pendingTurnGuidanceFamily =
-                    candidateFamily;
-
-                pendingTurnGuidanceConfirmationCount =
-                    1;
-            }
-            else
-            {
-                pendingTurnGuidanceConfirmationCount++;
-            }
-
-            if (pendingTurnGuidanceConfirmationCount >=
-                TurnGuidanceChangeRequiredConfirmations)
-            {
-                pendingTurnGuidanceFamily =
-                    TurnGuidanceFamily.Unavailable;
-
-                pendingTurnGuidanceConfirmationCount =
-                    0;
-
-                stabilizedReason =
-                    candidateReason +
-                    "; CHANGE_CONFIRMED";
-
-                return candidate;
-            }
-
-            stabilizedReason =
-                candidateReason +
-                "; CHANGE_PENDING";
-
-            return CreateFollowCyanRouteGuidance(
-                candidate,
-                cameraHeadingAvailable: false,
-                cameraToRouteHeadingDegrees: 0.0);
         }
 
         private static TurnGuidanceFamily GetTurnGuidanceFamily(
@@ -7833,7 +6909,8 @@ namespace RescuAR.App.Views.Camera
         }
 
         private void ApplyPrototypeTurnGuidance(
-            PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance)
+            PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance,
+            double visibleRouteHorizonMeters = double.NaN, string? positionStatus = null, bool positionHeld = false)
         {
 #if RESCUAR_DIAGNOSTICS
             if (ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active)
@@ -7850,12 +6927,8 @@ namespace RescuAR.App.Views.Camera
             string distanceText =
                 $"{instructionDistance:F0} meters";
 
-            bool correctiveGuidance =
-                guidance.Instruction ==
-                    PedestrianTurnGuidanceService.TurnInstruction.UTurn;
-
-            double visibleRouteHorizonMeters =
-                GetVisibleRouteHorizonMeters();
+            bool correctiveGuidance = !positionHeld &&
+                guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.UTurn;
 
             bool turnInstruction =
                 IsDirectionalTurnInstruction(
@@ -7917,7 +6990,12 @@ namespace RescuAR.App.Views.Camera
                     "lucide_chevron_down_black.png";
             }
 
-            if (turnBeyondVisibleCyanRoute)
+            if (positionHeld)
+            {
+                turnDirectionIconLabel.Source = "lucide_map_teal.png";
+                turnInstructionLabel.Text = "Confirming your route position — check the map";
+            }
+            else if (turnBeyondVisibleCyanRoute)
             {
                 turnDirectionIconLabel.Source =
                     "lucide_arrow_up_teal.png";
@@ -7929,43 +7007,10 @@ namespace RescuAR.App.Views.Camera
             else switch (guidance.Instruction)
             {
                 case PedestrianTurnGuidanceService.TurnInstruction.FollowRoute:
-                {
-                    double cameraToRoute =
-                        lastCameraToRouteHeadingDegrees ??
-                            0.0;
-
-                    if (Math.Abs(
-                            cameraToRoute) >=
-                        RouteLocatorBehindAngleDegrees)
-                    {
-                        turnDirectionIconLabel.Source =
-                            "lucide_undo_2_green.png";
-                    }
-                    else if (cameraToRoute >
-                        CameraRouteAlignmentExitDegrees)
-                    {
-                        turnDirectionIconLabel.Source =
-                            "lucide_arrow_up_right_teal.png";
-                    }
-                    else if (cameraToRoute <
-                        -CameraRouteAlignmentExitDegrees)
-                    {
-                        turnDirectionIconLabel.Source =
-                            "lucide_arrow_up_left_teal.png";
-                    }
-                    else
-                    {
-                        turnDirectionIconLabel.Source =
-                            "lucide_arrow_up_teal.png";
-                    }
-
-                    turnInstructionLabel.Text =
-                        string.IsNullOrWhiteSpace(
-                            guidance.DisplayText)
-                            ? "Follow the cyan route"
-                            : guidance.DisplayText;
+                    turnDirectionIconLabel.Source = "lucide_map_teal.png";
+                    turnInstructionLabel.Text = double.IsFinite(visibleRouteHorizonMeters)
+                        ? guidance.DisplayText : "Check the mapped route and walking access";
                     break;
-                }
 
                 case PedestrianTurnGuidanceService.TurnInstruction.SlightLeft:
                     turnDirectionIconLabel.Source =
@@ -8019,8 +7064,15 @@ namespace RescuAR.App.Views.Camera
                     break;
             }
 
-            turnDistanceLabel.Text =
-                $"{Math.Max(0.0, guidance.RemainingRouteMeters):F0} m to {activeDestinationName ?? "selected evacuation center"}";
+            turnDistanceLabel.Text = positionStatus is null
+                ? $"{Math.Max(0.0, guidance.RemainingRouteMeters):F0} m to {activeDestinationName ?? "selected evacuation center"}"
+                : $"{Math.Max(0.0, guidance.RemainingRouteMeters):F0} m remaining · {positionStatus}";
+
+            if (positionHeld || guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.FollowRoute)
+            {
+                if (!string.IsNullOrEmpty(_lastSpokenInstruction)) CancelCameraInstructionSpeech();
+                return;
+            }
 
             TrySpeakGuidanceCue(guidance, turnInstructionLabel.Text);
         }
@@ -8064,90 +7116,29 @@ namespace RescuAR.App.Views.Camera
             };
         }
 
-        private static double GetVisibleRouteHorizonMeters()
-        {
-            ARRouteBridge.RouteSnapshot route =
-                ARRouteBridge.Current;
-
-            if (!route.IsAvailable ||
-                route.Points.Count ==
-                    0)
-            {
-                return double.NaN;
-            }
-
-            double maximumDistance =
-                double.NaN;
-
-            for (int i = 0;
-                 i < route.Points.Count;
-                 i++)
-            {
-                double distance =
-                    route.Points[i]
-                        .DistanceFromWindowStartMeters;
-
-                if (!double.IsFinite(
-                        distance))
-                {
-                    continue;
-                }
-
-                maximumDistance =
-                    !double.IsFinite(
-                        maximumDistance)
-                        ? distance
-                        : Math.Max(
-                            maximumDistance,
-                            distance);
-            }
-
-            return maximumDistance;
-        }
-
         private void ApplyPrototypeReroutingState()
         {
-            Dispatcher.Dispatch(
-                () =>
-                {
-                    if (currentCameraModuleView !=
-                            CameraModuleViewMode.ArCamera ||
-                        emergencyAdvisoryVisible ||
-                        safeZoneConfirmed)
-                    {
-                        return;
-                    }
+            if (Dispatcher.IsDispatchRequired)
+            {
+                Dispatcher.Dispatch(ApplyPrototypeReroutingState);
+                return;
+            }
+            if (!dynamicRerouteInProgress || currentCameraModuleView != CameraModuleViewMode.ArCamera ||
+                emergencyAdvisoryVisible || safeZoneConfirmed || !pageIsVisible || cameraMapWindowStopped)
+                return;
 
-                    turnGuidancePanel.BackgroundColor =
-                        Color.FromArgb("#E8E3D0");
-
-                    turnGuidancePanel.Stroke =
-                        new SolidColorBrush(
-                            Color.FromArgb("#D8CFA6"));
-
-                    turnInstructionLabel.TextColor =
-                        Color.FromArgb("#8A6500");
-
-                    turnDistanceLabel.TextColor =
-                        Color.FromArgb("#8A6500");
-
-                    turnDirectionIconLabel.Source =
-                        "lucide_ellipsis_amber.png";
-
-                    turnChevronImage.Source =
-                        "lucide_chevron_down_amber.png";
-
-                    turnInstructionLabel.Text =
-                        "Recalculating route...";
-
-                    turnDistanceLabel.Text =
-                        "Please wait while guidance is updated.";
-
-                    SetTurnGuidanceVisible(true);
-                });
+            turnGuidancePanel.BackgroundColor = Color.FromArgb("#E8E3D0");
+            turnGuidancePanel.Stroke = new SolidColorBrush(Color.FromArgb("#D8CFA6"));
+            turnInstructionLabel.TextColor = Color.FromArgb("#8A6500");
+            turnDistanceLabel.TextColor = Color.FromArgb("#8A6500");
+            turnDirectionIconLabel.Source = "lucide_ellipsis_amber.png";
+            turnChevronImage.Source = "lucide_chevron_down_amber.png";
+            turnInstructionLabel.Text = "Recalculating route...";
+            turnDistanceLabel.Text = "Please wait while guidance is updated.";
+            SetTurnGuidanceVisible(true);
         }
 
-        private void ResetTurnGuidance()
+        private void ClearPresentedTurnGuidance()
         {
             lock (turnGuidanceSync)
             {
@@ -8169,25 +7160,25 @@ namespace RescuAR.App.Views.Camera
                 cameraRouteAlignmentInitialized =
                     false;
 
-                pendingTurnGuidanceFamily =
-                    TurnGuidanceFamily.Unavailable;
-
-                pendingTurnGuidanceConfirmationCount =
-                    0;
+                turnConfirmation.Reset();
+                presentedTurnWindowVersion = -1;
 
                 lastLoggedTurnConsolidationSignature =
                     string.Empty;
-
-                lastLoggedTurnInstruction =
-                    PedestrianTurnGuidanceService.TurnInstruction.Continue;
-
-                lastLoggedTurnDistanceBucket =
-                    -1;
             }
+        }
 
+        private void ResetTurnGuidance()
+        {
+            ClearPresentedTurnGuidance();
             Dispatcher.Dispatch(
                 () =>
                 {
+                    if (activeRoute is not null && !safeZoneConfirmed)
+                    {
+                        RefreshTurnGuidancePanelForCurrentState();
+                        return;
+                    }
                     SetTurnGuidanceVisible(false);
 
                     turnDirectionIconLabel.Source =
@@ -8305,6 +7296,7 @@ namespace RescuAR.App.Views.Camera
             safeZoneConfirmed =
                 true;
             MldGuidanceBridge.MarkArrived(activeDestinationVersion);
+            offlineRouteHandoff.Reset();
             arrivalWasUserReported = userReported;
 
             CancelRouteRequest("arrival confirmed");
@@ -8954,6 +7946,7 @@ namespace RescuAR.App.Views.Camera
                 return;
             }
 
+            CancelEmergencyShelterSearch();
             FloodDepthVisualizationService.FloodVisualizationSnapshot floodSnapshot =
                 _floodDepthVisualizationService.FromAdvisory(
                     advisory);
@@ -9394,6 +8387,7 @@ namespace RescuAR.App.Views.Camera
         {
             if (emergencyGuidanceStartInProgress ||
                 !pageIsVisible ||
+                cameraMapWindowStopped ||
                 safeZoneConfirmed ||
                 !IsCurrentEmergencyAdvisory(advisory))
             {
@@ -9422,230 +8416,17 @@ namespace RescuAR.App.Views.Camera
                     $"category='{advisory.Category}'.");
 #endif
 
-                /*
-                 * The user-visible commitment happens immediately. The
-                 * emergency screen must close at the end of the five-second
-                 * countdown (or as soon as the Start button is pressed), not
-                 * after a potentially slow GPS acquisition. Route setup then
-                 * continues asynchronously behind the live Camera page.
-                 */
                 HideEmergencyAdvisoryOverlay(
                     $"AR evacuation guidance proceeding ({trigger})",
                     restoreTurnGuidance: false);
 
-                ApplyCameraModuleView(
-                    CameraModuleViewMode.ArCamera,
-                    "emergency AR evacuation guidance proceeding");
+                var destination = NavigationDestinationBridge.Current;
+                if (!destination.IsAvailable)
+                    return await SelectEmergencyShelterAsync(advisory, destination);
 
-#if ANDROID
-                Log.Info(
-                    EmergencyAlertLogTag,
-                    "EMERGENCY OVERLAY CLOSED; route startup is continuing in the background.");
-#endif
-
-                /*
-                 * If the user is already navigating to a verified evacuation
-                 * destination, never silently replace it. The emergency action
-                 * simply resumes/reveals the existing AR guidance.
-                 */
-                NavigationDestinationBridge.DestinationSnapshot destination =
-                    NavigationDestinationBridge.Current;
-
-                if (destination.IsAvailable)
-                {
-#if ANDROID
-                    Log.Info(
-                        EmergencyAlertLogTag,
-                        "Emergency guidance will retain the existing destination: " +
-                        $"'{DiagnosticPrivacyPolicy.FormatRouteLabel(destination.Name)}'.");
-#endif
-
-                    if (activeRoute is null &&
-                        !routeRequestInProgress)
-                    {
-                        StartRouteRequestIfPossible();
-                    }
-
-                    return true;
-                }
-
-                /*
-                 * No destination exists yet. Resolve the current position and
-                 * reuse the app's existing local evacuation-center repository
-                 * to choose the nearest verified center. This keeps Stage 6
-                 * dependent on the same destination/MLD pipeline as normal UI
-                 * navigation instead of creating a second routing path.
-                 */
-                if (!await _locationService.EnsurePermissionAsync())
-                {
-#if ANDROID
-                    Log.Warn(
-                        EmergencyAlertLogTag,
-                        "Emergency AR guidance could not start: location permission was not granted.");
-#endif
-
-                    await DisplayAlert(
-                        "Location Required",
-                        "Location permission is required to start AR evacuation guidance.",
-                        "OK");
-
-                    return false;
-                }
-
-                /*
-                 * Prefer the cached Android/MAUI location first. It normally
-                 * returns immediately and is sufficient for choosing the
-                 * nearest verified evacuation center. A fresh Best-accuracy
-                 * request can take the full 15-second service timeout, which
-                 * previously left the emergency overlay appearing frozen even
-                 * though the five-second countdown had completed.
-                 */
-                LocationReading? reading =
-                    await _locationService.GetLastKnownLocationAsync();
-
-                bool usedLastKnownLocation =
-                    reading is not null &&
-                    reading.Coordinate.IsValid &&
-                    NavigationClock.UtcNow - reading.ObservationTime <=
-                        TimeSpan.FromMinutes(10) &&
-                    (!reading.AccuracyMeters.HasValue ||
-                     reading.AccuracyMeters.Value <= 250.0);
-
-                if (!usedLastKnownLocation)
-                {
-#if ANDROID
-                    if (reading is not null)
-                    {
-                        LogDetailedDebug(
-                            EmergencyAlertLogTag,
-                            "Cached location is too old/inaccurate for emergency destination selection; requesting a fresh location.");
-                    }
-#endif
-
-                    reading =
-                        await _locationService.GetCurrentLocationAsync();
-                }
-
-#if ANDROID
-                if (reading is not null &&
-                    reading.Coordinate.IsValid)
-                {
-                    string locationSource =
-                        usedLastKnownLocation
-                            ? "LAST_KNOWN"
-                            : "CURRENT";
-
-                    string accuracyText =
-                        reading.AccuracyMeters.HasValue
-                            ? $"{reading.AccuracyMeters.Value:F1}m"
-                            : "<unknown>";
-
-                    Log.Info(
-                        EmergencyAlertLogTag,
-                        "Emergency destination selection location acquired: " +
-                        $"source='{locationSource}', " +
-                        $"accuracy={accuracyText}, " +
-                        $"timestamp={reading.ObservationTime:O}.");
-                }
-#endif
-
-                if (reading is null ||
-                    !reading.Coordinate.IsValid)
-                {
-#if ANDROID
-                    Log.Warn(
-                        EmergencyAlertLogTag,
-                        "Emergency AR guidance could not start: no valid GPS location is available.");
-#endif
-
-                    await DisplayAlert(
-                        "Location Unavailable",
-                        "Your location could not be determined. Keep Location enabled and try Start AR Evacuation Guidance again.",
-                        "OK");
-
-                    return false;
-                }
-
-                /*
-                 * The overlay has already been intentionally closed, so the
-                 * advisory is no longer current UI state. Do not cancel the
-                 * committed navigation request merely because
-                 * currentEmergencyAdvisory was cleared by that close.
-                 */
-                if (!pageIsVisible ||
-                    safeZoneConfirmed)
-                {
-                    return false;
-                }
-
-                var nearest =
-                    AreaStatusService.Instance.GetNearestEvacuationCenter(
-                        reading.Coordinate.Latitude,
-                        reading.Coordinate.Longitude);
-
-                RescuAR.App.Models.EvacuationCenter? nearestCenter =
-                    nearest.Center;
-
-                if (nearestCenter is null ||
-                    !double.IsFinite(nearestCenter.Latitude) ||
-                    !double.IsFinite(nearestCenter.Longitude))
-                {
-#if ANDROID
-                    Log.Warn(
-                        EmergencyAlertLogTag,
-                        "Emergency AR guidance could not start: no verified evacuation center is available.");
-#endif
-
-                    await DisplayAlert(
-                        "Safe Zone Unavailable",
-                        "No verified evacuation center is currently available for AR guidance.",
-                        "OK");
-
-                    return false;
-                }
-
-                bool destinationPublished =
-                    CameraNavigationLauncher.Publish(
-                        nearestCenter);
-
-                if (!destinationPublished)
-                {
-#if ANDROID
-                    Log.Warn(
-                        EmergencyAlertLogTag,
-                        $"Emergency AR guidance destination publish failed for '{DiagnosticPrivacyPolicy.FormatRouteLabel(nearestCenter.Name)}'.");
-#endif
-
-                    await DisplayAlert(
-                        "Guidance Unavailable",
-                        "The nearest evacuation center could not be prepared for AR navigation.",
-                        "OK");
-
-                    return false;
-                }
-
-#if ANDROID
-                Log.Info(
-                    EmergencyAlertLogTag,
-                    "EMERGENCY AR DESTINATION SELECTED: " +
-                    $"name='{DiagnosticPrivacyPolicy.FormatRouteLabel(nearestCenter.Name)}', " +
-                    $"distance={nearest.DistanceInMeters:F1} m, " +
-                    $"origin={DiagnosticPrivacyPolicy.FormatCoordinate(reading.Coordinate.Latitude, reading.Coordinate.Longitude)}, " +
-                    $"destination={DiagnosticPrivacyPolicy.FormatCoordinate(nearestCenter.Latitude, nearestCenter.Longitude)}.");
-#endif
-
-                /*
-                 * CameraNavigationLauncher.Publish(...) raises
-                 * NavigationDestinationBridge.DestinationChanged. CameraPage's
-                 * existing handler resets stale navigation state and starts the
-                 * normal MLD request automatically.
-                 */
-#if ANDROID
-                Log.Info(
-                    EmergencyAlertLogTag,
-                    "EMERGENCY AR GUIDANCE STARTED through the existing navigation destination pipeline.");
-#endif
-
+                ApplyCameraModuleView(CameraModuleViewMode.ArCamera, "retained emergency guidance destination");
+                if (activeRoute is null && !routeRequestInProgress)
+                    StartRouteRequestIfPossible();
                 return true;
             }
             catch (Exception exception)
@@ -9716,7 +8497,7 @@ namespace RescuAR.App.Views.Camera
                             CameraModuleViewMode.ArCamera ||
                         safeZoneConfirmed ||
                         !pageIsVisible ||
-                        !lastTurnGuidance.IsAvailable)
+                        activeRoute is null)
                     {
                         return;
                     }
@@ -10914,7 +9695,8 @@ namespace RescuAR.App.Views.Camera
                     arWindowMeters: GetCurrentArRouteVisualWindowMeters(),
                     sourceSegmentIndex: displayPosition.SegmentIndex,
                     userCoordinate: syntheticStep ? null : displayPosition.AlignmentCoordinate,
-                    placement: CaptureRoutePlacement(spatial, progressSource, pdrStep))
+                    placement: CaptureRoutePlacement(spatial, progressSource, pdrStep),
+                    destinationVersion: activeDestinationVersion)
                 : PublishRegisteredRouteWindow(route, displayPosition, spatial, progressSource);
 
             if (!published)
@@ -11130,6 +9912,10 @@ namespace RescuAR.App.Views.Camera
                     return false;
                 if (!TryGetBoundedDisplayPosition(route, _routeProgressTracker.Current.CommittedProgressMeters,
                         NavigationClock.UtcNow, out var displayPosition, out _))
+                    return CompleteGroundHandoffAwaitingPosition();
+                if (AStarRouteDisplayPolicy.AppliesTo(route) &&
+                    AStarRouteDisplayPolicy.GetWalkableWindowMeters(route, displayPosition.ProgressMeters,
+                        LocalArNavigationPolicy.ApproachWindowMeters) <= 0)
                     return CompleteGroundHandoffAwaitingPosition();
                 startDistanceMeters = displayPosition.ProgressMeters;
                 published = PublishRegisteredRouteWindow(route, displayPosition, spatial, "GROUND-REBASE");
@@ -11467,6 +10253,7 @@ namespace RescuAR.App.Views.Camera
             EventArgs e)
         {
             if (!pageIsVisible || cameraMapWindowStopped) return;
+            RefreshRouteHazards();
             RefreshCameraMapNavigation();
 #if ANDROID
             TryResetExpiredNavigationHeading();
@@ -11785,22 +10572,6 @@ namespace RescuAR.App.Views.Camera
             {
                 lastDynamicUiRefreshTimestamp =
                     diagnosticTimestamp;
-
-                /*
-                 * Camera-relative alignment changes when the user rotates the
-                 * phone even if GPS progress does not change. Reconcile the
-                 * text panel on the same one-second UI cadence so an unsafe
-                 * left/right label is removed promptly instead of waiting for
-                 * the next location poll.
-                 */
-                if (currentCameraModuleView ==
-                        CameraModuleViewMode.ArCamera &&
-                    activeRoute is not null &&
-                    !dynamicRerouteInProgress &&
-                    !safeZoneConfirmed)
-                {
-                    UpdateTurnGuidance();
-                }
 
                 Dispatcher.Dispatch(
                     RefreshCameraModuleDynamicUi);

@@ -232,7 +232,7 @@ public sealed class AStarRoutingService : IHazardAwareRoutingService
                 3.0 * (start.CrossTrackMeters + end.CrossTrackMeters);
             if (score >= bestTargetScore) continue;
             bestTargetScore = score;
-            bestDirect = CreateRoute(new[] { start.SnappedCoordinate, end.SnappedCoordinate }, algorithmName,
+            bestDirect = CreateRoute(start.SnappedCoordinate, new[] { (end.SnappedCoordinate, (RoadEdge?)travel) }, algorithmName,
                 travel.OsmId is { } id ? new[] { id } : Array.Empty<string>());
         }
         while (openSet.TryDequeue(out int currentId, out double lowerBound))
@@ -612,44 +612,54 @@ public sealed class AStarRoutingService : IHazardAwareRoutingService
         EdgeProjection destination,
         string algorithmName)
     {
-        var reversedNodes = new List<RoadNode>();
+        var reversedSegments = new List<(GeoCoordinate End, RoadEdge? Edge)>();
         var ways = new List<string>();
         if (destination.Edge?.OsmId is { } destinationWay) ways.Add(destinationWay);
 
         int currentId = targetNode.Id;
-        reversedNodes.Add(targetNode);
-
         while (cameFrom.TryGetValue(currentId, out var tuple))
         {
             if (tuple.UsedEdge.OsmId is { } way) ways.Add(way);
+            reversedSegments.Add((tuple.UsedEdge.To.Coordinate, tuple.UsedEdge));
             currentId = tuple.ParentId;
-            if (graph.Nodes.TryGetValue(currentId, out var parentNode))
-            {
-                reversedNodes.Add(parentNode);
-            }
         }
 
-        reversedNodes.Reverse();
-        if (startByNode[currentId].Edge?.OsmId is { } startWay) ways.Add(startWay);
-        return CreateRoute(new[] { startByNode[currentId].SnappedCoordinate }
-            .Concat(reversedNodes.Select(node => node.Coordinate))
-            .Append(destination.SnappedCoordinate), algorithmName, ways.Distinct().ToArray());
+        EdgeProjection start = startByNode[currentId];
+        RoadEdge startEdge = start.Edge!;
+        RoadEdge endEdge = destination.Edge!;
+        if (startEdge.OsmId is { } startWay) ways.Add(startWay);
+        reversedSegments.Add((graph.Nodes[currentId].Coordinate,
+            currentId == startEdge.To.Id ? startEdge : ReverseOf(startEdge)));
+        reversedSegments.Reverse();
+        reversedSegments.Add((destination.SnappedCoordinate,
+            targetNode.Id == endEdge.From.Id ? endEdge : ReverseOf(endEdge)));
+        return CreateRoute(start.SnappedCoordinate, reversedSegments, algorithmName, ways.Distinct().ToArray());
     }
 
-    private RouteResult CreateRoute(IEnumerable<GeoCoordinate> coordinates, string algorithmName,
-        IReadOnlyList<string>? sourceWayIds = null)
+    private RouteResult CreateRoute(GeoCoordinate origin, IEnumerable<(GeoCoordinate End, RoadEdge? Edge)> segments,
+        string algorithmName, IReadOnlyList<string> sourceWayIds)
     {
-        var points = new List<RoutePoint>();
+        var points = new List<RoutePoint> { new(origin, 0) };
         double distance = 0.0;
-        foreach (GeoCoordinate coordinate in coordinates)
+        bool skippedSpan = false;
+        foreach (var (end, edge) in segments)
         {
-            if (points.Count > 0)
+            double segment = points[^1].Coordinate.DistanceTo(end);
+            if (segment <= 0.05)
             {
-                double segment = points[^1].Coordinate.DistanceTo(coordinate);
-                if (segment <= 0.05) continue;
-                distance += segment;
+                skippedSpan |= points[^1].Coordinate != end;
+                continue;
             }
-            points.Add(new RoutePoint(coordinate, distance));
+
+            distance += segment;
+            // Deduplication may span more than one source edge. Keep the
+            // geographic route intact and withhold walking-line evidence there.
+            points.Add(new RoutePoint(end, distance)
+            {
+                IncomingSegment = skippedSpan || edge is null ? null :
+                    new RouteSegmentSource(edge.Id, edge.OsmId, EvacuationRoutingPolicy.ClassifyWalkingLine(edge))
+            });
+            skippedSpan = false;
         }
         return new RouteResult(points, distance, algorithmName,
             new RouteProvenance("ASTAR", datasetId, SourceWayIds: sourceWayIds));

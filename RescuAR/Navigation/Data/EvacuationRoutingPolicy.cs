@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using RescuAR.Navigation.Models;
 
 namespace RescuAR.Navigation.Data;
 
@@ -79,6 +80,47 @@ public static class EvacuationRoutingPolicy
 
     private static bool HasActiveTag(IReadOnlyDictionary<string, string> tags, string key) =>
         Tag(tags, key) is not ("" or "no" or "false");
+
+    /// <summary>Classifies the mapped line itself, after routing access rules have been applied.</summary>
+    internal static WalkingLineKind ClassifyWalkingLine(RoadEdge edge)
+    {
+        var tags = edge.Tags;
+        string highway = edge.HighwayType.Trim().ToLowerInvariant();
+        if (Tag(tags, "access") is "private" or "permit" or "customers" or "destination" ||
+            Tag(tags, "foot") is "private" or "permit" or "customers" or "destination" ||
+            HasActiveTag(tags, "access:conditional") || HasActiveTag(tags, "foot:conditional") ||
+            HasActiveTag(tags, "foot:forward:conditional") || HasActiveTag(tags, "foot:backward:conditional") ||
+            HasActiveTag(tags, "vehicle:conditional") || HasActiveTag(tags, "motor_vehicle:conditional") ||
+            HasActiveTag(tags, "bridge") || HasActiveTag(tags, "tunnel") ||
+            Tag(tags, "layer") is not ("" or "0") || IsPhysicalWayBlocked(tags))
+            return WalkingLineKind.Unknown;
+
+        if (highway is "footway" or "path" or "pedestrian")
+        {
+            if (AllowsVehicleTraffic(Tag(tags, "motor_vehicle")) ||
+                AllowsVehicleTraffic(Tag(tags, "motorcar")) ||
+                AllowsVehicleTraffic(Tag(tags, "vehicle")))
+                return WalkingLineKind.SharedRoad;
+
+            if (Tag(tags, "footway") == "crossing" || HasActiveTag(tags, "crossing"))
+                return Tag(tags, "crossing") is not ("no" or "unmarked") &&
+                    Tag(tags, "crossing:markings") != "no" &&
+                    (Contains("markedCrossings", Tag(tags, "crossing")) ||
+                        Tag(tags, "crossing:markings") is "yes" or "zebra")
+                        ? WalkingLineKind.MarkedCrossing : WalkingLineKind.Unknown;
+
+            if (highway != "path" || Tag(tags, "foot") is "designated" or "official")
+                return WalkingLineKind.MappedWalkway;
+        }
+
+        // A sidewalk tag on a roadway does not locate either sidewalk.
+        return highway is "residential" or "service" or "living_street" or "unclassified" or "road" ||
+            Contains("majorHighways", highway)
+                ? WalkingLineKind.SharedRoad : WalkingLineKind.Unknown;
+    }
+
+    private static bool AllowsVehicleTraffic(string value) =>
+        Contains("allowedFoot", value) || value is "destination" or "customers" or "delivery";
 
     public static double CostFactor(string highway, IReadOnlyDictionary<string, string> tags)
     {
