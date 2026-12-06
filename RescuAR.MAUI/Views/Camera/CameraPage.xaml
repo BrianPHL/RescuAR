@@ -257,16 +257,59 @@
                 StrokeThickness="1"
                 StrokeShape="RoundRectangle 20">
                 <VerticalStackLayout Spacing="12">
-                    <!-- Compact Origin Header: From · Your current location -->
-                    <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
-                        <Label Text="From ·" TextColor="#5D7377" FontSize="12.5" VerticalOptions="Center" />
-                        <Label x:Name="mapFromLocationLabel"
-                               Text="Your current location"
-                               TextColor="#5D7377"
-                               FontSize="12.5"
-                               LineBreakMode="TailTruncation"
-                               VerticalOptions="Center" />
-                    </HorizontalStackLayout>
+                    <!-- Tappable Origin Picker Row: Automatic GPS or Search Location -->
+                    <Border Padding="12,10" BackgroundColor="#F4F8F7" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnOpenOriginSearchOverlayClicked" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                            <Border x:Name="mapFromIconBadge"
+                                    Grid.Column="0"
+                                    WidthRequest="28"
+                                    HeightRequest="28"
+                                    BackgroundColor="#E5F3F0"
+                                    StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 9"
+                                    VerticalOptions="Center">
+                                <Path x:Name="mapFromIconPath"
+                                      Data="M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M3.05,13H1V11H3.05C3.5,6.83 6.83,3.5 11,3.05V1H13V3.05C17.17,3.5 20.5,6.83 20.95,11H23V13H20.95C20.5,17.17 17.17,20.5 13,20.95V23H11V20.95C6.83,20.5 3.5,17.17 3.05,13M12,5A7,7 0 0,0 5,12A7,7 0 0,0 12,19A7,7 0 0,0 19,12A7,7 0 0,0 12,5Z"
+                                      Fill="#00747D"
+                                      WidthRequest="15"
+                                      HeightRequest="15"
+                                      Aspect="Uniform"
+                                      HorizontalOptions="Center"
+                                      VerticalOptions="Center" />
+                            </Border>
+
+                            <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                <Label x:Name="mapFromModeLabel"
+                                       Text="From · Automatic GPS"
+                                       TextColor="#5D7377"
+                                       FontSize="11"
+                                       LineBreakMode="TailTruncation" />
+                                <Label x:Name="mapFromLocationLabel"
+                                       Text="Your current location"
+                                       TextColor="#17363D"
+                                       FontSize="13.5"
+                                       FontFamily="OpenSansSemibold"
+                                       LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+
+                            <Border Grid.Column="2"
+                                    Padding="9,4"
+                                    BackgroundColor="#FFFFFF"
+                                    Stroke="#DFEAE7"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 8"
+                                    VerticalOptions="Center"
+                                    InputTransparent="True">
+                                <Label Text="Change"
+                                       TextColor="#00747D"
+                                       FontSize="11.5"
+                                       FontFamily="OpenSansSemibold" />
+                            </Border>
+                        </Grid>
+                    </Border>
 
                     <!-- Single Clean Destination Picker Row -->
                     <Border Padding="14,12" BackgroundColor="#F4F8F7" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14">
@@ -437,6 +480,145 @@
                                             <!-- Distance Badge -->
                                             <Border Grid.Column="2" Padding="9,5" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 10" VerticalOptions="Center">
                                                 <Label Text="{Binding DistanceText}" TextColor="#00747D" FontSize="11.5" FontFamily="OpenSansSemibold" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- 2D Map Starting Location Picker Sheet (Automatic GPS + Manual Search) -->
+            <Grid
+                x:Name="mapOriginSearchOverlay"
+                IsVisible="False"
+                ZIndex="76"
+                BackgroundColor="#8017363D"
+                HorizontalOptions="Fill"
+                VerticalOptions="Fill">
+                <Border
+                    Margin="0,36,0,0"
+                    Padding="18,16"
+                    BackgroundColor="#F4F8F7"
+                    Stroke="#DFEAE7"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 24,24,0,0"
+                    VerticalOptions="FillAndExpand">
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="12">
+                        <!-- Drag Handle -->
+                        <BoxView Grid.Row="0" WidthRequest="40" HeightRequest="4" CornerRadius="2" BackgroundColor="#CBE6E1" HorizontalOptions="Center" />
+
+                        <!-- Header bar with back button & Search Entry -->
+                        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                            <Border WidthRequest="40" HeightRequest="40" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnCloseOriginSearchOverlayClicked" />
+                                </Border.GestureRecognizers>
+                                <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                                      Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+
+                            <!-- Search Bar -->
+                            <Border Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="12,0" HeightRequest="44">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                                    <Path Data="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
+                                          Fill="#5D7377" WidthRequest="17" HeightRequest="17" Aspect="Uniform" VerticalOptions="Center" />
+                                    <Entry Grid.Column="1"
+                                           x:Name="originModalSearchEntry"
+                                           Placeholder="Search starting street, place..."
+                                           PlaceholderColor="#8DA2A6"
+                                           TextColor="#17363D"
+                                           FontSize="14"
+                                           TextChanged="OnOriginModalSearchTextChanged"
+                                           VerticalOptions="Center"
+                                           BackgroundColor="Transparent" />
+                                    <Border Grid.Column="2" WidthRequest="26" HeightRequest="26" BackgroundColor="Transparent" StrokeThickness="0">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnClearOriginSearchClicked" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="✕" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <Button Grid.Column="2" Text="Cancel" TextColor="#00747D" FontSize="13" FontFamily="OpenSansSemibold" BackgroundColor="Transparent" Padding="4,0"
+                                    Clicked="OnCloseOriginSearchOverlayClicked" />
+                        </Grid>
+
+                        <!-- Pinned Automatic GPS Option -->
+                        <Border Grid.Row="2"
+                                x:Name="originAutomaticCard"
+                                Padding="14,12"
+                                BackgroundColor="#FFFFFF"
+                                Stroke="#00747D"
+                                StrokeThickness="1.5"
+                                StrokeShape="RoundRectangle 16">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnSelectAutomaticOriginClicked" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
+                                <Border WidthRequest="40" HeightRequest="40" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" VerticalOptions="Center">
+                                    <Path Data="M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M3.05,13H1V11H3.05C3.5,6.83 6.83,3.5 11,3.05V1H13V3.05C17.17,3.5 20.5,6.83 20.95,11H23V13H20.95C20.5,17.17 17.17,20.5 13,20.95V23H11V20.95C6.83,20.5 3.5,17.17 3.05,13M12,5A7,7 0 0,0 5,12A7,7 0 0,0 12,19A7,7 0 0,0 19,12A7,7 0 0,0 12,5Z"
+                                          Fill="#00747D" WidthRequest="19" HeightRequest="19" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                                </Border>
+
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Use my current location" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" />
+                                    <Label x:Name="originAutomaticStatusLabel" Text="Automatic GPS · Live guidance enabled" TextColor="#5D7377" FontSize="12" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+
+                                <Border Grid.Column="2"
+                                        x:Name="originAutomaticActiveBadge"
+                                        Padding="9,5"
+                                        BackgroundColor="#00747D"
+                                        StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 10"
+                                        VerticalOptions="Center">
+                                    <Label x:Name="originAutomaticBadgeLabel" Text="Auto" TextColor="#FFFFFF" FontSize="11.5" FontFamily="OpenSansSemibold" />
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- Section Title -->
+                        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="2,0" VerticalOptions="Center">
+                            <Label Text="Or pick a starting location" TextColor="#17363D" FontSize="13.5" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                            <Border Grid.Column="1" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,3" VerticalOptions="Center">
+                                <Label x:Name="originSearchStatusLabel" Text="Offline map places" TextColor="#00747D" FontSize="10.5" FontFamily="OpenSansSemibold" />
+                            </Border>
+                        </Grid>
+
+                        <!-- Starting Location Search Results -->
+                        <CollectionView
+                            Grid.Row="4"
+                            x:Name="originSearchResultsView"
+                            SelectionMode="None"
+                            VerticalScrollBarVisibility="Never">
+                            <CollectionView.EmptyView>
+                                <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="18" Margin="0,8">
+                                    <Label x:Name="originSearchEmptyLabel" Text="Type a street, barangay, or landmark to search." TextColor="#5D7377" FontSize="13" HorizontalTextAlignment="Center" />
+                                </Border>
+                            </CollectionView.EmptyView>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="camera:OriginSearchDisplayItem">
+                                    <Border Margin="0,0,0,10" Padding="14,12" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnOriginSearchResultSelected" CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
+                                            <Border WidthRequest="40" HeightRequest="40" BackgroundColor="#EDF4F8" StrokeThickness="0" StrokeShape="RoundRectangle 12" VerticalOptions="Center">
+                                                <Path Data="M12,2A7,7 0 0,0 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9A7,7 0 0,0 12,2M12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5Z"
+                                                      Fill="#1D6FA5" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                                            </Border>
+
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                <Label Text="{Binding Name}" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" LineBreakMode="TailTruncation" />
+                                                <Label Text="{Binding Subtitle}" TextColor="#5D7377" FontSize="12" LineBreakMode="TailTruncation" />
+                                            </VerticalStackLayout>
+
+                                            <Border Grid.Column="2" Padding="8,5" BackgroundColor="{Binding SourceBadgeBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 10" VerticalOptions="Center">
+                                                <Label Text="{Binding SourceBadge}" TextColor="{Binding SourceBadgeTextColor}" FontSize="11" FontFamily="OpenSansSemibold" />
                                             </Border>
                                         </Grid>
                                     </Border>

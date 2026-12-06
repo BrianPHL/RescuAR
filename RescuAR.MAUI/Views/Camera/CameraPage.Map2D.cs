@@ -103,7 +103,7 @@ public partial class CameraPage
     {
         var snapshot = EvacuationDirectoryRuntime.Current.Current;
         mapSearchOrderLabel.Text = cameraDirectoryRefreshing ? "Fetching shelters…"
-            : $"{snapshot.Centers.Count} shelters · {(GetCameraMapReading() is null ? "by name" : "nearest first")}";
+            : $"{snapshot.Centers.Count} shelters · {(currentCameraModuleView == CameraModuleViewMode.Map2D && _custom2DMapOrigin is not null ? "nearest to start" : (GetCameraMapReading() is null ? "by name" : "nearest first"))}";
         cameraDirectoryNoticeLabel.Text = snapshot.Notice;
         cameraDirectoryNoticeLabel.IsVisible = snapshot.Origin != DirectoryOrigin.Live ||
             snapshot.Notice.Contains("omitted", StringComparison.OrdinalIgnoreCase) ||

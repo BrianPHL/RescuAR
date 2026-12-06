@@ -665,9 +665,10 @@ namespace RescuAR.App.Views.Camera
                 CancelRoadDiagnosticWork();
 #endif
             if (mode != CameraModuleViewMode.ArCamera) ARRoadApproachBridge.Clear();
-            if (mode == CameraModuleViewMode.ArCamera && Is2DMapFallbackRoute(activeRoute))
+            if (mode == CameraModuleViewMode.ArCamera && (Is2DMapFallbackRoute(activeRoute) || _activeRouteUsesCustom2DOrigin))
             {
                 activeRoute = null;
+                _activeRouteUsesCustom2DOrigin = false;
                 MldGuidanceBridge.SetRouteOwner(null, 0);
                 ARRouteBridge.Clear();
             }
@@ -957,6 +958,7 @@ namespace RescuAR.App.Views.Camera
             {
                 if (mapRouteSearchCard != null) mapRouteSearchCard.IsVisible = false;
                 if (mapRouteSummaryPanel != null) mapRouteSummaryPanel.IsVisible = false;
+                if (mapOriginSearchOverlay != null) mapOriginSearchOverlay.IsVisible = false;
                 startRoutingButton.IsVisible = false;
 
                 endNavigationButton.IsVisible =
@@ -2627,8 +2629,7 @@ namespace RescuAR.App.Views.Camera
             {
                 var shelters = EvacuationCenterRepository.GetEvacuationCenters();
 
-                var reading = GetCameraMapReading();
-                GeoCoordinate? origin = reading?.Coordinate;
+                GeoCoordinate? origin = Get2DMapPlanningOriginCoordinate();
 
                 // Sort nearest shelters on top
                 _availableEvacuationCenters = shelters
@@ -2638,7 +2639,7 @@ namespace RescuAR.App.Views.Camera
 
                 if (_selectedShelterFor2DMap != null && mapDestinationSelectedLabel != null)
                 {
-                    string distText = CameraMapPresentationPolicy.DistanceTo(new GeoCoordinate(_selectedShelterFor2DMap.Latitude, _selectedShelterFor2DMap.Longitude), reading, NavigationClock.UtcNow);
+                    string distText = Format2DMapDistanceTo(new GeoCoordinate(_selectedShelterFor2DMap.Latitude, _selectedShelterFor2DMap.Longitude));
                     mapDestinationSelectedLabel.Text = $"{_selectedShelterFor2DMap.Name} ({distText})";
                     mapDestinationSelectedLabel.TextColor = Color.FromArgb("#0F172A");
                 }
@@ -2692,8 +2693,7 @@ namespace RescuAR.App.Views.Camera
             {
                 var shelters = EvacuationCenterRepository.GetEvacuationCenters();
 
-                var reading = GetCameraMapReading();
-                GeoCoordinate? origin = reading?.Coordinate;
+                GeoCoordinate? origin = Get2DMapPlanningOriginCoordinate();
 
                 var query = shelters.AsEnumerable();
                 if (!string.IsNullOrWhiteSpace(filter))
@@ -2704,7 +2704,7 @@ namespace RescuAR.App.Views.Camera
                 var results = query
                     .Select(s =>
                     {
-                        string distText = CameraMapPresentationPolicy.DistanceTo(new GeoCoordinate(s.Latitude, s.Longitude), reading, NavigationClock.UtcNow);
+                        string distText = Format2DMapDistanceTo(new GeoCoordinate(s.Latitude, s.Longitude));
                         return new ShelterSearchDisplayItem
                         {
                             Center = s,
@@ -2860,6 +2860,7 @@ namespace RescuAR.App.Views.Camera
             NavigationDestinationBridge.Clear();
 
             activeRoute = null;
+            _activeRouteUsesCustom2DOrigin = false;
             activeDestinationCoordinate = null;
             activeDestinationName = string.Empty;
             _selectedShelterFor2DMap = null;
@@ -3639,6 +3640,90 @@ namespace RescuAR.App.Views.Camera
 
             try
             {
+                if (currentCameraModuleView == CameraModuleViewMode.Map2D &&
+                    _custom2DMapOrigin is { } custom2DOrigin &&
+                    custom2DOrigin.Coordinate.IsValid)
+                {
+                    RouteHazard[] customHazards = await _hazardReroutingService.GetRouteHazardsAsync(
+                        Connectivity.Current.NetworkAccess == NetworkAccess.Internet, cancellationToken);
+                    if (!CanApplyRouteRequest(destination.Version, cancellationToken)) return false;
+
+                    GeoCoordinate customOriginCoord = custom2DOrigin.Coordinate;
+                    activeDestinationVersion = destination.Version;
+                    activeDestinationName = destination.Name;
+                    activeDestinationCoordinate = destination.Coordinate;
+                    activeDestinationSafeZoneRadiusMeters = destination.SafeZoneRadiusMeters;
+
+                    if (RouteHazardGeometry.IsDestinationExcluded(destination.Coordinate, customHazards))
+                    {
+                        routeStartupFailureMessage = "Destination is in a reported hazard area. Choose another shelter.";
+                        return false;
+                    }
+
+                    _ = GetArrivalGraphSafelyAsync();
+
+                    RouteResult? customRoute = await _mldArIntegrationService.RequestRouteWithDeferredRoadApproachAsync(
+                        customOriginCoord,
+                        destination.Coordinate,
+                        _ => Task.FromResult<AStarRoutingService.RoadApproachTarget?>(null),
+                        cancellationToken,
+                        customHazards);
+
+                    if (!CanApplyRouteRequest(destination.Version, cancellationToken)) return false;
+
+                    if (customRoute is null || customRoute.Points.Count < 2)
+                    {
+                        var currentHazards = _hazardReroutingService.GetRouteHazards();
+                        if (!RouteHazardGeometry.IsDestinationExcluded(destination.Coordinate, currentHazards))
+                        {
+                            customRoute = await TryBuild2DMapOfflineRouteAsync(
+                                customOriginCoord,
+                                destination.Coordinate,
+                                currentHazards,
+                                cancellationToken);
+                            if (!CanApplyRouteRequest(destination.Version, cancellationToken)) return false;
+                        }
+                    }
+
+                    if (customRoute is null || customRoute.Points.Count < 2)
+                    {
+                        routeStartupFailureMessage =
+                            "No connected pedestrian route avoiding known hazards from that starting point. Try another start or shelter.";
+                        return false;
+                    }
+
+                    if (!_hazardReroutingService.TryAcceptRoute(customRoute, customOriginCoord, destination.Coordinate))
+                    {
+                        routeStartupFailureMessage = "Route blocked by a reported hazard. Choose another shelter or start location.";
+                        return false;
+                    }
+
+                    ARRouteBridge.Clear();
+                    ClearRoadApproachCue();
+                    pendingInitialRoute = null;
+                    activeRoute = customRoute;
+                    _activeRouteUsesCustom2DOrigin = true;
+                    MldGuidanceBridge.SetRouteOwner(customRoute, destination.Version);
+                    _routeProgressTracker.SetRoute(customRoute);
+                    ClearRouteHazardNotice();
+
+                    Dispatcher.Dispatch(() =>
+                    {
+                        if (!CanApplyRouteRequest(destination.Version, cancellationToken) || !ReferenceEquals(activeRoute, customRoute)) return;
+                        if (routeCalculatingOverlay != null) routeCalculatingOverlay.IsVisible = false;
+                        InitializeOrRefresh2DCameraMap();
+                        PopulateRouteDirectionsSheet();
+                        if (mapRouteSearchCard != null) mapRouteSearchCard.IsVisible = false;
+                        if (mapRouteSummaryPanel != null) mapRouteSummaryPanel.IsVisible = true;
+                        if (endNavigationButton != null) endNavigationButton.IsVisible = true;
+                        RefreshCameraMapNavigation();
+                    });
+
+                    return true;
+                }
+
+                _activeRouteUsesCustom2DOrigin = false;
+
                 LogDetailedDebug(
                     RoutingLogTag,
                     "Resolving the route origin with a recent accurate cache " +
@@ -4555,6 +4640,7 @@ namespace RescuAR.App.Views.Camera
 
             pendingInitialRoute = null;
             activeRoute = null;
+            _activeRouteUsesCustom2DOrigin = false;
             activeDestinationName = destination.IsAvailable ? destination.Name : string.Empty;
             activeDestinationCoordinate = destination.IsAvailable ? destination.Coordinate : null;
             CancelCameraInstructionSpeech();
@@ -4711,7 +4797,7 @@ namespace RescuAR.App.Views.Camera
                 StopRouteProgress(
                     "restarting GPS/PDR route-progress tracking");
 
-            if (!pageIsVisible || cameraMapWindowStopped || cameraLocationPermissionDenied ||
+            if (_activeRouteUsesCustom2DOrigin || !pageIsVisible || cameraMapWindowStopped || cameraLocationPermissionDenied ||
                 (activeRoute is null && !activeDestinationCoordinate.HasValue))
             {
                 return;
@@ -10975,9 +11061,9 @@ namespace RescuAR.App.Views.Camera
 
                 if (!cameraMapHasInitialFrame && route is null)
                 {
-                    var reading = GetCameraMapReading();
+                    var planningOrigin = Get2DMapPlanningOriginCoordinate();
                     // This default is a browsing viewport only, never a user fix.
-                    if (reading is not null) { centerLon = reading.Coordinate.Longitude; centerLat = reading.Coordinate.Latitude; }
+                    if (planningOrigin is { } originCoord) { centerLon = originCoord.Longitude; centerLat = originCoord.Latitude; }
                     var (cx, cy) = Mapsui.Projections.SphericalMercator.FromLonLat(centerLon, centerLat);
                     currentMap.Navigator.CenterOnAndZoomTo(new MPoint(cx, cy), 14);
                 }

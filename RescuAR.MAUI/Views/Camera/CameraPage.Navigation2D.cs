@@ -1,7 +1,9 @@
 using RescuAR.Navigation.Timing;
 using RescuAR.Navigation.Progress;
 using Microsoft.Maui.Controls;
+using Microsoft.Maui.Networking;
 using RescuAR.App.Services.Evacuation;
+using RescuAR.App.Services.Reports;
 using RescuAR.MAUI.Services.Location;
 using RescuAR.MAUI.Services.Navigation;
 using RescuAR.Navigation.Data;
@@ -12,8 +14,21 @@ using RescuAR.Navigation.State;
 
 namespace RescuAR.App.Views.Camera;
 
+public sealed class OriginSearchDisplayItem
+{
+    public string Name { get; set; } = string.Empty;
+    public string Subtitle { get; set; } = string.Empty;
+    public GeoCoordinate Coordinate { get; set; }
+    public bool IsOnlineResult { get; set; }
+    public string SourceBadge => IsOnlineResult ? "Online" : "Offline";
+    public Color SourceBadgeBackground => IsOnlineResult ? Color.FromArgb("#E8F1FB") : Color.FromArgb("#E5F3F0");
+    public Color SourceBadgeTextColor => IsOnlineResult ? Color.FromArgb("#1D6FA5") : Color.FromArgb("#00747D");
+}
+
 public partial class CameraPage
 {
+    private sealed record Custom2DOrigin(string Name, string Subtitle, GeoCoordinate Coordinate);
+
     private readonly CameraMapViewportPolicy cameraMapViewport = new();
     private RouteResult? cameraMapRenderedRoute;
     private long cameraMapRenderedTrip = -1;
@@ -24,6 +39,360 @@ public partial class CameraPage
     private bool? cameraMapHadLocation;
     private bool cameraLocationPermissionDenied;
     private LocationReading? cameraMapLastMeasuredLocation;
+
+    // 2D-Map-only optional custom starting point (never used by AR Route).
+    private Custom2DOrigin? _custom2DMapOrigin;
+    private bool _activeRouteUsesCustom2DOrigin;
+    private CancellationTokenSource? _originSearchDebounceCts;
+    private readonly OsmGeocodingService _originGeocodingService = new();
+    private static List<OriginSearchDisplayItem>? _cachedOfflineOriginPlaces;
+    private static readonly object _offlineOriginPlacesSync = new();
+
+    private GeoCoordinate? Get2DMapPlanningOriginCoordinate()
+    {
+        if (currentCameraModuleView == CameraModuleViewMode.Map2D && _custom2DMapOrigin is { } custom)
+            return custom.Coordinate;
+        return GetCameraMapReading()?.Coordinate;
+    }
+
+    private string Format2DMapDistanceTo(GeoCoordinate destination)
+    {
+        if (currentCameraModuleView == CameraModuleViewMode.Map2D && _custom2DMapOrigin is { } custom)
+        {
+            return CameraMapPresentationPolicy.CanProject(destination)
+                ? $"~{custom.Coordinate.DistanceTo(destination):0} m from start"
+                : "Distance unknown";
+        }
+        return CameraMapPresentationPolicy.DistanceTo(destination, GetCameraMapReading(), NavigationClock.UtcNow);
+    }
+
+    private void Update2DMapOriginCardUi()
+    {
+        if (mapFromLocationLabel is null) return;
+        mapFromLocationLabel.FormattedText = null;
+        var gpsMarker = GetCameraMapLocationMarker();
+
+        if (_custom2DMapOrigin is { } custom)
+        {
+            if (mapFromModeLabel is not null)
+                mapFromModeLabel.Text = "From · Custom start (2D preview)";
+            mapFromLocationLabel.Text = custom.Name;
+            if (mapFromIconBadge is not null)
+                mapFromIconBadge.BackgroundColor = Color.FromArgb("#E8F1FB");
+            if (mapFromIconPath is not null)
+                mapFromIconPath.Fill = new SolidColorBrush(Color.FromArgb("#1D6FA5"));
+        }
+        else
+        {
+            if (mapFromModeLabel is not null)
+                mapFromModeLabel.Text = "From · Automatic GPS";
+            mapFromLocationLabel.Text = gpsMarker?.Label ?? "Your current location (acquiring GPS…)";
+            if (mapFromIconBadge is not null)
+                mapFromIconBadge.BackgroundColor = Color.FromArgb("#E5F3F0");
+            if (mapFromIconPath is not null)
+                mapFromIconPath.Fill = new SolidColorBrush(Color.FromArgb("#00747D"));
+        }
+
+        if (originAutomaticStatusLabel is not null)
+        {
+            originAutomaticStatusLabel.Text = gpsMarker is not null
+                ? $"Automatic · {gpsMarker.Value.Label}"
+                : "Automatic GPS · Live turn-by-turn guidance";
+        }
+
+        bool isAuto = _custom2DMapOrigin is null;
+        if (originAutomaticCard is not null)
+        {
+            originAutomaticCard.Stroke = new SolidColorBrush(Color.FromArgb(isAuto ? "#00747D" : "#DFEAE7"));
+            originAutomaticCard.StrokeThickness = isAuto ? 1.5 : 1;
+        }
+        if (originAutomaticActiveBadge is not null)
+            originAutomaticActiveBadge.BackgroundColor = Color.FromArgb(isAuto ? "#00747D" : "#E5F3F0");
+        if (originAutomaticBadgeLabel is not null)
+        {
+            originAutomaticBadgeLabel.Text = isAuto ? "Active" : "Use Auto";
+            originAutomaticBadgeLabel.TextColor = Color.FromArgb(isAuto ? "#FFFFFF" : "#00747D");
+        }
+    }
+
+    private void OnOpenOriginSearchOverlayClicked(object? sender, EventArgs e)
+    {
+        if (mapOriginSearchOverlay is null) return;
+        Update2DMapOriginCardUi();
+        mapOriginSearchOverlay.IsVisible = true;
+        if (originModalSearchEntry is not null)
+        {
+            originModalSearchEntry.Text = string.Empty;
+            originModalSearchEntry.Focus();
+        }
+        _ = RefreshOriginSearchResultsAsync(string.Empty, immediateOfflineOnly: true);
+        _ = Refresh2DMapLocationAsync(requestCurrent: false);
+    }
+
+    private void OnCloseOriginSearchOverlayClicked(object? sender, EventArgs e)
+    {
+        CancelOriginSearchDebounce();
+        if (mapOriginSearchOverlay is not null)
+            mapOriginSearchOverlay.IsVisible = false;
+    }
+
+    private void OnClearOriginSearchClicked(object? sender, EventArgs e)
+    {
+        if (originModalSearchEntry is not null)
+            originModalSearchEntry.Text = string.Empty;
+        _ = RefreshOriginSearchResultsAsync(string.Empty, immediateOfflineOnly: true);
+    }
+
+    private void OnOriginModalSearchTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        _ = RefreshOriginSearchResultsAsync(e.NewTextValue ?? string.Empty, immediateOfflineOnly: false);
+    }
+
+    private void OnSelectAutomaticOriginClicked(object? sender, TappedEventArgs e)
+    {
+        CancelOriginSearchDebounce();
+        _custom2DMapOrigin = null;
+        _activeRouteUsesCustom2DOrigin = false;
+        if (mapOriginSearchOverlay is not null)
+            mapOriginSearchOverlay.IsVisible = false;
+
+        Update2DMapOriginCardUi();
+        Populate2DMapDestinationCenters();
+        RefreshCameraMapLocationPin();
+        if (CameraMapControl?.Map is { } map && GetCameraMapLocationMarker() is { } marker)
+        {
+            var (cx, cy) = Mapsui.Projections.SphericalMercator.FromLonLat(
+                marker.Reading.Coordinate.Longitude,
+                marker.Reading.Coordinate.Latitude);
+            map.Navigator.CenterOnAndZoomTo(new Mapsui.MPoint(cx, cy), 6);
+        }
+        RefreshCameraMapNavigation();
+        _ = Refresh2DMapLocationAsync(requestCurrent: true);
+    }
+
+    private void OnOriginSearchResultSelected(object? sender, TappedEventArgs e)
+    {
+        if (e.Parameter is not OriginSearchDisplayItem item || !item.Coordinate.IsValid) return;
+
+        CancelOriginSearchDebounce();
+        _custom2DMapOrigin = new Custom2DOrigin(item.Name, item.Subtitle, item.Coordinate);
+        if (mapOriginSearchOverlay is not null)
+            mapOriginSearchOverlay.IsVisible = false;
+
+        Update2DMapOriginCardUi();
+        Populate2DMapDestinationCenters();
+        RefreshCameraMapLocationPin();
+        if (CameraMapControl?.Map is { } map)
+        {
+            var (cx, cy) = Mapsui.Projections.SphericalMercator.FromLonLat(
+                item.Coordinate.Longitude,
+                item.Coordinate.Latitude);
+            map.Navigator.CenterOnAndZoomTo(new Mapsui.MPoint(cx, cy), 4);
+            map.Refresh();
+            CameraMapControl.Refresh();
+        }
+        RefreshCameraMapNavigation();
+    }
+
+    private void CancelOriginSearchDebounce()
+    {
+        var cts = _originSearchDebounceCts;
+        _originSearchDebounceCts = null;
+        if (cts is null) return;
+        try { cts.Cancel(); } catch { }
+        cts.Dispose();
+    }
+
+    private async Task<List<OriginSearchDisplayItem>> GetOfflineOriginPlacesAsync(CancellationToken ct)
+    {
+        lock (_offlineOriginPlacesSync)
+        {
+            if (_cachedOfflineOriginPlaces is not null)
+                return _cachedOfflineOriginPlaces;
+        }
+
+        IReadOnlyList<GeoJsonRoadFeature> roads = Array.Empty<GeoJsonRoadFeature>();
+        try
+        {
+            roads = await NavigationDataBootstrap.GetRoadFeaturesAsync(ct);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { }
+
+        var shelters = EvacuationCenterRepository.GetEvacuationCenters();
+
+        var built = await Task.Run(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            var items = new List<OriginSearchDisplayItem>();
+            var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var shelter in shelters)
+            {
+                if (string.IsNullOrWhiteSpace(shelter.Name)) continue;
+                var coord = new GeoCoordinate(shelter.Latitude, shelter.Longitude);
+                if (!coord.IsValid) continue;
+                string trimmed = shelter.Name.Trim();
+                if (!seenNames.Add(trimmed)) continue;
+                items.Add(new OriginSearchDisplayItem
+                {
+                    Name = trimmed,
+                    Subtitle = "Evacuation center / landmark · Offline",
+                    Coordinate = coord,
+                    IsOnlineResult = false
+                });
+            }
+
+            // Collect unique named streets from embedded offline road GeoJSON.
+            var streetBest = new Dictionary<string, (GeoCoordinate Coord, int PointCount, string Highway)>(
+                StringComparer.OrdinalIgnoreCase);
+            foreach (var road in roads)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(road.Name) || road.Coordinates.Count == 0) continue;
+                string streetName = road.Name.Trim();
+                var mid = road.Coordinates[road.Coordinates.Count / 2];
+                if (!mid.IsValid) continue;
+                if (!streetBest.TryGetValue(streetName, out var existing) || road.Coordinates.Count > existing.PointCount)
+                    streetBest[streetName] = (mid, road.Coordinates.Count, road.Highway ?? string.Empty);
+            }
+
+            foreach (var kvp in streetBest)
+            {
+                if (!seenNames.Add(kvp.Key)) continue;
+                items.Add(new OriginSearchDisplayItem
+                {
+                    Name = kvp.Key,
+                    Subtitle = "Street · Offline road map",
+                    Coordinate = kvp.Value.Coord,
+                    IsOnlineResult = false
+                });
+            }
+
+            return items;
+        }, ct);
+
+        lock (_offlineOriginPlacesSync)
+        {
+            _cachedOfflineOriginPlaces ??= built;
+            return _cachedOfflineOriginPlaces;
+        }
+    }
+
+    private async Task RefreshOriginSearchResultsAsync(string rawQuery, bool immediateOfflineOnly)
+    {
+        CancelOriginSearchDebounce();
+        var cts = new CancellationTokenSource();
+        _originSearchDebounceCts = cts;
+        var token = cts.Token;
+
+        string query = (rawQuery ?? string.Empty).Trim();
+
+        try
+        {
+            var offlinePlaces = await GetOfflineOriginPlacesAsync(token);
+            if (token.IsCancellationRequested) return;
+
+            var referenceCoord = GetCameraMapReading()?.Coordinate;
+
+            List<OriginSearchDisplayItem> localMatches;
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                localMatches = offlinePlaces
+                    .OrderBy(p => referenceCoord?.DistanceTo(p.Coordinate) ?? double.PositiveInfinity)
+                    .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                    .Take(25)
+                    .ToList();
+            }
+            else
+            {
+                localMatches = offlinePlaces
+                    .Where(p => p.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(p => p.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                    .ThenBy(p => referenceCoord?.DistanceTo(p.Coordinate) ?? double.PositiveInfinity)
+                    .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                    .Take(20)
+                    .ToList();
+            }
+
+            bool canQueryOnline = !immediateOfflineOnly &&
+                query.Length >= 3 &&
+                Connectivity.Current.NetworkAccess == NetworkAccess.Internet;
+
+            Dispatcher.Dispatch(() =>
+            {
+                if (token.IsCancellationRequested || mapOriginSearchOverlay?.IsVisible != true) return;
+                if (originSearchResultsView is not null)
+                    originSearchResultsView.ItemsSource = localMatches;
+                if (originSearchStatusLabel is not null)
+                {
+                    originSearchStatusLabel.Text = canQueryOnline
+                        ? "Searching online…"
+                        : (string.IsNullOrWhiteSpace(query)
+                            ? $"{localMatches.Count} offline places"
+                            : $"{localMatches.Count} offline match{(localMatches.Count == 1 ? "" : "es")}");
+                }
+                if (originSearchEmptyLabel is not null)
+                {
+                    originSearchEmptyLabel.Text = canQueryOnline
+                        ? "Searching places online…"
+                        : "No offline street or landmark matched. Connect to the internet to search more places.";
+                }
+            });
+
+            if (!canQueryOnline) return;
+
+            await Task.Delay(350, token);
+            var onlineRaw = await _originGeocodingService.SearchLocationsAsync(query);
+            if (token.IsCancellationRequested) return;
+
+            var merged = new List<OriginSearchDisplayItem>();
+            foreach (var r in onlineRaw)
+            {
+                var coord = new GeoCoordinate(r.Latitude, r.Longitude);
+                if (!coord.IsValid) continue;
+                string name = string.IsNullOrWhiteSpace(r.Name) ? r.DisplayName : r.Name;
+                string subtitle = string.IsNullOrWhiteSpace(r.DisplayName) ? "OpenStreetMap location" : r.DisplayName;
+                merged.Add(new OriginSearchDisplayItem
+                {
+                    Name = name,
+                    Subtitle = subtitle,
+                    Coordinate = coord,
+                    IsOnlineResult = true
+                });
+            }
+
+            foreach (var local in localMatches)
+            {
+                bool duplicate = merged.Any(m =>
+                    m.Coordinate.DistanceTo(local.Coordinate) <= 80.0 &&
+                    string.Equals(m.Name, local.Name, StringComparison.OrdinalIgnoreCase));
+                if (!duplicate) merged.Add(local);
+            }
+
+            Dispatcher.Dispatch(() =>
+            {
+                if (token.IsCancellationRequested || mapOriginSearchOverlay?.IsVisible != true) return;
+                if (originSearchResultsView is not null)
+                    originSearchResultsView.ItemsSource = merged;
+                if (originSearchStatusLabel is not null)
+                    originSearchStatusLabel.Text = onlineRaw.Count > 0
+                        ? $"{merged.Count} online + offline"
+                        : $"{merged.Count} offline match{(merged.Count == 1 ? "" : "es")}";
+                if (originSearchEmptyLabel is not null)
+                    originSearchEmptyLabel.Text = "No places matched your search. Try a nearby street or barangay.";
+            });
+        }
+        catch (OperationCanceledException) { }
+        catch
+        {
+            Dispatcher.Dispatch(() =>
+            {
+                if (originSearchStatusLabel is not null)
+                    originSearchStatusLabel.Text = "Offline map places";
+            });
+        }
+    }
 
     private CameraMapPresentationPolicy.LocationMarker? GetCameraMapLocationMarker()
     {
@@ -78,10 +447,9 @@ public partial class CameraPage
         }
         RefreshCameraMapLocationPin();
         var reading = GetCameraMapReading();
-        mapFromLocationLabel.FormattedText = null;
-        mapFromLocationLabel.Text = GetCameraMapLocationMarker()?.Label ?? "Waiting for accurate GPS";
+        Update2DMapOriginCardUi();
         mapSearchOrderLabel.Text = cameraDirectoryRefreshing ? "Fetching shelters…"
-            : $"{EvacuationDirectoryRuntime.Current.Current.Centers.Count} shelters · {(reading is null ? "by name" : "nearest first")}";
+            : $"{EvacuationDirectoryRuntime.Current.Current.Centers.Count} shelters · {(_custom2DMapOrigin is not null ? "nearest to start" : (reading is null ? "by name" : "nearest first"))}";
         if (cameraMapHadLocation != (reading is not null))
         {
             cameraMapHadLocation = reading is not null;
@@ -96,7 +464,9 @@ public partial class CameraPage
         endNavigationButton.IsVisible = navigating;
         startRoutingButton.IsVisible = !destination.IsAvailable && _selectedShelterFor2DMap is not null && !safeZoneConfirmed;
         exploreSafeZonesButton.IsVisible = !destination.IsAvailable && _selectedShelterFor2DMap is null && !safeZoneConfirmed;
-        mapRouteDestinationNameLabel.Text = $"To: {destination.Name}";
+        mapRouteDestinationNameLabel.Text = _activeRouteUsesCustom2DOrigin && _custom2DMapOrigin is { } activeCustomOrigin
+            ? $"From: {activeCustomOrigin.Name} → {destination.Name}"
+            : $"To: {destination.Name}";
         mapRouteStepsButton.Text = route is null ? "Retry" : "Steps";
         mapRouteStepsButton.IsEnabled = !routeRequestInProgress;
         if (route is null)
@@ -105,6 +475,13 @@ public partial class CameraPage
                 : routeHazardNotice ?? routeStartupFailureMessage ?? "Calculating pedestrian route…";
             if (!safeZoneConfirmed && activeRoute is not null)
                 mapRouteStatsLabel.Text += $"\n{GetRouteHazardCoverageDescription()}";
+        }
+        else if (_activeRouteUsesCustom2DOrigin)
+        {
+            string providerLabel = Is2DMapFallbackRoute(route)
+                ? (route.Algorithm.Contains("Direct", StringComparison.OrdinalIgnoreCase) ? "2D preview (offline direct)" : "2D preview (offline)")
+                : "2D preview";
+            mapRouteStatsLabel.Text = $"{providerLabel} · {route.TotalDistanceMeters:F0} m · ~{Math.Max(1, Math.Round(route.TotalDistanceMeters / 80)):F0} min walk\n{GetRouteHazardCoverageDescription()}";
         }
         else
         {
@@ -131,6 +508,23 @@ public partial class CameraPage
 
     private void RefreshCameraMapTurnGuidance(RouteResult? route)
     {
+        if (_activeRouteUsesCustom2DOrigin)
+        {
+            if (route is null || dynamicRerouteInProgress || emergencyAdvisoryVisible || safeZoneConfirmed)
+            {
+                SetTurnGuidanceVisible(false);
+                return;
+            }
+
+            turnDirectionIconLabel.Source = "lucide_arrow_up_teal.png";
+            turnInstructionLabel.Text = _custom2DMapOrigin is { } custom
+                ? $"Route preview from {custom.Name}"
+                : "2D route preview";
+            turnDistanceLabel.Text = $"{route.TotalDistanceMeters:F0} m to {activeDestinationName} · Tap Steps for turns";
+            SetTurnGuidanceVisible(true);
+            return;
+        }
+
         var progress = _routeProgressTracker.Current;
         bool held = !HasCurrentGuidancePosition(progress, NavigationClock.UtcNow);
         var guidance = route is null ? PedestrianTurnGuidanceService.TurnGuidanceSnapshot.Unavailable
@@ -152,6 +546,7 @@ public partial class CameraPage
     }
 
     private bool CanSpeakCurrentRoute() => pageIsVisible && !cameraMapWindowStopped &&
+        !_activeRouteUsesCustom2DOrigin &&
         !dynamicRerouteInProgress && !emergencyAdvisoryVisible && !safeZoneConfirmed &&
         GetCameraMapRoute() is not null &&
         GetCameraMapReading() is not null &&
@@ -201,6 +596,30 @@ public partial class CameraPage
                 Outline = new Mapsui.Styles.Pen(Mapsui.Styles.Color.White, 2)
             });
             features.Add(feature);
+        }
+        if (_custom2DMapOrigin is { } customOrigin && CameraMapPresentationPolicy.CanProject(customOrigin.Coordinate))
+        {
+            var (sx, sy) = Mapsui.Projections.SphericalMercator.FromLonLat(
+                customOrigin.Coordinate.Longitude,
+                customOrigin.Coordinate.Latitude);
+            var startFeature = new Mapsui.Nts.GeometryFeature(new NetTopologySuite.Geometries.Point(sx, sy));
+            startFeature.Styles.Add(new Mapsui.Styles.SymbolStyle
+            {
+                SymbolType = Mapsui.Styles.SymbolType.Ellipse,
+                SymbolScale = 1.25,
+                Fill = new Mapsui.Styles.Brush(new Mapsui.Styles.Color(0, 116, 125)), // RescuAR Teal #00747D
+                Outline = new Mapsui.Styles.Pen(Mapsui.Styles.Color.White, 2.5)
+            });
+            startFeature.Styles.Add(new Mapsui.Styles.LabelStyle
+            {
+                Text = $"Start: {customOrigin.Name}",
+                ForeColor = new Mapsui.Styles.Color(23, 54, 61),
+                BackColor = new Mapsui.Styles.Brush(new Mapsui.Styles.Color(255, 255, 255, 235)),
+                Font = new Mapsui.Styles.Font { FontFamily = "Arial", Size = 9.5, Bold = true },
+                Offset = new Mapsui.Styles.Offset(0, -18),
+                HorizontalAlignment = Mapsui.Styles.LabelStyle.HorizontalAlignmentEnum.Center
+            });
+            features.Add(startFeature);
         }
         layer.Features = features;
         // A route redraw appends layers; keep the user's marker above them.
