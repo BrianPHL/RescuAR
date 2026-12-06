@@ -3,32 +3,29 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     x:Class="RescuAR.App.Views.Authentication.PrivacyPolicyPage"
+    Shell.NavBarIsVisible="False"
     NavigationPage.HasNavigationBar="False"
-    BackgroundColor="#F7F7F7">
+    BackgroundColor="#F4F8F7">
 
     <Grid RowDefinitions="Auto, *">
-        <!-- Header Bar -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto, *, Auto" HeightRequest="60" BackgroundColor="#EAEAEA" Padding="16, 0">
-            <!-- Back button on top left -->
-            <Border Grid.Column="0" StrokeThickness="0" BackgroundColor="Transparent" WidthRequest="40" HeightRequest="40" VerticalOptions="Center">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnBackTapped" />
-                </Border.GestureRecognizers>
-                <Label Text="&lt;" FontFamily="OpenSansSemibold" FontSize="20" TextColor="#00848E" HorizontalOptions="Center" VerticalOptions="Center" Margin="0,-2,0,0" />
-            </Border>
-
-            <!-- Centered Title -->
-            <Label Grid.Column="1"
-                   Text="RescuAR"
-                   FontFamily="OpenSansSemibold"
-                   FontSize="18"
-                   TextColor="#1E1E1E"
-                   HorizontalOptions="Center"
-                   VerticalOptions="Center"
-                   Margin="-40, 0, 0, 0" />
-        </Grid>
+        <!-- White Top App Bar -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnBackTapped" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
+                    <Label Grid.Column="1" Text="Privacy policy" FontFamily="OpenSansSemibold" FontSize="16" TextColor="#17363D" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
+            </Grid>
+        </Border>
 
         <!-- Main Content (Scrollable) -->
-        <ScrollView x:Name="LegalDocumentScroll" Grid.Row="1" />
+        <ScrollView x:Name="LegalDocumentScroll" Grid.Row="1" BackgroundColor="#F4F8F7" />
     </Grid>
 </ContentPage>

@@ -30,7 +30,7 @@ public partial class FloodHistoryViewModel : ObservableObject
     {
         if (Shell.Current != null)
         {
-            await Shell.Current.GoToAsync("Prepare/Assessment");
+            await Shell.Current.GoToAsync("AssessmentPage");
         }
     }
 
@@ -42,11 +42,11 @@ public partial class FloodHistoryViewModel : ObservableObject
         switch (categoryName)
         {
             case "Historical Photos":
-                await Shell.Current.GoToAsync("Prepare/HistoricalPhotos");
+                await Shell.Current.GoToAsync("HistoricalPhotosPage");
                 break;
 
             case "Documentary Videos":
-                await Shell.Current.GoToAsync("Prepare/DocumentaryVideos");
+                await Shell.Current.GoToAsync("DocumentaryVideosPage");
                 break;
 
             case "News Archive":
@@ -74,7 +74,7 @@ public partial class FloodHistoryViewModel : ObservableObject
                 break;
 
             case "Flood Timeline":
-                await Shell.Current.GoToAsync("Prepare/FloodTimeline");
+                await Shell.Current.GoToAsync("FloodTimelinePage");
                 break;
         }
     }

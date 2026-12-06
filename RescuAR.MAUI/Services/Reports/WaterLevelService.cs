@@ -12,6 +12,7 @@ public static class RealtimeWaterLevelManager
 {
     private static int? _lastLogId = null;
     private static IDispatcherTimer? _timer;
+    private static int _pollInProgress = 0;
 
     public static event Action<MonitoringStation>? OnWaterLevelUpdated;
 
@@ -43,12 +44,15 @@ public static class RealtimeWaterLevelManager
         _timer = Application.Current?.Dispatcher.CreateTimer();
         if (_timer != null)
         {
-            _timer.Interval = TimeSpan.FromSeconds(3); // Poll every 3 seconds
+            _timer.Interval = TimeSpan.FromSeconds(20);
             _timer.Tick += async (s, e) =>
             {
+                if (System.Threading.Interlocked.Exchange(ref _pollInProgress, 1) == 1)
+                    return;
+
                 try
                 {
-                    var latest = await GetLatestWaterLevelAsync();
+                    var latest = await Task.Run(GetLatestWaterLevelAsync);
                     if (latest != null && latest.Id != _lastLogId)
                     {
                         bool isInitialRun = (_lastLogId == null);
@@ -66,6 +70,10 @@ public static class RealtimeWaterLevelManager
                 catch (Exception)
                 {
                     // Ignore transient network errors
+                }
+                finally
+                {
+                    System.Threading.Volatile.Write(ref _pollInProgress, 0);
                 }
             };
             _timer.Start();

@@ -9,83 +9,84 @@
     x:Name="QuickActionsRoot"
     x:DataType="vm:QuickActionsViewModel">
 
-    <VerticalStackLayout Spacing="12">
+    <VerticalStackLayout Spacing="10">
         <!-- Header -->
         <Grid ColumnDefinitions="*, Auto" VerticalOptions="Center">
-            <Label Text="Quick Actions"
-                   TextColor="#000000"
+            <Label Text="Quick actions"
+                   TextColor="#17363D"
                    FontSize="16"
-                   FontAttributes="Bold"
+                   FontFamily="OpenSansSemibold"
                    VerticalOptions="Center" />
             <Button Grid.Column="1"
                     Text="Edit"
                     Command="{Binding EditQuickActionsCommand}"
-                    TextColor="#000000"
-                    BackgroundColor="#E5E5EA"
+                    TextColor="#00747D"
+                    BackgroundColor="#E5F3F0"
+                    BorderColor="#DFEAE7"
+                    BorderWidth="1"
                     FontSize="12"
-                    FontAttributes="Bold"
-                    Padding="12,6"
-                    CornerRadius="8"
+                    FontFamily="OpenSansSemibold"
+                    Padding="12,4"
+                    CornerRadius="10"
                     HeightRequest="32"
                     VerticalOptions="Center" />
         </Grid>
 
-        <!-- Actions List -->
-        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Actions}" Spacing="8">
-            <BindableLayout.ItemTemplate>
-                <DataTemplate x:DataType="models:QuickActionItem">
-                    <Border StrokeShape="RoundRectangle 12"
-                            StrokeThickness="1"
-                            Stroke="#E5E5EA"
-                            BackgroundColor="#FFFFFF"
-                            Padding="12">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer
-                                Command="{Binding Source={x:Reference QuickActionsRoot}, Path=ViewModel.ExecuteActionCommand, x:DataType=dashboard:QuickActionsPage}"
-                                CommandParameter="{Binding .}" />
-                        </Border.GestureRecognizers>
-                        
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
-                            <!-- Icon Container (Soft brand teal container) -->
-                            <Border Grid.Column="0"
-                                    StrokeShape="RoundRectangle 8"
-                                    StrokeThickness="0"
-                                    BackgroundColor="#E6F4F2"
-                                    WidthRequest="40"
-                                    HeightRequest="40"
-                                    VerticalOptions="Center">
-                                <Path Data="{Binding IconData}"
-                                      Fill="#0A8491"
-                                      WidthRequest="20"
-                                      HeightRequest="20"
+        <!-- Actions Grouped Card -->
+        <Border StrokeShape="RoundRectangle 16"
+                StrokeThickness="1"
+                Stroke="#DFEAE7"
+                BackgroundColor="#FFFFFF">
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Actions}" Spacing="0">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="models:QuickActionItem">
+                        <VerticalStackLayout Spacing="0">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="16,12" MinimumHeightRequest="64" VerticalOptions="Center">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer
+                                        Command="{Binding Source={x:Reference QuickActionsRoot}, Path=ViewModel.ExecuteActionCommand, x:DataType=dashboard:QuickActionsPage}"
+                                        CommandParameter="{Binding .}" />
+                                </Grid.GestureRecognizers>
+
+                                <Border Grid.Column="0"
+                                        StrokeShape="RoundRectangle 12"
+                                        StrokeThickness="0"
+                                        BackgroundColor="#E5F3F0"
+                                        WidthRequest="36"
+                                        HeightRequest="36"
+                                        VerticalOptions="Center">
+                                    <Path Data="{Binding IconData}"
+                                          Fill="#00848E"
+                                          WidthRequest="18"
+                                          HeightRequest="18"
+                                          Aspect="Uniform"
+                                          HorizontalOptions="Center"
+                                          VerticalOptions="Center" />
+                                </Border>
+
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="{Binding Title}"
+                                           TextColor="#17363D"
+                                           FontSize="15"
+                                           FontFamily="OpenSansSemibold" />
+                                    <Label Text="{Binding Subtitle}"
+                                           TextColor="#5D7377"
+                                           FontSize="13" />
+                                </VerticalStackLayout>
+
+                                <Path Grid.Column="2"
+                                      Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                      Fill="#5D7377"
+                                      WidthRequest="14"
+                                      HeightRequest="14"
                                       Aspect="Uniform"
-                                      HorizontalOptions="Center"
                                       VerticalOptions="Center" />
-                            </Border>
-
-                            <!-- Labels -->
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="{Binding Title}"
-                                       TextColor="#000000"
-                                       FontSize="14"
-                                       FontAttributes="Bold" />
-                                <Label Text="{Binding Subtitle}"
-                                       TextColor="#7F7F7F"
-                                       FontSize="11" />
-                            </VerticalStackLayout>
-
-                            <!-- Arrow Symbol -->
-                            <Path Grid.Column="2"
-                                  Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
-                                  Fill="#7F7F7F"
-                                  WidthRequest="16"
-                                  HeightRequest="16"
-                                  Aspect="Uniform"
-                                  VerticalOptions="Center" />
-                        </Grid>
-                    </Border>
-                </DataTemplate>
-            </BindableLayout.ItemTemplate>
-        </VerticalStackLayout>
+                            </Grid>
+                            <BoxView HeightRequest="1" Color="#DFEAE7" />
+                        </VerticalStackLayout>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </Border>
     </VerticalStackLayout>
 </ContentView>

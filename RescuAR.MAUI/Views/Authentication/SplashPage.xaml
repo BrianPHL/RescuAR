@@ -8,50 +8,151 @@
     x:Class="RescuAR.App.Views.Authentication.SplashPage"
     Shell.NavBarIsVisible="False"
     NavigationPage.HasNavigationBar="False"
-    BackgroundColor="#0B132B">
+    BackgroundColor="#F4F8F7">
 
-    <Grid RowDefinitions="*,Auto" HorizontalOptions="FillAndExpand" VerticalOptions="FillAndExpand">
+    <Grid RowDefinitions="Auto,*,Auto">
 
-        <!-- Deep Ambient Background -->
-        <BoxView Grid.RowSpan="2" BackgroundColor="#0B132B" HorizontalOptions="FillAndExpand" VerticalOptions="FillAndExpand" />
+        <!-- Subtle Hidden Radar Canvas retained for SplashPage code-behind compatibility -->
+        <skia:SKCanvasView x:Name="RadarCanvas"
+                           WidthRequest="1"
+                           HeightRequest="1"
+                           IsVisible="False"
+                           PaintSurface="OnRadarCanvasPaintSurface" />
 
-        <!-- Center Stage Stack -->
-        <VerticalStackLayout HorizontalOptions="Center"
-                             VerticalOptions="Center"
-                             Spacing="32">
+        <!-- Top Minimal White Bar (Figma 01 / RescuAR / splash) -->
+        <Border Grid.Row="0"
+                BackgroundColor="#FFFFFF"
+                StrokeThickness="0"
+                HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Label Text="RescuAR"
+                       FontFamily="OpenSansSemibold"
+                       FontSize="16"
+                       TextColor="#17363D"
+                       HorizontalOptions="Center"
+                       VerticalOptions="Center" />
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
+            </Grid>
+        </Border>
 
-            <!-- Official RescuAR Logo Banner from Uploaded Brand Assets -->
-            <Image Source="rescuar_logo_banner.png"
-                   HeightRequest="68"
-                   Aspect="AspectFit"
-                   HorizontalOptions="Center" />
+        <!-- Main Splash Content -->
+        <VerticalStackLayout Grid.Row="1"
+                             Padding="24,28,24,20"
+                             Spacing="16"
+                             VerticalOptions="Center">
 
-            <!-- Radar on Top of Map Display Widget (Animated Radar / Loading element) -->
+            <!-- Brand Mark Row -->
+            <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                <Image Source="rescuar_icon.png"
+                       WidthRequest="26"
+                       HeightRequest="26"
+                       Aspect="AspectFit"
+                       VerticalOptions="Center" />
+                <Label Text="RescuAR"
+                       FontFamily="OpenSansSemibold"
+                       FontSize="16"
+                       TextColor="#00848E"
+                       VerticalOptions="Center" />
+            </HorizontalStackLayout>
+
+            <!-- Headline & Subtitle -->
+            <VerticalStackLayout Spacing="6">
+                <Label Text="Ready when you need it."
+                       FontFamily="OpenSansSemibold"
+                       FontSize="27"
+                       TextColor="#17363D"
+                       LineBreakMode="WordWrap" />
+                <Label Text="Disaster preparedness and evacuation assistance."
+                       FontFamily="OpenSansRegular"
+                       FontSize="15"
+                       TextColor="#5D7377"
+                       LineBreakMode="WordWrap" />
+            </VerticalStackLayout>
+
+            <!-- Soft Mint Shield Illustration Card -->
             <Border x:Name="RadarBorder"
-                    WidthRequest="260"
-                    HeightRequest="260"
-                    StrokeThickness="2.5"
-                    Stroke="#1E3A5F"
-                    StrokeShape="RoundRectangle 130"
-                    BackgroundColor="#0D1B36"
-                    HorizontalOptions="Center"
-                    Padding="0">
-                <Border.Shadow>
-                    <Shadow Brush="#0A8491" Offset="0,0" Radius="36" Opacity="0.55" />
-                </Border.Shadow>
-
-                <skia:SKCanvasView x:Name="RadarCanvas"
-                                   WidthRequest="260"
-                                   HeightRequest="260"
-                                   PaintSurface="OnRadarCanvasPaintSurface"
-                                   HorizontalOptions="Fill"
-                                   VerticalOptions="Fill" />
+                    BackgroundColor="#E5F3F0"
+                    Stroke="#DFEAE7"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 24"
+                    HeightRequest="220"
+                    Margin="0,12,0,0">
+                <Grid HorizontalOptions="Center" VerticalOptions="Center">
+                    <Border BackgroundColor="#FFFFFF"
+                            Stroke="#DFEAE7"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 36"
+                            WidthRequest="72"
+                            HeightRequest="72"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center">
+                        <Border.Shadow>
+                            <Shadow Brush="#17363D" Offset="0,4" Radius="12" Opacity="0.06" />
+                        </Border.Shadow>
+                        <Path Data="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9L10,17Z"
+                              Fill="#00848E"
+                              WidthRequest="32"
+                              HeightRequest="32"
+                              Aspect="Uniform"
+                              HorizontalOptions="Center"
+                              VerticalOptions="Center" />
+                    </Border>
+                </Grid>
             </Border>
         </VerticalStackLayout>
 
-        <VerticalStackLayout Grid.Row="1" Margin="24,0,24,32" Spacing="12" IsVisible="{Binding HasStartupError}">
-            <Label Text="{Binding StatusText}" TextColor="White" HorizontalTextAlignment="Center" />
-            <Button Text="Retry" Command="{Binding RetryStartupCommand}" BackgroundColor="#0A8491" TextColor="White" />
+        <!-- Bottom Loading Pill / Startup Error Recovery -->
+        <VerticalStackLayout Grid.Row="2" Padding="24,0,24,32" Spacing="12">
+            <!-- Normal Loading Status Banner -->
+            <Border BackgroundColor="#E5F3F0"
+                    Stroke="#DFEAE7"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 16"
+                    Padding="16,14">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                        <Label Text="Opening saved maps and guides..."
+                               FontFamily="OpenSansSemibold"
+                               FontSize="13"
+                               TextColor="#17363D"
+                               VerticalOptions="Center" />
+                        <ActivityIndicator Grid.Column="1"
+                                           IsRunning="True"
+                                           Color="#00747D"
+                                           WidthRequest="18"
+                                           HeightRequest="18"
+                                           VerticalOptions="Center" />
+                    </Grid>
+                    <ProgressBar Progress="0.65"
+                                 ProgressColor="#00747D"
+                                 BackgroundColor="#FFFFFF"
+                                 HeightRequest="5" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Startup Error Fallback -->
+            <Border BackgroundColor="#FEECEE"
+                    Stroke="#F5C2C7"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 16"
+                    Padding="16"
+                    IsVisible="{Binding HasStartupError}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="{Binding StatusText}"
+                           TextColor="#A32830"
+                           FontSize="13"
+                           FontFamily="OpenSansSemibold"
+                           HorizontalTextAlignment="Center" />
+                    <Button Text="Retry"
+                            Command="{Binding RetryStartupCommand}"
+                            BackgroundColor="#00747D"
+                            TextColor="#FFFFFF"
+                            FontFamily="OpenSansSemibold"
+                            FontSize="15"
+                            CornerRadius="16"
+                            HeightRequest="50" />
+                </VerticalStackLayout>
+            </Border>
         </VerticalStackLayout>
     </Grid>
 

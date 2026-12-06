@@ -6,128 +6,99 @@
     x:Class="RescuAR.App.Views.Profile.SystemInformationPage"
     x:DataType="vm:SystemInformationViewModel"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    Shell.TabBarIsVisible="False"
+    BackgroundColor="#F4F8F7">
 
     <Grid RowDefinitions="Auto,*">
-        <!-- Top Custom Header Bar (Uniform RescuAR Primary Teal Brand Palette) -->
-        <Border Grid.Row="0"
-                BackgroundColor="#0A8491"
-                HeightRequest="56"
-                StrokeThickness="0"
-                Padding="16,0"
-                ZIndex="10"
-                Shadow="{Shadow Brush=Black, Offset='0,2', Radius=6, Opacity=0.15}">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
-                <!-- Back Button Pill -->
-                <Border Grid.Column="0"
-                        BackgroundColor="#065F69"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10"
-                        WidthRequest="36"
-                        HeightRequest="36"
-                        VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding BackCommand}" />
-                    </Border.GestureRecognizers>
-                    <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="16"
-                          HeightRequest="16"
-                          Aspect="Uniform"
-                          HorizontalOptions="Center"
-                          VerticalOptions="Center" />
-                </Border>
 
-                <!-- Page Title -->
-                <Label Grid.Column="1"
-                       Text="System Information"
-                       TextColor="#FFFFFF"
-                       FontSize="18"
-                       FontAttributes="Bold"
-                       HorizontalOptions="Center"
-                       VerticalOptions="Center"
-                       LineBreakMode="TailTruncation"
-                       MaxLines="1" />
-
-                <!-- Spacer -->
-                <BoxView Grid.Column="2" WidthRequest="36" HeightRequest="36" Color="Transparent" />
+        <!-- White Top App Bar (Figma 07 / System information) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding BackCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
+                    <Label Grid.Column="1" Text="System information" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
             </Grid>
         </Border>
 
         <!-- Main Scrollable Content -->
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Spacing="16" Padding="20,5,20,30">
-                <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="#64748B" />
-                <!-- Breadcrumb & Title -->
-                <VerticalStackLayout Spacing="4" Margin="0,0,0,8">
-                    <Label Text="Profile/" FontSize="14" TextColor="#64748B" />
-                    <Label Text="System Information" FontSize="32" FontAttributes="Bold" TextColor="#0F172A" />
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Spacing="16" Padding="20,16,20,32">
+
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Device and app status" FontSize="27" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                    <Label Text="App, permission and device information." FontSize="15" TextColor="#5D7377" />
                 </VerticalStackLayout>
 
-                <!-- App Version Card -->
-                <Border StrokeShape="RoundRectangle 16" Stroke="#E2E8F0" StrokeThickness="1" BackgroundColor="White" Padding="20,16">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Grid.Column="0" Text="App version" FontSize="15" TextColor="#64748B" VerticalOptions="Center" />
-                        <Label Grid.Column="1" Text="{Binding AppVersion}" FontSize="15" FontAttributes="Bold" TextColor="#0F172A" VerticalOptions="Center" />
-                    </Grid>
-                </Border>
+                <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="#00747D" />
 
-                <!-- Last Updated Card -->
-                <Border StrokeShape="RoundRectangle 16" Stroke="#E2E8F0" StrokeThickness="1" BackgroundColor="White" Padding="20,16">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label Grid.Column="0" Text="Last updated" FontSize="15" TextColor="#64748B" VerticalOptions="Center" />
-                        <Label Grid.Column="1" Text="{Binding LastUpdated}" FontSize="15" FontAttributes="Bold" TextColor="#0F172A" VerticalOptions="Center" />
-                    </Grid>
-                </Border>
-
-                <!-- Permissions Section Header -->
-                <Label Text="Permissions" FontSize="16" FontAttributes="Bold" TextColor="#0F172A" Margin="4,8,0,0" />
-
-                <!-- Permissions Card -->
-                <Border StrokeShape="RoundRectangle 16" Stroke="#E2E8F0" StrokeThickness="1" BackgroundColor="White" Padding="20,14">
-                    <VerticalStackLayout Spacing="14">
-                        <!-- Camera -->
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Label Grid.Column="0" Text="Camera" FontSize="15" TextColor="#64748B" VerticalOptions="Center" />
-                            <Label Grid.Column="1" Text="{Binding CameraPermission}" FontSize="15" FontAttributes="Bold" TextColor="#0F172A" VerticalOptions="Center" />
+                <!-- Grouped White System Info Card (Figma 07 / System info) -->
+                <Border StrokeShape="RoundRectangle 16" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#FFFFFF">
+                    <VerticalStackLayout Spacing="0">
+                        <Grid ColumnDefinitions="*,Auto" Padding="16,14">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label Text="App version" FontSize="15" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                                <Label Text="{Binding LastUpdated, StringFormat='Last updated · {0}'}" FontSize="12" TextColor="#5D7377" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding AppVersion}" FontSize="14" FontFamily="OpenSansSemibold" TextColor="#00747D" VerticalOptions="Center" />
                         </Grid>
+                        <BoxView HeightRequest="1" Color="#DFEAE7" />
 
-                        <BoxView HeightRequest="1" Color="#F1F5F9" />
-
-                        <!-- Location -->
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Label Grid.Column="0" Text="Location" FontSize="15" TextColor="#64748B" VerticalOptions="Center" />
-                            <Label Grid.Column="1" Text="{Binding LocationPermission}" FontSize="15" FontAttributes="Bold" TextColor="#0F172A" VerticalOptions="Center" />
+                        <Grid ColumnDefinitions="*,Auto" Padding="16,14">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label Text="Camera permission" FontSize="15" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                                <Label Text="Used for AR guidance and incident photos" FontSize="12" TextColor="#5D7377" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding CameraPermission}" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" VerticalOptions="Center" />
                         </Grid>
+                        <BoxView HeightRequest="1" Color="#DFEAE7" />
 
-                        <BoxView HeightRequest="1" Color="#F1F5F9" />
-
-                        <!-- Motion -->
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Label Grid.Column="0" Text="Motion" FontSize="15" TextColor="#64748B" VerticalOptions="Center" />
-                            <Label Grid.Column="1" Text="{Binding MotionPermission}" FontSize="15" FontAttributes="Bold" TextColor="#0F172A" VerticalOptions="Center" />
+                        <Grid ColumnDefinitions="*,Auto" Padding="16,14">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label Text="Location permission" FontSize="15" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                                <Label Text="Supports nearby search and route guidance" FontSize="12" TextColor="#5D7377" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding LocationPermission}" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" VerticalOptions="Center" />
                         </Grid>
+                        <BoxView HeightRequest="1" Color="#DFEAE7" />
 
-                        <BoxView HeightRequest="1" Color="#F1F5F9" />
+                        <Grid ColumnDefinitions="*,Auto" Padding="16,14">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label Text="Motion sensors" FontSize="15" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                                <Label Text="Hardware availability varies by device" FontSize="12" TextColor="#5D7377" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding MotionPermission}" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" VerticalOptions="Center" />
+                        </Grid>
+                        <BoxView HeightRequest="1" Color="#DFEAE7" />
 
-                        <!-- Notifications -->
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Label Grid.Column="0" Text="Notifications" FontSize="15" TextColor="#64748B" VerticalOptions="Center" />
-                            <Label Grid.Column="1" Text="{Binding NotificationsPermission}" FontSize="15" FontAttributes="Bold" TextColor="#0F172A" VerticalOptions="Center" />
+                        <Grid ColumnDefinitions="*,Auto" Padding="16,14">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                <Label Text="Notifications" FontSize="15" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                                <Label Text="Official advisories and Safety Circle alerts" FontSize="12" TextColor="#5D7377" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding NotificationsPermission}" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" VerticalOptions="Center" />
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Manage Permissions Link -->
-                <Button
-                    Text="Manage permissions &gt;"
-                    FontSize="15"
-                    FontAttributes="Bold"
-                    TextColor="#0A8491"
-                    BackgroundColor="Transparent"
-                    HorizontalOptions="Start"
-                    Padding="4,0"
-                    Command="{Binding ManagePermissionsCommand}" />
+                <Button Text="Manage device permissions"
+                        Command="{Binding ManagePermissionsCommand}"
+                        BackgroundColor="#FFFFFF"
+                        TextColor="#00747D"
+                        BorderColor="#DFEAE7"
+                        BorderWidth="1"
+                        FontFamily="OpenSansSemibold"
+                        FontSize="15"
+                        CornerRadius="16"
+                        HeightRequest="52" />
+
             </VerticalStackLayout>
         </ScrollView>
     </Grid>

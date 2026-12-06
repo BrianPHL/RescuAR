@@ -5,52 +5,108 @@
              x:Class="RescuAR.App.Views.Reports.NotificationsPage"
              x:DataType="vm:ReportsViewModel"
              Title="Notifications"
-             BackgroundColor="#F8FAFC">
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="#F4F8F7">
 
-    <Grid RowDefinitions="*, Auto">
-        <ScrollView Grid.Row="0" Padding="20">
-            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Notifications}" Spacing="10">
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="vm:ReportNotification">
-                        <Border StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="12">
+    <Grid RowDefinitions="Auto, *, Auto">
+        <!-- White Top App Bar (Figma 02 / Notifications) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding CloseNotificationsCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
+
+                    <Label Grid.Column="1" Text="Notifications" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
+            </Grid>
+        </Border>
+
+        <!-- Notifications List -->
+        <CollectionView Grid.Row="1" ItemsSource="{Binding Notifications}" SelectionMode="None">
+            <CollectionView.Header>
+                <VerticalStackLayout Padding="20,16,20,12" Spacing="4">
+                    <Label Text="Important updates" TextColor="#17363D" FontSize="27" FontFamily="OpenSansSemibold" />
+                    <Label Text="Official advisories and circle activity." TextColor="#5D7377" FontSize="14" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
+
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
+                    <Border BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 20" HeightRequest="180">
+                        <Path Data="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
+                              Fill="#00747D" WidthRequest="42" HeightRequest="42" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="You're all caught up" TextColor="#17363D" FontSize="24" FontFamily="OpenSansSemibold" />
+                        <Label Text="New notifications will appear here. You can check advisories whenever you need." TextColor="#5D7377" FontSize="14" LineHeight="1.35" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="10" Margin="0,4,0,0">
+                        <Button Text="View advisories"
+                                Command="{Binding GoToAdvisoriesFeedCommand}"
+                                BackgroundColor="#00747D"
+                                TextColor="#FFFFFF"
+                                FontSize="15"
+                                FontFamily="OpenSansSemibold"
+                                CornerRadius="16"
+                                HeightRequest="52" />
+
+                        <Button Text="Back"
+                                Command="{Binding CloseNotificationsCommand}"
+                                BackgroundColor="#FFFFFF"
+                                BorderColor="#DFEAE7"
+                                BorderWidth="1"
+                                TextColor="#00747D"
+                                FontSize="15"
+                                FontFamily="OpenSansSemibold"
+                                CornerRadius="16"
+                                HeightRequest="50" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:ReportNotification">
+                    <Grid Padding="20,5">
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 16" BackgroundColor="#FFFFFF" Padding="16,14">
                             <Grid ColumnDefinitions="Auto, *" ColumnSpacing="12">
-                                <!-- Notification Icon Indicator -->
-                                <Border Grid.Column="0" WidthRequest="36" HeightRequest="36" StrokeShape="RoundRectangle 18" StrokeThickness="0" BackgroundColor="#E0F2FE" VerticalOptions="Start">
+                                <Border Grid.Column="0" WidthRequest="38" HeightRequest="38" StrokeShape="RoundRectangle 12" StrokeThickness="0" BackgroundColor="#E5F3F0" VerticalOptions="Start">
                                     <Path Data="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-                                          Fill="#0284C7"
-                                          WidthRequest="16"
-                                          HeightRequest="16"
-                                          Aspect="Uniform"
-                                          HorizontalOptions="Center"
-                                          VerticalOptions="Center" />
+                                          Fill="#00848E" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
                                 </Border>
-                                
-                                <!-- Notification Content -->
-                                <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
-                                    <Grid ColumnDefinitions="*, Auto">
-                                        <Label Grid.Column="0" Text="{Binding Title}" TextColor="#0F172A" FontSize="14" FontAttributes="Bold" />
-                                        <Label Grid.Column="1" Text="{Binding TimestampText}" TextColor="#94A3B8" FontSize="11" />
+
+                                <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                                    <Grid ColumnDefinitions="*, Auto" ColumnSpacing="8">
+                                        <Label Grid.Column="0" Text="{Binding Title}" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" LineBreakMode="TailTruncation" />
+                                        <Label Grid.Column="1" Text="{Binding TimestampText}" TextColor="#5D7377" FontSize="11" />
                                     </Grid>
-                                    <Label Text="{Binding Message}" TextColor="#475569" FontSize="12" LineBreakMode="WordWrap" />
+                                    <Label Text="{Binding Message}" TextColor="#5D7377" FontSize="13" LineBreakMode="WordWrap" />
                                 </VerticalStackLayout>
                             </Grid>
                         </Border>
-                    </DataTemplate>
-                </BindableLayout.ItemTemplate>
-            </VerticalStackLayout>
-        </ScrollView>
-        
-        <Border Grid.Row="1" BackgroundColor="White" Padding="20,16" StrokeThickness="0">
-            <Border.Shadow>
-                <Shadow Brush="#000000" Offset="0,-4" Radius="8" Opacity="0.05" />
-            </Border.Shadow>
-            <Button Text="Clear All"
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <!-- Bottom Action Bar -->
+        <Border Grid.Row="2" BackgroundColor="#FFFFFF" Padding="20,12,20,20" StrokeThickness="0">
+            <Button Text="Clear all"
                     Command="{Binding ClearNotificationsCommand}"
-                    TextColor="#EF4444"
-                    BackgroundColor="#FEE2E2"
-                    CornerRadius="10"
-                    HeightRequest="50"
-                    FontSize="14"
+                    TextColor="#00747D"
+                    BackgroundColor="#FFFFFF"
+                    BorderColor="#DFEAE7"
+                    BorderWidth="1"
+                    CornerRadius="16"
+                    HeightRequest="48"
+                    FontSize="15"
                     FontFamily="OpenSansSemibold" />
         </Border>
     </Grid>

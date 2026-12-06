@@ -446,7 +446,7 @@ public partial class SummaryViewModel : ObservableObject
 
         if (Shell.Current != null)
         {
-            await Shell.Current.GoToAsync("Prepare/EvacuationCenterInfo");
+            await Shell.Current.GoToAsync("EvacuationCenterInfoPage");
         }
     }
 
@@ -475,7 +475,7 @@ public partial class SummaryViewModel : ObservableObject
     {
         if (Shell.Current != null)
         {
-            await Shell.Current.GoToAsync("Prepare/Checklist");
+            await Shell.Current.GoToAsync("ChecklistPage");
         }
     }
 
@@ -494,7 +494,7 @@ public partial class SummaryViewModel : ObservableObject
 
         if (Shell.Current != null)
         {
-            await Shell.Current.GoToAsync("Prepare/EvacuationCenterInfo");
+            await Shell.Current.GoToAsync("EvacuationCenterInfoPage");
         }
     }
 

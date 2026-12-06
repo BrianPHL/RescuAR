@@ -17,4 +17,26 @@ public partial class AdvisoryFeedPage : ContentPage
     public AdvisoryFeedPage() : this(new AdvisoryFeedViewModel())
     {
     }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        ViewModel.StartUpdates();
+    }
+
+    protected override void OnDisappearing()
+    {
+        ViewModel.StopUpdates();
+        base.OnDisappearing();
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (ViewModel.IsPopupVisible)
+        {
+            ViewModel.ClosePopupCommand.Execute(null);
+            return true;
+        }
+        return base.OnBackButtonPressed();
+    }
 }

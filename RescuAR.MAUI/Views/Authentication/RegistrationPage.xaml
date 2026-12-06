@@ -6,7 +6,8 @@
     xmlns:vm="clr-namespace:RescuAR.App.ViewModels.Authentication"
     x:DataType="vm:RegistrationViewModel"
     x:Class="RescuAR.App.Views.Authentication.RegistrationPage"
-    BackgroundColor="#FFFFFF"
+    BackgroundColor="#F4F8F7"
+    Shell.NavBarIsVisible="False"
     NavigationPage.HasNavigationBar="False">
 
     <ContentPage.Resources>
@@ -16,247 +17,237 @@
     </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto, *">
+
+        <!-- White Top App Bar (Figma 01 / Your information) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding GoToSignInCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
+                    <Label Grid.Column="1" Text="Your information" FontFamily="OpenSansSemibold" FontSize="16" TextColor="#17363D" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
+            </Grid>
+        </Border>
+
         <!-- Main Content -->
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Padding="24, 10, 24, 40" Spacing="16">
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Padding="20,20,20,32" Spacing="16">
 
                 <!-- Header -->
-                <VerticalStackLayout Spacing="4" Margin="0, 10, 0, 4">
-                    <Label Text="Create RescuAR Account" FontSize="24" FontAttributes="Bold" TextColor="#0F172A" HorizontalOptions="Center" />
-                    <Label Text="Exclusive disaster response network for Marikina City residents." FontSize="13" TextColor="#64748B" HorizontalOptions="Center" HorizontalTextAlignment="Center" />
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Let's get you ready" FontFamily="OpenSansSemibold" FontSize="27" TextColor="#17363D" />
+                    <Label Text="Create your emergency profile for Marikina City." FontSize="15" TextColor="#5D7377" />
+                    <Label Text="* Required information" FontSize="12" TextColor="#5D7377" Margin="0,2,0,0" />
                 </VerticalStackLayout>
 
-                <!-- Page Toggle (Sign Up / Log In) -->
-                <Border StrokeThickness="0" BackgroundColor="#F1F5F9" StrokeShape="RoundRectangle 24" HeightRequest="48" Margin="0, 4, 0, 8">
-                    <Grid ColumnDefinitions="*, *">
-                        <!-- Sign Up (Active) -->
-                        <Border Grid.Column="0" StrokeThickness="0" BackgroundColor="#0A8491" StrokeShape="RoundRectangle 24" Margin="3">
-                            <Label Text="Sign Up" TextColor="White" FontSize="14" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-                        </Border>
-                        <!-- Log In -->
-                        <Label Grid.Column="1" Text="Log In" TextColor="#64748B" FontSize="14" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center">
-                            <Label.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding GoToSignInCommand}" />
-                            </Label.GestureRecognizers>
-                        </Label>
-                    </Grid>
-                </Border>
-
-                <!-- Step Progress Header -->
-                <Border BackgroundColor="#E6F4F2" StrokeThickness="1" Stroke="#2DD4BF" Padding="12,8">
-                    <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="10" />
-                    </Border.StrokeShape>
+                <!-- Step Progress Pill -->
+                <Border BackgroundColor="#E5F3F0" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14,10">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Label Grid.Column="0" Text="{Binding CurrentStep, StringFormat='STEP {0} OF 2'}" FontSize="11" FontAttributes="Bold" TextColor="#0A8491" VerticalOptions="Center" CharacterSpacing="1"/>
-                        <Label Grid.Column="2" Text="{Binding IsStep1, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='Resident Verification:Account Security', FallbackValue='Resident Verification'}" FontSize="11" FontAttributes="Bold" TextColor="#0F172A" VerticalOptions="Center" />
+                        <Label Grid.Column="0" Text="{Binding CurrentStep, StringFormat='STEP {0} OF 2'}" FontSize="11" FontFamily="OpenSansSemibold" TextColor="#00747D" VerticalOptions="Center" CharacterSpacing="0.8"/>
+                        <Label Grid.Column="2" Text="{Binding IsStep1, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='Resident Information:Account Security', FallbackValue='Resident Information'}" FontSize="12" FontFamily="OpenSansSemibold" TextColor="#17363D" VerticalOptions="Center" />
                     </Grid>
                 </Border>
 
                 <!-- ================= STEP 1: MARIKINA RESIDENT VERIFICATION ================= -->
                 <VerticalStackLayout IsVisible="{Binding IsStep1}" Spacing="14">
-                    <!-- First Name and Last Name Fields (Side by Side) -->
-                    <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
-                        <VerticalStackLayout Grid.Column="0" Spacing="4">
-                            <Label Text="First Name" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                            <Border StrokeThickness="1" Stroke="#CBD5E1" StrokeShape="RoundRectangle 10" BackgroundColor="#F8FAFC" HeightRequest="46" Padding="12, 0">
-                                <auth:AuthenticationEntry Text="{Binding FirstName}" Placeholder="Juan Miguel" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
+                    <Grid ColumnDefinitions="*, *" ColumnSpacing="12">
+                        <VerticalStackLayout Grid.Column="0" Spacing="6">
+                            <Label Text="First name *" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                            <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" HeightRequest="48" Padding="14,0">
+                                <auth:AuthenticationEntry Text="{Binding FirstName}" Placeholder="Brian" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
                             </Border>
                         </VerticalStackLayout>
 
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="Last Name" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                            <Border StrokeThickness="1" Stroke="#CBD5E1" StrokeShape="RoundRectangle 10" BackgroundColor="#F8FAFC" HeightRequest="46" Padding="12, 0">
-                                <auth:AuthenticationEntry Text="{Binding LastName}" Placeholder="Dela Cruz" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-                    </Grid>
-
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="Middle Name (optional)" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                        <Border StrokeThickness="1" Stroke="#CBD5E1" StrokeShape="RoundRectangle 10" BackgroundColor="#F8FAFC" HeightRequest="46" Padding="12,0">
-                            <auth:AuthenticationEntry Text="{Binding MiddleName}" Placeholder="Optional middle name" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
-                        </Border>
-                    </VerticalStackLayout>
-
-                    <!-- Mobile Number -->
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="Mobile Number" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                        <Border StrokeThickness="1" Stroke="#CBD5E1" StrokeShape="RoundRectangle 10" BackgroundColor="#F8FAFC" HeightRequest="46" Padding="12, 0">
-                            <auth:AuthenticationEntry Text="{Binding ContactNumber}" Placeholder="0917 123 4567" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" Keyboard="Telephone" />
-                        </Border>
-                    </VerticalStackLayout>
-
-                    <!-- Birthday (for Age Tracking) -->
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="Birthday" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                        <Border StrokeThickness="1" Stroke="#CBD5E1" StrokeShape="RoundRectangle 10" BackgroundColor="#F8FAFC" HeightRequest="46" Padding="12, 0">
-                            <auth:AuthenticationDatePicker Date="{Binding Birthday}" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" MaximumDate="{x:Static vm:RegistrationViewModel.TodayDate}" />
-                        </Border>
-                    </VerticalStackLayout>
-
-                    <!-- House No / Lot / Block & Street Name -->
-                    <Grid ColumnDefinitions="1.2*, 2*" ColumnSpacing="10">
-                        <VerticalStackLayout Grid.Column="0" Spacing="4">
-                            <Label Text="House/Lot/Blk" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                            <Border StrokeThickness="1" Stroke="#CBD5E1" StrokeShape="RoundRectangle 10" BackgroundColor="#F8FAFC" HeightRequest="46" Padding="12, 0">
-                                <auth:AuthenticationEntry Text="{Binding HouseNumber}" Placeholder="e.g. 12-A" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="Street Name" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                            <Border StrokeThickness="1" Stroke="#CBD5E1" StrokeShape="RoundRectangle 10" BackgroundColor="#F8FAFC" HeightRequest="46" Padding="12, 0">
-                                <auth:AuthenticationEntry Text="{Binding StreetName}" Placeholder="e.g. J.P. Rizal St." TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="6">
+                            <Label Text="Last name *" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                            <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" HeightRequest="48" Padding="14,0">
+                                <auth:AuthenticationEntry Text="{Binding LastName}" Placeholder="Pasco" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
                             </Border>
                         </VerticalStackLayout>
                     </Grid>
 
-                    <!-- Barangay Dropdown -->
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="Barangay (Marikina City Only)" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                        <Border StrokeThickness="1" Stroke="#CBD5E1" StrokeShape="RoundRectangle 10" BackgroundColor="#F8FAFC" HeightRequest="48" Padding="12, 0">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Middle name (optional)" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" HeightRequest="48" Padding="14,0">
+                            <auth:AuthenticationEntry Text="{Binding MiddleName}" Placeholder="Lawrence" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Mobile number *" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" HeightRequest="48" Padding="14,0">
+                            <auth:AuthenticationEntry Text="{Binding ContactNumber}" Placeholder="0917 123 4567" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" Keyboard="Telephone" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Birthday *" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" HeightRequest="48" Padding="14,0">
+                            <auth:AuthenticationDatePicker Date="{Binding Birthday}" TextColor="#17363D" FontSize="14" VerticalOptions="Center" MaximumDate="{x:Static vm:RegistrationViewModel.TodayDate}" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <Grid ColumnDefinitions="1.2*, 2*" ColumnSpacing="12">
+                        <VerticalStackLayout Grid.Column="0" Spacing="6">
+                            <Label Text="House / Lot / Blk" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                            <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" HeightRequest="48" Padding="14,0">
+                                <auth:AuthenticationEntry Text="{Binding HouseNumber}" Placeholder="e.g. 12-A" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="6">
+                            <Label Text="Street name" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                            <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" HeightRequest="48" Padding="14,0">
+                                <auth:AuthenticationEntry Text="{Binding StreetName}" Placeholder="e.g. J.P. Rizal St." TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Barangay (Marikina City) *" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" HeightRequest="48" Padding="14,0">
                             <Grid ColumnDefinitions="*,Auto">
-                                <auth:AuthenticationPicker Grid.Column="0" ItemsSource="{Binding MarikinaBarangays}" SelectedItem="{Binding SelectedBarangay}" Title="Select Barangay" TextColor="#0F172A" TitleColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
-                                <Path Grid.Column="1" Data="M7 10l5 5 5-5z" Fill="#64748B" WidthRequest="18" HeightRequest="18" Aspect="Uniform" VerticalOptions="Center" InputTransparent="True"/>
+                                <auth:AuthenticationPicker Grid.Column="0" ItemsSource="{Binding MarikinaBarangays}" SelectedItem="{Binding SelectedBarangay}" Title="Select Barangay" TextColor="#17363D" TitleColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                                <Path Grid.Column="1" Data="M7 10l5 5 5-5z" Fill="#5D7377" WidthRequest="18" HeightRequest="18" Aspect="Uniform" VerticalOptions="Center" InputTransparent="True"/>
                             </Grid>
                         </Border>
                     </VerticalStackLayout>
 
-                    <!-- Proceed Button -->
-                    <Button Text="Continue to Account Setup →"
-                            BackgroundColor="#0A8491"
-                            TextColor="White"
+                    <Button Text="Continue to account setup"
+                            BackgroundColor="#00747D"
+                            TextColor="#FFFFFF"
                             FontSize="15"
-                            FontAttributes="Bold"
-                            CornerRadius="12"
-                            HeightRequest="48"
+                            FontFamily="OpenSansSemibold"
+                            CornerRadius="16"
+                            HeightRequest="52"
                             Margin="0,8,0,0"
                             Command="{Binding ProceedToStep2Command}" />
                 </VerticalStackLayout>
 
                 <!-- ================= STEP 2: ACCOUNT REGISTRATION & PASSWORD ================= -->
                 <VerticalStackLayout IsVisible="{Binding IsStep2}" Spacing="14">
-                    <!-- Back Button to Step 1 -->
-                    <HorizontalStackLayout Spacing="4">
+                    <HorizontalStackLayout Spacing="6">
                         <HorizontalStackLayout.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding BackToStep1Command}" />
                         </HorizontalStackLayout.GestureRecognizers>
-                        <Path Data="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" Fill="#0A8491" Aspect="Uniform" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
-                        <Label Text="Edit Resident Information" TextColor="#0A8491" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
+                        <Path Data="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" Fill="#00747D" Aspect="Uniform" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
+                        <Label Text="Edit resident information" TextColor="#00747D" FontSize="13" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                     </HorizontalStackLayout>
 
-                    <!-- Email Address -->
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="Email Address" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                        <Border StrokeThickness="1" Stroke="#CBD5E1" StrokeShape="RoundRectangle 10" BackgroundColor="#F8FAFC" HeightRequest="46" Padding="12, 0">
-                            <auth:AuthenticationEntry Text="{Binding Email}" Placeholder="email@example.com" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" Keyboard="Email" />
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Email address *" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" HeightRequest="48" Padding="14,0">
+                            <auth:AuthenticationEntry Text="{Binding Email}" Placeholder="brian@example.com" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" Keyboard="Email" />
                         </Border>
                     </VerticalStackLayout>
 
-                    <!-- Password -->
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="Password" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                        <Border StrokeThickness="1" Stroke="#CBD5E1" StrokeShape="RoundRectangle 10" BackgroundColor="#F8FAFC" HeightRequest="46" Padding="12, 0">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Password *" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" HeightRequest="48" Padding="14,0">
                             <Grid ColumnDefinitions="*, Auto" ColumnSpacing="10">
-                                <auth:AuthenticationEntry Grid.Column="0" Text="{Binding Password}" IsPassword="{Binding IsPasswordHidden}" Placeholder="Min. 10 characters" PlaceholderColor="#94A3B8" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
+                                <auth:AuthenticationEntry Grid.Column="0" Text="{Binding Password}" IsPassword="{Binding IsPasswordHidden}" Placeholder="Min. 10 characters" PlaceholderColor="#5D7377" TextColor="#17363D" FontSize="14" VerticalOptions="Center" />
                                 <Border Grid.Column="1" BackgroundColor="Transparent" StrokeThickness="0" WidthRequest="28" HeightRequest="28" VerticalOptions="Center">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding TogglePasswordVisibilityCommand}" />
                                     </Border.GestureRecognizers>
                                     <Path Data="M12 4.5C7 4.5 2.73 7.61 1 11.5 2.73 15.39 7 18.5 12 18.5 17 18.5 21.27 15.39 23 11.5 21.27 7.61 17 4.5 12 4.5zm0 11.5c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"
-                                          Fill="#64748B" Aspect="Uniform" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
+                                          Fill="#5D7377" Aspect="Uniform" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
                                 </Border>
                             </Grid>
                         </Border>
 
-                        <!-- Password Criteria Indicator -->
-                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="2" ColumnSpacing="8" Margin="4,2,0,0">
-                            <Label Grid.Row="0" Grid.Column="0" Text="✓ 10+ chars" FontSize="10.5" TextColor="{Binding HasMinLength, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#16A34A:#94A3B8', FallbackValue='#94A3B8'}" />
-                            <Label Grid.Row="0" Grid.Column="1" Text="✓ Uppercase" FontSize="10.5" TextColor="{Binding HasUpperCase, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#16A34A:#94A3B8', FallbackValue='#94A3B8'}" />
-                            <Label Grid.Row="1" Grid.Column="0" Text="✓ Number" FontSize="10.5" TextColor="{Binding HasDigit, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#16A34A:#94A3B8', FallbackValue='#94A3B8'}" />
-                            <Label Grid.Row="1" Grid.Column="1" Text="✓ Symbol" FontSize="10.5" TextColor="{Binding HasSpecialChar, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#16A34A:#94A3B8', FallbackValue='#94A3B8'}" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="4" ColumnSpacing="8" Margin="4,4,0,0">
+                            <Label Grid.Row="0" Grid.Column="0" Text="✓ 10+ characters" FontSize="12" TextColor="{Binding HasMinLength, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#17683F:#5D7377', FallbackValue='#5D7377'}" />
+                            <Label Grid.Row="0" Grid.Column="1" Text="✓ Uppercase letter" FontSize="12" TextColor="{Binding HasUpperCase, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#17683F:#5D7377', FallbackValue='#5D7377'}" />
+                            <Label Grid.Row="1" Grid.Column="0" Text="✓ Number" FontSize="12" TextColor="{Binding HasDigit, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#17683F:#5D7377', FallbackValue='#5D7377'}" />
+                            <Label Grid.Row="1" Grid.Column="1" Text="✓ Symbol" FontSize="12" TextColor="{Binding HasSpecialChar, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#17683F:#5D7377', FallbackValue='#5D7377'}" />
                         </Grid>
                     </VerticalStackLayout>
 
-                    <!-- Confirm Password -->
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="Confirm Password" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                        <Border StrokeThickness="1" Stroke="#CBD5E1" StrokeShape="RoundRectangle 10" BackgroundColor="#F8FAFC" HeightRequest="46" Padding="12, 0">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Confirm password *" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" HeightRequest="48" Padding="14,0">
                             <Grid ColumnDefinitions="*, Auto" ColumnSpacing="10">
-                                <auth:AuthenticationEntry Grid.Column="0" Text="{Binding ConfirmPassword}" IsPassword="{Binding IsConfirmPasswordHidden}" Placeholder="Confirm your password" PlaceholderColor="#94A3B8" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
+                                <auth:AuthenticationEntry Grid.Column="0" Text="{Binding ConfirmPassword}" IsPassword="{Binding IsConfirmPasswordHidden}" Placeholder="Re-enter your password" PlaceholderColor="#5D7377" TextColor="#17363D" FontSize="14" VerticalOptions="Center" />
                                 <Border Grid.Column="1" BackgroundColor="Transparent" StrokeThickness="0" WidthRequest="28" HeightRequest="28" VerticalOptions="Center">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding ToggleConfirmPasswordVisibilityCommand}" />
                                     </Border.GestureRecognizers>
                                     <Path Data="M12 4.5C7 4.5 2.73 7.61 1 11.5 2.73 15.39 7 18.5 12 18.5 17 18.5 21.27 15.39 23 11.5 21.27 7.61 17 4.5 12 4.5zm0 11.5c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"
-                                          Fill="#64748B" Aspect="Uniform" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
+                                          Fill="#5D7377" Aspect="Uniform" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
                                 </Border>
                             </Grid>
                         </Border>
                     </VerticalStackLayout>
 
                     <!-- Terms Checkbox -->
-                    <Grid ColumnDefinitions="Auto, *" ColumnSpacing="8" Margin="0, 4">
-                        <CheckBox Grid.Column="0" IsChecked="{Binding IsTermsAccepted}" Color="#0A8491" VerticalOptions="Center" WidthRequest="24" HeightRequest="24" />
-                        <Label Grid.Column="1" FontSize="12" TextColor="#64748B" VerticalOptions="Center" LineBreakMode="WordWrap">
-                            <Label.FormattedText>
-                                <FormattedString>
-                                    <Span Text="I agree to the " />
-                                    <Span Text="Terms of Service" TextColor="#0A8491" FontAttributes="Bold">
-                                        <Span.GestureRecognizers>
-                                            <TapGestureRecognizer Command="{Binding GoToTermsCommand}" />
-                                        </Span.GestureRecognizers>
-                                    </Span>
-                                    <Span Text=" and " />
-                                    <Span Text="Privacy Policy" TextColor="#0A8491" FontAttributes="Bold">
-                                        <Span.GestureRecognizers>
-                                            <TapGestureRecognizer Command="{Binding GoToPrivacyCommand}" />
-                                        </Span.GestureRecognizers>
-                                    </Span>
-                                </FormattedString>
-                            </Label.FormattedText>
-                        </Label>
-                    </Grid>
+                    <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="12,10">
+                        <Grid ColumnDefinitions="Auto, *" ColumnSpacing="8">
+                            <CheckBox Grid.Column="0" IsChecked="{Binding IsTermsAccepted}" Color="#00747D" VerticalOptions="Center" WidthRequest="24" HeightRequest="24" />
+                            <Label Grid.Column="1" FontSize="13" TextColor="#5D7377" VerticalOptions="Center" LineBreakMode="WordWrap">
+                                <Label.FormattedText>
+                                    <FormattedString>
+                                        <Span Text="I agree to the " />
+                                        <Span Text="Terms of Use" TextColor="#00747D" FontFamily="OpenSansSemibold">
+                                            <Span.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding GoToTermsCommand}" />
+                                            </Span.GestureRecognizers>
+                                        </Span>
+                                        <Span Text=" and " />
+                                        <Span Text="Privacy Policy" TextColor="#00747D" FontFamily="OpenSansSemibold">
+                                            <Span.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding GoToPrivacyCommand}" />
+                                            </Span.GestureRecognizers>
+                                        </Span>
+                                    </FormattedString>
+                                </Label.FormattedText>
+                            </Label>
+                        </Grid>
+                    </Border>
 
-                    <!-- Sign Up Submit Button -->
-                    <Grid Margin="0, 6, 0, 0">
-                        <Button Text="Complete Registration &amp; Verify Email" BackgroundColor="#0A8491" TextColor="White" FontSize="15" FontAttributes="Bold" CornerRadius="12" HeightRequest="48" Command="{Binding CreateAccountCommand}" IsVisible="{Binding IsNotLoading}" />
-                        <ActivityIndicator IsRunning="{Binding IsLoading}" Color="#0A8491" HeightRequest="48" HorizontalOptions="Center" IsVisible="{Binding IsLoading}" />
-                    </Grid>
-
-                    <!-- Divider -->
-                    <Grid ColumnDefinitions="*, Auto, *" VerticalOptions="Center" Margin="0, 8">
-                        <BoxView Grid.Column="0" HeightRequest="1" BackgroundColor="#E2E8F0" VerticalOptions="Center" />
-                        <Label Grid.Column="1" Text="OR SIGN UP WITH" Margin="12, 0" FontSize="10" FontAttributes="Bold" TextColor="#94A3B8" VerticalOptions="Center" CharacterSpacing="1"/>
-                        <BoxView Grid.Column="2" HeightRequest="1" BackgroundColor="#E2E8F0" VerticalOptions="Center" />
+                    <!-- Save Profile / Complete Registration -->
+                    <Grid Margin="0,4,0,0">
+                        <Button Text="Save profile &amp; verify email"
+                                BackgroundColor="#00747D"
+                                TextColor="#FFFFFF"
+                                FontSize="15"
+                                FontFamily="OpenSansSemibold"
+                                CornerRadius="16"
+                                HeightRequest="52"
+                                Command="{Binding CreateAccountCommand}"
+                                IsVisible="{Binding IsNotLoading}" />
+                        <ActivityIndicator IsRunning="{Binding IsLoading}" Color="#00747D" HeightRequest="52" HorizontalOptions="Center" IsVisible="{Binding IsLoading}" />
                     </Grid>
 
                     <!-- Google Sign-Up -->
-                    <Border StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="White" HeightRequest="46">
+                    <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 16" BackgroundColor="#FFFFFF" HeightRequest="52">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding GoogleSignUpCommand}" />
                         </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="Auto, Auto" HorizontalOptions="Center" ColumnSpacing="10">
+                        <Grid ColumnDefinitions="Auto, Auto" HorizontalOptions="Center" VerticalOptions="Center" ColumnSpacing="10">
                             <Path Grid.Column="0" Data="{StaticResource GoogleIcon}" Fill="#4285F4" WidthRequest="18" HeightRequest="18" Aspect="Uniform" VerticalOptions="Center" />
-                            <Label Grid.Column="1" Text="Sign Up with Google" TextColor="#0F172A" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="Continue with Google" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                         </Grid>
                     </Border>
                 </VerticalStackLayout>
 
-                <!-- Sign In Option Footer -->
-                <Label HorizontalOptions="Center" FontSize="13" TextColor="#64748B" Margin="0, 10, 0, 10">
-                    <Label.FormattedText>
-                        <FormattedString>
-                            <Span Text="Already have an account? " />
-                            <Span Text="Log In" TextColor="#0A8491" FontAttributes="Bold">
-                                <Span.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding GoToSignInCommand}" />
-                                </Span.GestureRecognizers>
-                            </Span>
-                        </FormattedString>
-                    </Label.FormattedText>
-                </Label>
+                <!-- Secondary: Already have an account -->
+                <Button Text="I already have an account"
+                        Command="{Binding GoToSignInCommand}"
+                        BackgroundColor="#FFFFFF"
+                        TextColor="#00747D"
+                        BorderColor="#DFEAE7"
+                        BorderWidth="1"
+                        FontFamily="OpenSansSemibold"
+                        FontSize="15"
+                        CornerRadius="16"
+                        HeightRequest="52" />
 
             </VerticalStackLayout>
         </ScrollView>

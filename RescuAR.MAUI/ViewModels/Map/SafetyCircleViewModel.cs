@@ -94,8 +94,14 @@ public partial class SafetyCircleViewModel : ObservableObject
     private readonly IDispatcherTimer _locationTimer;
     private string _currentCircleId = "";
     private bool _hasCenteredOnUser = false;
+    private volatile bool _isMapActive = false;
+    private int _pollInProgress = 0;
+    private DateTimeOffset _lastCirclesLoadUtc = DateTimeOffset.MinValue;
+    private string _lastPinsSignature = string.Empty;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _pinImageCache = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> _avatarRawBytesCache = new();
 
-    private readonly System.Net.Http.HttpClient _httpClient = new();
+    private readonly System.Net.Http.HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(8) };
 
     public SafetyCircleViewModel(RescuAR.App.Services.Cloud.SafetyCircleService safetyCircleService)
     {
@@ -105,15 +111,32 @@ public partial class SafetyCircleViewModel : ObservableObject
 
         _locationTimer = Application.Current?.Dispatcher?.CreateTimer()
             ?? throw new InvalidOperationException("MAUI dispatcher is not available.");
-        _locationTimer.Interval = TimeSpan.FromSeconds(5);
-        _locationTimer.Tick += async (s, e) => await PollLocationsAsync();
+        _locationTimer.Interval = TimeSpan.FromSeconds(15);
+        _locationTimer.Tick += (s, e) =>
+        {
+            if (_isMapActive)
+            {
+                _ = PollLocationsAsync();
+            }
+        };
     }
 
-    public async Task LoadMyCirclesAsync()
+    public async Task LoadMyCirclesAsync(bool force = false)
     {
+        if (!force && MyCircles.Count > 0 && (DateTimeOffset.UtcNow - _lastCirclesLoadUtc) < TimeSpan.FromSeconds(30))
+        {
+            if (_isMapActive && !string.IsNullOrEmpty(_currentCircleId))
+            {
+                _locationTimer.Start();
+            }
+            return;
+        }
+
         try
         {
-            var circles = await _safetyCircleService.GetMyCirclesAsync();
+            var circles = await Task.Run(() => _safetyCircleService.GetMyCirclesAsync());
+            _lastCirclesLoadUtc = DateTimeOffset.UtcNow;
+
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 MyCircles.Clear();
@@ -134,6 +157,10 @@ public partial class SafetyCircleViewModel : ObservableObject
                 else
                 {
                     SelectedCircleName = "No Circles Joined";
+                    if (_isMapActive)
+                    {
+                        _ = PollLocationsAsync();
+                    }
                 }
             });
         }
@@ -151,9 +178,11 @@ public partial class SafetyCircleViewModel : ObservableObject
         Preferences.Default.Set("SelectedCircleId", circle.Id);
         IsCircleDropdownOpen = false;
 
-        // Load members instantly, then timer will keep updating
-        _ = PollLocationsAsync();
-        _locationTimer.Start();
+        if (_isMapActive)
+        {
+            _ = PollLocationsAsync();
+            _locationTimer.Start();
+        }
     }
 
     private async Task<bool> CheckAndRequestLocationPermission()
@@ -165,8 +194,6 @@ public partial class SafetyCircleViewModel : ObservableObject
         status = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
         return status == PermissionStatus.Granted;
     }
-
-    private readonly System.Collections.Generic.Dictionary<string, byte[]> _avatarRawBytesCache = new();
 
     private (int percent, bool isCharging) GetRealtimeBatteryLevel()
     {
@@ -363,11 +390,19 @@ public partial class SafetyCircleViewModel : ObservableObject
         return $"base64-content://{Convert.ToBase64String(ms.ToArray())}";
     }
 
+    private string GetOrGeneratePinImageSource(string cacheKey, byte[]? avatarBytes, string name, string colorHex, bool isMe, string initials)
+    {
+        return _pinImageCache.GetOrAdd(cacheKey, _ => GenerateLife360PinImageSource(avatarBytes, name, colorHex, isMe, initials));
+    }
+
     private async Task PollLocationsAsync()
     {
+        if (!_isMapActive) return;
+        if (System.Threading.Interlocked.Exchange(ref _pollInProgress, 1) == 1) return;
+
         try
         {
-            // 1. Get real-time battery
+            // 1. Get real-time battery & cached GPS quickly without blocking the UI thread
             var (myBatteryPercent, myIsCharging) = GetRealtimeBatteryLevel();
             string myBatteryStatus = $"{myBatteryPercent}%{(myIsCharging ? "⚡" : "")}";
 
@@ -377,7 +412,7 @@ public partial class SafetyCircleViewModel : ObservableObject
             {
                 try
                 {
-                    loc = await Geolocation.Default.GetLocationAsync(new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(4)));
+                    loc = await Geolocation.Default.GetLastKnownLocationAsync();
                 }
                 catch { }
 
@@ -385,29 +420,17 @@ public partial class SafetyCircleViewModel : ObservableObject
                 {
                     try
                     {
-                        loc = await Geolocation.Default.GetLastKnownLocationAsync();
+                        loc = await Geolocation.Default.GetLocationAsync(new GeolocationRequest(GeolocationAccuracy.Low, TimeSpan.FromSeconds(2)));
                     }
                     catch { }
                 }
-
-                if (loc != null)
-                {
-                    string pushStatus = $"Online|{myBatteryStatus}";
-                    await _safetyCircleService.PushLocationAsync(loc.Latitude, loc.Longitude, pushStatus);
-
-                    // Auto-center map on user's current GPS location on first fix
-                    if (!_hasCenteredOnUser && Map != null)
-                    {
-                        _hasCenteredOnUser = true;
-                        var (userX, userY) = Mapsui.Projections.SphericalMercator.FromLonLat(loc.Longitude, loc.Latitude);
-                        Map.Navigator?.CenterOnAndZoomTo(new MPoint(userX, userY), 25);
-                    }
-                }
             }
 
-            // 2. Build current user's profile pin so it ALWAYS appears at their live GPS position
+            if (!_isMapActive) return;
+
             double myLat = loc?.Latitude ?? 14.6507;
             double myLon = loc?.Longitude ?? 121.1029;
+            string activeCircleId = _currentCircleId;
 
             string myName = string.Empty;
             try
@@ -429,182 +452,232 @@ public partial class SafetyCircleViewModel : ObservableObject
                 myName = $"{fn} {ln}".Trim();
             }
 
-            if (string.IsNullOrWhiteSpace(myName))
-            {
-                myName = "You";
-            }
+            if (string.IsNullOrWhiteSpace(myName)) myName = "You";
 
             string myInitials = "ME";
             var myWords = myName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (myWords.Length >= 2)
-            {
                 myInitials = $"{myWords[0][0]}{myWords[1][0]}".ToUpper();
-            }
             else if (myWords.Length == 1 && myWords[0].Length >= 2)
-            {
                 myInitials = myWords[0].Substring(0, 2).ToUpper();
-            }
 
             var myPhone = Preferences.Default.Get("UserPhone", Preferences.Default.Get("UserPhoneNumber", string.Empty));
-            var meMember = new CircleMember
-            {
-                Id = _safetyCircleService.GetCurrentUserId(),
-                Name = $"{myName} (You)",
-                PhoneNumber = myPhone,
-                Initials = myInitials,
-                StatusText = "Online",
-                LocationSubtitle = await GetEstimatedLocationSubtitleAsync(myLat, myLon),
-                SinceTimeText = $"Since {DateTime.Now:h:mm tt}",
-                BatteryText = $"{myBatteryPercent}%",
-                BatteryIcon = "🔋",
-                BatteryColor = myIsCharging ? Microsoft.Maui.Graphics.Color.FromArgb("#2563EB") : (myBatteryPercent <= 20 ? Microsoft.Maui.Graphics.Color.FromArgb("#EF4444") : (myBatteryPercent <= 50 ? Microsoft.Maui.Graphics.Color.FromArgb("#F59E0B") : Microsoft.Maui.Graphics.Color.FromArgb("#16A34A"))),
-                IsCharging = myIsCharging,
-                Latitude = myLat,
-                Longitude = myLon,
-                ColorTheme = Microsoft.Maui.Graphics.Color.FromArgb("#10B981"),
-                IsMe = true,
-                IsSafe = true
-            };
-
-            byte[]? myAvatarBytes = null;
             var localAvatarPath = Preferences.Default.Get("UserAvatarUrl", string.Empty);
             if (string.IsNullOrWhiteSpace(localAvatarPath))
-            {
                 localAvatarPath = Preferences.Default.Get("UserProfilePicPath", string.Empty);
-            }
-            if (!string.IsNullOrWhiteSpace(localAvatarPath) && File.Exists(localAvatarPath))
+
+            // Offload ALL network, disk I/O, reverse geocoding, and SkiaSharp pin encoding off the UI thread!
+            var builtMembers = await Task.Run(async () =>
             {
-                try { myAvatarBytes = File.ReadAllBytes(localAvatarPath); } catch { }
-            }
+                var result = new List<CircleMember>();
 
-            meMember.AvatarImageSource = GenerateLife360PinImageSource(myAvatarBytes, myName, "#10B981", true, myInitials);
+                if (loc != null)
+                {
+                    try
+                    {
+                        string pushStatus = $"Online|{myBatteryStatus}";
+                        await _safetyCircleService.PushLocationAsync(loc.Latitude, loc.Longitude, pushStatus).ConfigureAwait(false);
+                    }
+                    catch { }
+                }
 
-            CircleMembers.Clear();
-            CircleMembers.Add(meMember);
-
-            // 3. If in a circle, load other circle members & cloud locations
-            if (!string.IsNullOrEmpty(_currentCircleId))
-            {
-                var members = await _safetyCircleService.GetCircleMembersAsync(_currentCircleId);
-                var locations = await _safetyCircleService.GetCircleLocationsAsync(_currentCircleId);
                 string currentUserId = string.Empty;
                 try { currentUserId = _safetyCircleService.GetCurrentUserId(); } catch { }
 
-                foreach (var member in members)
+                string myLocationSubtitle = await GetEstimatedLocationSubtitleAsync(myLat, myLon).ConfigureAwait(false);
+                var meMember = new CircleMember
                 {
-                    if (string.Equals(member.Id, currentUserId, StringComparison.OrdinalIgnoreCase))
-                        continue; // Already added current user above
+                    Id = currentUserId,
+                    Name = $"{myName} (You)",
+                    PhoneNumber = myPhone,
+                    Initials = myInitials,
+                    StatusText = "Online",
+                    LocationSubtitle = myLocationSubtitle,
+                    SinceTimeText = $"Since {DateTime.Now:h:mm tt}",
+                    BatteryText = $"{myBatteryPercent}%",
+                    BatteryIcon = "🔋",
+                    BatteryColor = myIsCharging ? Microsoft.Maui.Graphics.Color.FromArgb("#2563EB") : (myBatteryPercent <= 20 ? Microsoft.Maui.Graphics.Color.FromArgb("#EF4444") : (myBatteryPercent <= 50 ? Microsoft.Maui.Graphics.Color.FromArgb("#F59E0B") : Microsoft.Maui.Graphics.Color.FromArgb("#16A34A"))),
+                    IsCharging = myIsCharging,
+                    Latitude = myLat,
+                    Longitude = myLon,
+                    ColorTheme = Microsoft.Maui.Graphics.Color.FromArgb("#10B981"),
+                    IsMe = true,
+                    IsSafe = true
+                };
 
-                    var userLoc = locations.FirstOrDefault(l => string.Equals(l.UserId, member.Id, StringComparison.OrdinalIgnoreCase));
-                    string rawStatus = userLoc?.StatusText ?? "Online";
-                    string displayStatus = "Online";
-                    string batteryText = "100%";
-                    var batteryColor = Microsoft.Maui.Graphics.Color.FromArgb("#16A34A");
-                    bool isCharging = false;
-
-                    if (rawStatus.Contains("|"))
+                string meAvatarKey = string.IsNullOrWhiteSpace(localAvatarPath) ? "none" : localAvatarPath;
+                string mePinCacheKey = $"me|{myName}|{myInitials}|#10B981|{meAvatarKey}";
+                if (!_pinImageCache.TryGetValue(mePinCacheKey, out var mePinSrc))
+                {
+                    byte[]? myAvatarBytes = null;
+                    if (!string.IsNullOrWhiteSpace(localAvatarPath) && File.Exists(localAvatarPath))
                     {
-                        var parts = rawStatus.Split('|');
-                        displayStatus = parts[0];
-                        batteryText = parts[1];
-                        if (batteryText.Contains("⚡"))
-                        {
-                            isCharging = true;
-                            batteryText = batteryText.Replace("⚡", "").Trim();
-                            batteryColor = Microsoft.Maui.Graphics.Color.FromArgb("#2563EB");
-                        }
-                        else
-                        {
-                            var cleanVal = batteryText.Replace("%", "").Trim();
-                            if (int.TryParse(cleanVal, out int bVal))
-                            {
-                                if (bVal <= 20) batteryColor = Microsoft.Maui.Graphics.Color.FromArgb("#EF4444");
-                                else if (bVal <= 50) batteryColor = Microsoft.Maui.Graphics.Color.FromArgb("#F59E0B");
-                                else batteryColor = Microsoft.Maui.Graphics.Color.FromArgb("#16A34A");
-                            }
-                        }
+                        try { myAvatarBytes = File.ReadAllBytes(localAvatarPath); } catch { }
                     }
-
-                    double memberLat = userLoc?.Latitude ?? 0;
-                    double memberLon = userLoc?.Longitude ?? 0;
-
-                    // Fallback to slight offset around user if member coordinates are zero so pins are always visible
-                    if (memberLat == 0 && memberLon == 0 && myLat != 0 && myLon != 0)
-                    {
-                        memberLat = myLat;
-                        memberLon = myLon;
-                    }
-
-                    string memberName = $"{member.FirstName} {member.LastName}".Trim();
-                    if (string.IsNullOrWhiteSpace(memberName))
-                    {
-                        memberName = !string.IsNullOrWhiteSpace(member.Username) ? member.Username : "Family Member";
-                    }
-
-                    string initials = "FM";
-                    var words = memberName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                    if (words.Length >= 2) initials = $"{words[0][0]}{words[1][0]}".ToUpper();
-                    else if (words.Length == 1 && words[0].Length >= 2) initials = words[0].Substring(0, 2).ToUpper();
-
-                    string sinceTime = userLoc != null && userLoc.LastUpdated != default
-                        ? $"Since {userLoc.LastUpdated.ToLocalTime():h:mm tt}"
-                        : $"Since {DateTime.Now:h:mm tt}";
-
-                    string locationSubtitle = await GetEstimatedLocationSubtitleAsync(memberLat, memberLon);
-
-                    var cm = new CircleMember
-                    {
-                        Id = member.Id,
-                        Name = memberName,
-                        PhoneNumber = member.PhoneNumber ?? string.Empty,
-                        Initials = initials,
-                        StatusText = displayStatus,
-                        LocationSubtitle = locationSubtitle,
-                        SinceTimeText = sinceTime,
-                        BatteryText = batteryText.EndsWith("%") ? batteryText : $"{batteryText}%",
-                        BatteryIcon = "🔋",
-                        BatteryColor = batteryColor,
-                        IsCharging = isCharging,
-                        Latitude = memberLat,
-                        Longitude = memberLon,
-                        ColorTheme = GetColorForUser(member.Id),
-                        AvatarUrl = member.AvatarUrl,
-                        IsMe = false,
-                        IsSafe = true
-                    };
-
-                    byte[]? avatarBytes = null;
-                    if (!string.IsNullOrEmpty(cm.AvatarUrl))
-                    {
-                        if (File.Exists(cm.AvatarUrl))
-                        {
-                            try { avatarBytes = File.ReadAllBytes(cm.AvatarUrl); } catch { }
-                        }
-                        else if (!_avatarRawBytesCache.TryGetValue(member.Id, out avatarBytes))
-                        {
-                            try
-                            {
-                                avatarBytes = await _httpClient.GetByteArrayAsync(cm.AvatarUrl);
-                                _avatarRawBytesCache[member.Id] = avatarBytes;
-                            }
-                            catch { }
-                        }
-                    }
-
-                    cm.AvatarImageSource = GenerateLife360PinImageSource(avatarBytes, cm.Name, cm.ColorTheme.ToHex(), false, cm.Initials);
-                    CircleMembers.Add(cm);
+                    mePinSrc = GetOrGeneratePinImageSource(mePinCacheKey, myAvatarBytes, myName, "#10B981", true, myInitials);
                 }
-            }
+                meMember.AvatarImageSource = mePinSrc;
+                result.Add(meMember);
 
-            // 4. Render all pins onto Map
-            if (Map != null)
+                if (!string.IsNullOrEmpty(activeCircleId))
+                {
+                    var membersTask = _safetyCircleService.GetCircleMembersAsync(activeCircleId);
+                    var locationsTask = _safetyCircleService.GetCircleLocationsAsync(activeCircleId);
+                    await Task.WhenAll(membersTask, locationsTask).ConfigureAwait(false);
+
+                    var members = membersTask.Result;
+                    var locations = locationsTask.Result;
+
+                    foreach (var member in members)
+                    {
+                        if (string.Equals(member.Id, currentUserId, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        var userLoc = locations.FirstOrDefault(l => string.Equals(l.UserId, member.Id, StringComparison.OrdinalIgnoreCase));
+                        string rawStatus = userLoc?.StatusText ?? "Online";
+                        string displayStatus = "Online";
+                        string batteryText = "100%";
+                        var batteryColor = Microsoft.Maui.Graphics.Color.FromArgb("#16A34A");
+                        bool isCharging = false;
+
+                        if (rawStatus.Contains("|"))
+                        {
+                            var parts = rawStatus.Split('|');
+                            displayStatus = parts[0];
+                            batteryText = parts[1];
+                            if (batteryText.Contains("⚡"))
+                            {
+                                isCharging = true;
+                                batteryText = batteryText.Replace("⚡", "").Trim();
+                                batteryColor = Microsoft.Maui.Graphics.Color.FromArgb("#2563EB");
+                            }
+                            else
+                            {
+                                var cleanVal = batteryText.Replace("%", "").Trim();
+                                if (int.TryParse(cleanVal, out int bVal))
+                                {
+                                    if (bVal <= 20) batteryColor = Microsoft.Maui.Graphics.Color.FromArgb("#EF4444");
+                                    else if (bVal <= 50) batteryColor = Microsoft.Maui.Graphics.Color.FromArgb("#F59E0B");
+                                    else batteryColor = Microsoft.Maui.Graphics.Color.FromArgb("#16A34A");
+                                }
+                            }
+                        }
+
+                        double memberLat = userLoc?.Latitude ?? 0;
+                        double memberLon = userLoc?.Longitude ?? 0;
+                        if (memberLat == 0 && memberLon == 0 && myLat != 0 && myLon != 0)
+                        {
+                            memberLat = myLat;
+                            memberLon = myLon;
+                        }
+
+                        string memberName = $"{member.FirstName} {member.LastName}".Trim();
+                        if (string.IsNullOrWhiteSpace(memberName))
+                            memberName = !string.IsNullOrWhiteSpace(member.Username) ? member.Username : "Family Member";
+
+                        string initials = "FM";
+                        var words = memberName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                        if (words.Length >= 2) initials = $"{words[0][0]}{words[1][0]}".ToUpper();
+                        else if (words.Length == 1 && words[0].Length >= 2) initials = words[0].Substring(0, 2).ToUpper();
+
+                        string sinceTime = userLoc != null && userLoc.LastUpdated != default
+                            ? $"Since {userLoc.LastUpdated.ToLocalTime():h:mm tt}"
+                            : $"Since {DateTime.Now:h:mm tt}";
+
+                        string locationSubtitle = await GetEstimatedLocationSubtitleAsync(memberLat, memberLon).ConfigureAwait(false);
+                        var colorTheme = GetColorForUser(member.Id);
+                        string colorHex = colorTheme.ToHex();
+
+                        var cm = new CircleMember
+                        {
+                            Id = member.Id,
+                            Name = memberName,
+                            PhoneNumber = member.PhoneNumber ?? string.Empty,
+                            Initials = initials,
+                            StatusText = displayStatus,
+                            LocationSubtitle = locationSubtitle,
+                            SinceTimeText = sinceTime,
+                            BatteryText = batteryText.EndsWith("%") ? batteryText : $"{batteryText}%",
+                            BatteryIcon = "🔋",
+                            BatteryColor = batteryColor,
+                            IsCharging = isCharging,
+                            Latitude = memberLat,
+                            Longitude = memberLon,
+                            ColorTheme = colorTheme,
+                            AvatarUrl = member.AvatarUrl,
+                            IsMe = false,
+                            IsSafe = true
+                        };
+
+                        string pinCacheKey = $"{member.Id}|{cm.Name}|{cm.Initials}|{colorHex}|{cm.AvatarUrl ?? "none"}";
+                        if (!_pinImageCache.TryGetValue(pinCacheKey, out var pinSrc))
+                        {
+                            byte[]? avatarBytes = null;
+                            if (!string.IsNullOrEmpty(cm.AvatarUrl))
+                            {
+                                if (File.Exists(cm.AvatarUrl))
+                                {
+                                    try { avatarBytes = File.ReadAllBytes(cm.AvatarUrl); } catch { }
+                                }
+                                else if (!_avatarRawBytesCache.TryGetValue(member.Id, out avatarBytes))
+                                {
+                                    try
+                                    {
+                                        avatarBytes = await _httpClient.GetByteArrayAsync(cm.AvatarUrl).ConfigureAwait(false);
+                                        _avatarRawBytesCache[member.Id] = avatarBytes;
+                                    }
+                                    catch { }
+                                }
+                            }
+                            pinSrc = GetOrGeneratePinImageSource(pinCacheKey, avatarBytes, cm.Name, colorHex, false, cm.Initials);
+                        }
+                        cm.AvatarImageSource = pinSrc;
+                        result.Add(cm);
+                    }
+                }
+
+                return result;
+            });
+
+            if (!_isMapActive) return;
+
+            string pinsSig = string.Join(";", builtMembers.Select(m => $"{m.Id}:{Math.Round(m.Latitude, 5)},{Math.Round(m.Longitude, 5)}:{m.Name}:{m.BatteryText}"));
+
+            MainThread.BeginInvokeOnMainThread(() =>
             {
-                UpdateMapMarkers(Map);
-            }
+                if (!_isMapActive) return;
+
+                if (loc != null && !_hasCenteredOnUser && Map != null)
+                {
+                    _hasCenteredOnUser = true;
+                    var (userX, userY) = Mapsui.Projections.SphericalMercator.FromLonLat(loc.Longitude, loc.Latitude);
+                    Map.Navigator?.CenterOnAndZoomTo(new MPoint(userX, userY), 25);
+                }
+
+                bool changed = pinsSig != _lastPinsSignature || CircleMembers.Count != builtMembers.Count;
+                if (changed)
+                {
+                    _lastPinsSignature = pinsSig;
+                    CircleMembers.Clear();
+                    foreach (var m in builtMembers)
+                    {
+                        CircleMembers.Add(m);
+                    }
+
+                    if (Map != null)
+                    {
+                        UpdateMapMarkers(Map);
+                    }
+                }
+            });
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Polling Error: {ex.Message}");
+        }
+        finally
+        {
+            System.Threading.Volatile.Write(ref _pollInProgress, 0);
         }
     }
 
@@ -651,10 +724,18 @@ public partial class SafetyCircleViewModel : ObservableObject
     {
         try
         {
+            _isMapActive = true;
             if (mapInitialized)
             {
-                mapControl.Map = Map;
+                if (!ReferenceEquals(mapControl.Map, Map))
+                {
+                    mapControl.Map = Map;
+                }
                 await basemap!.ActivateAsync(Map);
+                if (!string.IsNullOrEmpty(_currentCircleId))
+                {
+                    _locationTimer.Start();
+                }
                 return;
             }
             var map = new Mapsui.Map
@@ -673,9 +754,6 @@ public partial class SafetyCircleViewModel : ObservableObject
             mapInitialized = true;
             basemap = new(message => MapStatus = message);
             await basemap.ActivateAsync(map);
-
-            // Draw initial pins
-            _ = PollLocationsAsync();
         }
         catch (Exception ex)
         {
@@ -685,7 +763,12 @@ public partial class SafetyCircleViewModel : ObservableObject
         }
     }
 
-    public void DeactivateMap() => basemap?.Deactivate();
+    public void DeactivateMap()
+    {
+        _isMapActive = false;
+        _locationTimer.Stop();
+        basemap?.Deactivate();
+    }
 
     private void UpdateMapMarkers(Mapsui.Map map)
     {
@@ -856,7 +939,7 @@ public partial class SafetyCircleViewModel : ObservableObject
                     SelectCircle(circle);
                 });
 
-                await LoadMyCirclesAsync();
+                await LoadMyCirclesAsync(force: true);
             }
             catch (Exception ex)
             {
@@ -907,7 +990,7 @@ public partial class SafetyCircleViewModel : ObservableObject
                     SelectCircle(circle);
                 });
 
-                await LoadMyCirclesAsync();
+                await LoadMyCirclesAsync(force: true);
             }
             catch (Exception ex)
             {
@@ -966,13 +1049,15 @@ public partial class SafetyCircleViewModel : ObservableObject
                 Preferences.Default.Remove("SelectedCircleId");
                 CircleMembers.Clear();
             }
-            await LoadMyCirclesAsync();
+            await LoadMyCirclesAsync(force: true);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error deleting circle: {ex.Message}");
         }
     }
+
+    private bool _isNavigating;
 
     [RelayCommand]
     private async Task OpenChatAsync()
@@ -984,18 +1069,40 @@ public partial class SafetyCircleViewModel : ObservableObject
             return;
         }
 
-        if (Shell.Current != null)
+        if (_isNavigating || Shell.Current == null) return;
+        _isNavigating = true;
+        try
         {
             await Shell.Current.GoToAsync($"CircleChatPage?circleId={_currentCircleId}&circleName={Uri.EscapeDataString(SelectedCircleName)}");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"OpenChat error: {ex.Message}");
+        }
+        finally
+        {
+            await Task.Delay(180);
+            _isNavigating = false;
         }
     }
 
     [RelayCommand]
     private async Task OpenNotificationsAsync()
     {
-        if (Shell.Current != null)
+        if (_isNavigating || Shell.Current == null) return;
+        _isNavigating = true;
+        try
         {
             await Shell.Current.GoToAsync("NotificationsPage");
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"OpenNotifications error: {ex.Message}");
+        }
+        finally
+        {
+            await Task.Delay(180);
+            _isNavigating = false;
         }
     }
 

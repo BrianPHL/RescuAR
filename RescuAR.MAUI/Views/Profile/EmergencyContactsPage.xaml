@@ -7,178 +7,173 @@
     x:Name="EmergencyContactsRootPage"
     x:DataType="vm:EmergencyContactsViewModel"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    Shell.TabBarIsVisible="False"
+    BackgroundColor="#F4F8F7">
 
-    <Grid RowDefinitions="Auto,*">
-        <!-- Top App Bar / Header (Uniform RescuAR Primary Teal Brand Palette) -->
-        <Border Grid.Row="0" BackgroundColor="#0A8491" HeightRequest="56" StrokeThickness="0" Padding="14,0" ZIndex="10" Shadow="{Shadow Brush=Black, Offset='0,2', Radius=6, Opacity=0.15}">
-            <Grid ColumnDefinitions="Auto, *, Auto" VerticalOptions="Center">
-                <Border Grid.Column="0"
-                        BackgroundColor="#065F69"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10"
-                        WidthRequest="36"
-                        HeightRequest="36"
-                        VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding BackCommand}" />
-                    </Border.GestureRecognizers>
-                    <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="16"
-                          HeightRequest="16"
-                          Aspect="Uniform"
-                          HorizontalOptions="Center"
-                          VerticalOptions="Center" />
-                </Border>
+    <Grid RowDefinitions="Auto,*,Auto">
 
-                <Label Grid.Column="1" Text="Emergency Contacts" TextColor="#FFFFFF" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-
-                <BoxView Grid.Column="2" WidthRequest="36" HeightRequest="36" Color="Transparent" />
+        <!-- White Top App Bar (Figma 07 / Emergency contacts) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding BackCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
+                    <Label Grid.Column="1" Text="Emergency contacts" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
             </Grid>
         </Border>
 
         <!-- Main Scrollable Content -->
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Spacing="18" Padding="20,12,20,30">
-                <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="#64748B" />
-                <!-- Breadcrumb & Title -->
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Spacing="16" Padding="20,16,20,24">
+
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="Profile/" FontSize="13" TextColor="#64748B" FontAttributes="Bold" />
-                    <Label Text="Emergency Contacts" FontSize="26" FontAttributes="Bold" TextColor="#0F172A" />
-                    <Label Text="Save trusted contacts for quick access during an emergency. A call shortcut needs both a name and a phone number." FontSize="12" TextColor="#64748B" />
+                    <Label Text="Your trusted people" FontSize="27" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                    <Label Text="Keep contact details current for emergencies." FontSize="15" TextColor="#5D7377" />
                 </VerticalStackLayout>
 
-                <!-- Contact 1 Card -->
-                <Border StrokeShape="RoundRectangle 16" Stroke="#E2E8F0" StrokeThickness="1" BackgroundColor="White" Padding="18">
+                <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="#00747D" />
+
+                <!-- Primary Emergency Contact Card -->
+                <Border StrokeShape="RoundRectangle 16" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#FFFFFF" Padding="18">
                     <VerticalStackLayout Spacing="14" IsEnabled="{Binding CanEdit}">
-                        <!-- Header -->
-                        <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="10" VerticalOptions="Center">
-                            <Border Grid.Column="0" BackgroundColor="#E6F4F2" StrokeThickness="0" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Path Data="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"
-                                      Fill="#0A8491"
-                                      Aspect="Uniform"
-                                      WidthRequest="16"
-                                      HeightRequest="16"
-                                      HorizontalOptions="Center"
-                                      VerticalOptions="Center" />
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
+                            <Border Grid.Column="0" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
+                                <Path Data="M6.62,10.79C8.06,13.62 10.38,15.94 13.21,17.38L15.41,15.18C15.69,14.9 16.08,14.82 16.43,14.93C17.55,15.3 18.75,15.5 20,15.5A1,1 0 0,1 21,16.5V20A1,1 0 0,1 20,21C10.61,21 3,13.39 3,4A1,1 0 0,1 4,3H7.5A1,1 0 0,1 8.5,4C8.5,5.25 8.7,6.45 9.07,7.57C9.18,7.92 9.1,8.31 8.82,8.59L6.62,10.79Z"
+                                      Fill="#00848E" Aspect="Uniform" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
-                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
-                                <Label Text="Primary Emergency Contact" FontAttributes="Bold" FontSize="14" TextColor="#0F172A" LineBreakMode="TailTruncation" />
-                                <Label Text="First saved emergency contact" FontSize="11" TextColor="#64748B" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                                <Label Text="Primary emergency contact" FontFamily="OpenSansSemibold" FontSize="15" TextColor="#17363D" LineBreakMode="TailTruncation" />
+                                <Label Text="First trusted person" FontSize="12" TextColor="#5D7377" />
                             </VerticalStackLayout>
-                            <Button
-                                Grid.Column="2"
-                                Text="Import"
-                                FontSize="12"
-                                FontAttributes="Bold"
-                                TextColor="#0A8491"
-                                BackgroundColor="#E6F4F5"
-                                CornerRadius="8"
-                                HeightRequest="32"
-                                Padding="12,0"
-                                Command="{Binding PickContact1Command}" IsEnabled="{Binding CanEdit}"
-                                VerticalOptions="Center" />
+                            <Button Grid.Column="2"
+                                    Text="Import"
+                                    FontSize="12"
+                                    FontFamily="OpenSansSemibold"
+                                    TextColor="#00747D"
+                                    BackgroundColor="#E5F3F0"
+                                    CornerRadius="10"
+                                    HeightRequest="34"
+                                    Padding="12,0"
+                                    Command="{Binding PickContact1Command}"
+                                    IsEnabled="{Binding CanEdit}"
+                                    VerticalOptions="Center" />
                         </Grid>
-                        <BoxView HeightRequest="1" BackgroundColor="#F1F5F9" />
 
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Full Name" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                            <Border StrokeShape="RoundRectangle 10" Stroke="#CBD5E1" BackgroundColor="#F8FAFC" Padding="12,0" HeightRequest="46">
-                                <Entry Text="{Binding Contact1Name}" Placeholder="e.g. Maria Santos" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
+                        <BoxView HeightRequest="1" BackgroundColor="#DFEAE7" />
+
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Full name *" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                            <Border StrokeShape="RoundRectangle 12" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#F8FBFA" Padding="14,0" HeightRequest="48">
+                                <Entry Text="{Binding Contact1Name}" Placeholder="e.g. Margarette Santos" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
                             </Border>
                         </VerticalStackLayout>
 
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Phone Number" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                            <Border StrokeShape="RoundRectangle 10" Stroke="#CBD5E1" BackgroundColor="#F8FAFC" Padding="12,0" HeightRequest="46">
-                                <Entry Text="{Binding Contact1Phone}" Placeholder="0917 123 4567" Keyboard="Telephone" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Mobile number *" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                            <Border StrokeShape="RoundRectangle 12" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#F8FBFA" Padding="14,0" HeightRequest="48">
+                                <Entry Text="{Binding Contact1Phone}" Placeholder="0917 123 4567" Keyboard="Telephone" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
                             </Border>
                         </VerticalStackLayout>
 
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Relationship" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                            <Border StrokeShape="RoundRectangle 10" Stroke="#CBD5E1" BackgroundColor="#F8FAFC" Padding="12,0" HeightRequest="46">
-                                <Entry Text="{Binding Contact1Relationship}" Placeholder="e.g. Spouse, Parent, Sibling" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Relationship" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                            <Border StrokeShape="RoundRectangle 12" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#F8FBFA" Padding="14,0" HeightRequest="48">
+                                <Entry Text="{Binding Contact1Relationship}" Placeholder="e.g. Family, Spouse, Parent" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
                             </Border>
                         </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Contact 2 Card -->
-                <Border StrokeShape="RoundRectangle 16" Stroke="#E2E8F0" StrokeThickness="1" BackgroundColor="White" Padding="18">
+                <!-- Secondary Emergency Contact Card -->
+                <Border StrokeShape="RoundRectangle 16" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#FFFFFF" Padding="18">
                     <VerticalStackLayout Spacing="14" IsEnabled="{Binding CanEdit}">
-                        <!-- Header -->
-                        <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="10" VerticalOptions="Center">
-                            <Border Grid.Column="0" BackgroundColor="#E6F4F2" StrokeThickness="0" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Path Data="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"
-                                      Fill="#0A8491"
-                                      Aspect="Uniform"
-                                      WidthRequest="16"
-                                      HeightRequest="16"
-                                      HorizontalOptions="Center"
-                                      VerticalOptions="Center" />
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
+                            <Border Grid.Column="0" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
+                                <Path Data="M6.62,10.79C8.06,13.62 10.38,15.94 13.21,17.38L15.41,15.18C15.69,14.9 16.08,14.82 16.43,14.93C17.55,15.3 18.75,15.5 20,15.5A1,1 0 0,1 21,16.5V20A1,1 0 0,1 20,21C10.61,21 3,13.39 3,4A1,1 0 0,1 4,3H7.5A1,1 0 0,1 8.5,4C8.5,5.25 8.7,6.45 9.07,7.57C9.18,7.92 9.1,8.31 8.82,8.59L6.62,10.79Z"
+                                      Fill="#00848E" Aspect="Uniform" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
-                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
-                                <Label Text="Secondary Contact" FontAttributes="Bold" FontSize="14" TextColor="#0F172A" LineBreakMode="TailTruncation" />
-                                <Label Text="Alternate backup contact" FontSize="11" TextColor="#64748B" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                                <Label Text="Secondary contact" FontFamily="OpenSansSemibold" FontSize="15" TextColor="#17363D" LineBreakMode="TailTruncation" />
+                                <Label Text="Alternate backup person" FontSize="12" TextColor="#5D7377" />
                             </VerticalStackLayout>
-                            <Button
-                                Grid.Column="2"
-                                Text="Import"
-                                FontSize="12"
-                                FontAttributes="Bold"
-                                TextColor="#0A8491"
-                                BackgroundColor="#E6F4F5"
-                                CornerRadius="8"
-                                HeightRequest="32"
-                                Padding="12,0"
-                                Command="{Binding PickContact2Command}" IsEnabled="{Binding CanEdit}"
-                                VerticalOptions="Center" />
+                            <Button Grid.Column="2"
+                                    Text="Import"
+                                    FontSize="12"
+                                    FontFamily="OpenSansSemibold"
+                                    TextColor="#00747D"
+                                    BackgroundColor="#E5F3F0"
+                                    CornerRadius="10"
+                                    HeightRequest="34"
+                                    Padding="12,0"
+                                    Command="{Binding PickContact2Command}"
+                                    IsEnabled="{Binding CanEdit}"
+                                    VerticalOptions="Center" />
                         </Grid>
-                        <BoxView HeightRequest="1" BackgroundColor="#F1F5F9" />
 
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Full Name" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                            <Border StrokeShape="RoundRectangle 10" Stroke="#CBD5E1" BackgroundColor="#F8FAFC" Padding="12,0" HeightRequest="46">
-                                <Entry Text="{Binding Contact2Name}" Placeholder="e.g. Juan Dela Cruz" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
+                        <BoxView HeightRequest="1" BackgroundColor="#DFEAE7" />
+
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Full name" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                            <Border StrokeShape="RoundRectangle 12" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#F8FBFA" Padding="14,0" HeightRequest="48">
+                                <Entry Text="{Binding Contact2Name}" Placeholder="e.g. Carlos Dela Cruz" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
                             </Border>
                         </VerticalStackLayout>
 
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Phone Number" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                            <Border StrokeShape="RoundRectangle 10" Stroke="#CBD5E1" BackgroundColor="#F8FAFC" Padding="12,0" HeightRequest="46">
-                                <Entry Text="{Binding Contact2Phone}" Placeholder="0918 765 4321" Keyboard="Telephone" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Mobile number" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                            <Border StrokeShape="RoundRectangle 12" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#F8FBFA" Padding="14,0" HeightRequest="48">
+                                <Entry Text="{Binding Contact2Phone}" Placeholder="0918 765 4321" Keyboard="Telephone" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
                             </Border>
                         </VerticalStackLayout>
 
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Relationship" FontSize="12" FontAttributes="Bold" TextColor="#334155" />
-                            <Border StrokeShape="RoundRectangle 10" Stroke="#CBD5E1" BackgroundColor="#F8FAFC" Padding="12,0" HeightRequest="46">
-                                <Entry Text="{Binding Contact2Relationship}" Placeholder="e.g. Neighbor, Friend, Coworker" TextColor="#0F172A" PlaceholderColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Relationship" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                            <Border StrokeShape="RoundRectangle 12" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#F8FBFA" Padding="14,0" HeightRequest="48">
+                                <Entry Text="{Binding Contact2Relationship}" Placeholder="e.g. Friend, Neighbor" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
                             </Border>
                         </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>
 
-                <Button Text="Retry local sync" Command="{Binding RetryLocalSyncCommand}" IsVisible="{Binding CanRetryLocal}" IsEnabled="{Binding CanEdit}" />
-                <!-- Save Contacts Button -->
-                <Button
-                    Text="Save Emergency Contacts"
-                    FontSize="15"
-                    FontAttributes="Bold"
-                    TextColor="White"
-                    BackgroundColor="#0A8491"
-                    CornerRadius="12"
-                    HeightRequest="48"
-                    Command="{Binding SaveContactsCommand}" IsEnabled="{Binding CanEdit}" />
+                <Label Text="* Required. Stored with your emergency contacts for quick access." FontSize="12" TextColor="#5D7377" />
+
+                <Button Text="Retry local sync"
+                        Command="{Binding RetryLocalSyncCommand}"
+                        IsVisible="{Binding CanRetryLocal}"
+                        IsEnabled="{Binding CanEdit}"
+                        BackgroundColor="#FFFFFF"
+                        TextColor="#00747D"
+                        BorderColor="#DFEAE7"
+                        BorderWidth="1"
+                        CornerRadius="16"
+                        HeightRequest="48"
+                        FontFamily="OpenSansSemibold" />
+
             </VerticalStackLayout>
         </ScrollView>
+
+        <!-- Sticky Primary Save Bar -->
+        <Border Grid.Row="2" BackgroundColor="#FFFFFF" StrokeThickness="0" Padding="20,12,20,20">
+            <Grid RowDefinitions="1,Auto" RowSpacing="12">
+                <BoxView Grid.Row="0" HeightRequest="1" Color="#DFEAE7" Margin="-20,-12,-20,0" />
+                <Button Grid.Row="1"
+                        Text="Save emergency contacts"
+                        FontSize="15"
+                        FontFamily="OpenSansSemibold"
+                        TextColor="#FFFFFF"
+                        BackgroundColor="#00747D"
+                        CornerRadius="16"
+                        HeightRequest="52"
+                        Command="{Binding SaveContactsCommand}"
+                        IsEnabled="{Binding CanEdit}" />
+            </Grid>
+        </Border>
     </Grid>
 </ContentPage>

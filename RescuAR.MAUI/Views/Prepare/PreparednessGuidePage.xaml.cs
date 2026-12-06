@@ -35,6 +35,21 @@ public partial class PreparednessGuidePage : ContentPage
         base.OnDisappearing();
     }
 
+    protected override bool OnBackButtonPressed()
+    {
+        if (ViewModel.IsPdfModalVisible)
+        {
+            ViewModel.ClosePdfModalCommand.Execute(null);
+            return true;
+        }
+        if (ViewModel.ActiveViewMode != "Hub")
+        {
+            ViewModel.ReturnToGuidesHubCommand.Execute(null);
+            return true;
+        }
+        return base.OnBackButtonPressed();
+    }
+
     private void OnViewModelPropertyChanged(
         object? sender,
         PropertyChangedEventArgs e)

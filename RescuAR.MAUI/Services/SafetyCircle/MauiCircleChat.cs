@@ -56,9 +56,18 @@ internal sealed class SupabaseCircleChatRemote : ICircleChatRemote
         return client;
     }
     private static DateTimeOffset Utc(DateTime value) => new(value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime());
-    private static CircleChatMessage Convert(SupabaseCircleMessage item) => new(item.Id, item.CircleId, item.UserId,
-        string.IsNullOrWhiteSpace(item.SenderName) ? "Member name unavailable" : item.SenderName, CirclePresencePolicy.SafeAvatar(item.SenderAvatarUrl),
-        item.MessageText ?? "", item.MediaUrl ?? "", item.MediaType ?? "Text", Utc(item.CreatedAt), ChatDelivery.Sent);
+    private static CircleChatMessage Convert(SupabaseCircleMessage item)
+    {
+        var (text, decodedMediaUrl, decodedMediaType) = CircleChatWriteRow.DecodeMessagePayload(item.MessageText);
+        string mediaUrl = !string.IsNullOrWhiteSpace(item.MediaUrl) ? item.MediaUrl : decodedMediaUrl;
+        string mediaType = !string.IsNullOrWhiteSpace(decodedMediaUrl)
+            ? decodedMediaType
+            : (!string.IsNullOrWhiteSpace(item.MediaType) ? item.MediaType : "Text");
+        return new(item.Id, item.CircleId, item.UserId,
+            string.IsNullOrWhiteSpace(item.SenderName) ? "Member name unavailable" : item.SenderName,
+            CirclePresencePolicy.SafeAvatar(item.SenderAvatarUrl),
+            text, mediaUrl, mediaType, Utc(item.CreatedAt), ChatDelivery.Sent);
+    }
     public async Task<int?> ReadMemberCountAsync(CircleChatScope scope, CancellationToken token)
     {
         var client = await Member(scope, token);

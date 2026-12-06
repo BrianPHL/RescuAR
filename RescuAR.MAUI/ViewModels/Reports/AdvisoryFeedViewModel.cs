@@ -27,7 +27,7 @@ public partial class AdvisoryFeedViewModel : ObservableObject
     [ObservableProperty]
     private string currentAlertStatus = "Level 2 — Warning";
     [ObservableProperty]
-    private string currentDateTimeText = DateTime.Now.ToString("dddd, MMMM d, yyyy • h:mm:ss tt");
+    private string currentDateTimeText = DateTime.Now.ToString("dddd, MMMM d, yyyy • h:mm tt");
     [ObservableProperty]
     private DisasterAdvisory? selectedAdvisory = new DisasterAdvisory();
     [ObservableProperty]
@@ -37,9 +37,12 @@ public partial class AdvisoryFeedViewModel : ObservableObject
     {
         _advisoryService = new AdvisoryService();
         _ = LoadAdvisoriesAsync();
-        StartClockTicker();
+    }
 
-        // Real-time listener for new admin advisories only
+    public void StartUpdates()
+    {
+        CurrentDateTimeText = DateTime.Now.ToString("dddd, MMMM d, yyyy • h:mm tt");
+        StartClockTicker();
         try
         {
             RealtimeAdvisoryManager.OnNewAdvisoryPushed -= HandleNewAdvisoryPushed;
@@ -49,6 +52,19 @@ public partial class AdvisoryFeedViewModel : ObservableObject
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"AdvisoryFeedViewModel listener init warning: {ex.Message}");
+        }
+    }
+
+    public void StopUpdates()
+    {
+        try
+        {
+            _clockTimer?.Stop();
+            RealtimeAdvisoryManager.OnNewAdvisoryPushed -= HandleNewAdvisoryPushed;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"AdvisoryFeedViewModel stop updates warning: {ex.Message}");
         }
     }
 
@@ -77,16 +93,20 @@ public partial class AdvisoryFeedViewModel : ObservableObject
     {
         try
         {
-            if (_clockTimer != null) return;
+            if (_clockTimer != null)
+            {
+                if (!_clockTimer.IsRunning) _clockTimer.Start();
+                return;
+            }
             _clockTimer = Application.Current?.Dispatcher?.CreateTimer();
             if (_clockTimer != null)
             {
-                _clockTimer.Interval = TimeSpan.FromSeconds(1);
+                _clockTimer.Interval = TimeSpan.FromSeconds(30);
                 _clockTimer.Tick += (s, e) =>
                 {
                     try
                     {
-                        CurrentDateTimeText = DateTime.Now.ToString("dddd, MMMM d, yyyy • h:mm:ss tt");
+                        CurrentDateTimeText = DateTime.Now.ToString("dddd, MMMM d, yyyy • h:mm tt");
                     }
                     catch
                     {
@@ -252,7 +272,7 @@ public partial class AdvisoryFeedViewModel : ObservableObject
             if (Shell.Current != null)
             {
                 var param = string.IsNullOrWhiteSpace(emergencyType) ? "flood" : emergencyType;
-                await Shell.Current.GoToAsync($"Prepare/EvacuationCenterInfo?type={Uri.EscapeDataString(param)}");
+                await Shell.Current.GoToAsync($"EvacuationCenterInfoPage?type={Uri.EscapeDataString(param)}");
             }
         }
         catch (Exception ex)

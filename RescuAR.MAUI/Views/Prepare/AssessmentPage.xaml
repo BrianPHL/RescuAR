@@ -5,186 +5,324 @@
     xmlns:vm="clr-namespace:RescuAR.App.ViewModels.Prepare"
     x:Class="RescuAR.App.Views.Prepare.AssessmentPage"
     x:DataType="vm:AssessmentViewModel"
-    Title="Preparation Quiz"
+    Title="PASS assessment"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    Shell.TabBarIsVisible="False"
+    BackgroundColor="#F4F8F7">
 
     <ContentPage.BindingContext>
         <vm:AssessmentViewModel />
     </ContentPage.BindingContext>
 
     <Grid RowDefinitions="Auto,*">
-        
-        <!-- Top Custom Header Bar with Back Button and Title Banner (RescuAR Teal Brand Palette) -->
-        <Border Grid.Row="0"
-                BackgroundColor="#0A8491"
-                StrokeThickness="0"
-                Padding="16,11">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
-                <!-- Back Button Pill with Professional Triangle Back Arrow (same as Community Reports) -->
-                <Border Grid.Column="0"
-                        BackgroundColor="#065F69"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10"
-                        WidthRequest="36"
-                        HeightRequest="36"
-                        VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding BackCommand}" />
-                    </Border.GestureRecognizers>
-                    <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="16"
-                          HeightRequest="16"
-                          Aspect="Uniform"
-                          HorizontalOptions="Center"
-                          VerticalOptions="Center" />
-                </Border>
 
-                <!-- Title Banner -->
-                <Label Grid.Column="1"
-                       Text="Preparation Quiz"
-                       TextColor="#FFFFFF"
-                       FontSize="18"
-                       FontAttributes="Bold"
-                       HorizontalOptions="Center"
-                       VerticalOptions="Center"
-                       LineBreakMode="TailTruncation"
-                       MaxLines="1" />
+        <!-- White Top App Bar (Figma PASS assessment / Assessment results) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding BackCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
 
-                <!-- Spacer to ensure title remains perfectly centered -->
-                <BoxView Grid.Column="2" WidthRequest="36" HeightRequest="36" Color="Transparent" />
+                    <Label Grid.Column="1"
+                           Text="PASS assessment"
+                           TextColor="#17363D"
+                           FontSize="16"
+                           FontFamily="OpenSansSemibold"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
             </Grid>
         </Border>
 
         <!-- Main Content Area -->
         <Grid Grid.Row="1">
-            
-            <!-- State 1: Questionnaire Flow -->
-            <Grid RowDefinitions="*,Auto" Padding="20" IsVisible="{Binding IsNotFinished}">
-                
-                <ScrollView Grid.Row="0">
-                    <VerticalStackLayout Spacing="20">
-                        
-                        <!-- Progress Card -->
-                        <Border BackgroundColor="#FFFFFF" StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 14" Padding="16">
+
+            <!-- ============================================================== -->
+            <!-- STATE 1: QUESTIONNAIRE FLOW (Figma pass-question / pass-route) -->
+            <!-- ============================================================== -->
+            <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsNotFinished}">
+
+                <ScrollView Grid.Row="0" VerticalScrollBarVisibility="Never">
+                    <VerticalStackLayout Padding="20,16,20,24" Spacing="16">
+
+                        <!-- Question Eyebrow -->
+                        <Label Text="{Binding QuestionProgressText}"
+                               TextColor="#00747D"
+                               FontSize="12"
+                               FontFamily="OpenSansSemibold"
+                               TextTransform="Uppercase"
+                               CharacterSpacing="0.8" />
+
+                        <!-- White Progress Card -->
+                        <Border BackgroundColor="#FFFFFF" StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 16" Padding="16">
                             <VerticalStackLayout Spacing="10">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <Label Text="{Binding QuestionProgressText}" TextColor="#64748B" FontSize="13" FontAttributes="Bold" />
-                                    <Label Grid.Column="1" Text="{Binding PercentText}" TextColor="#0A8491" FontSize="14" FontAttributes="Bold" />
+                                <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                                    <Label Grid.Column="0" Text="Your progress" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" />
+                                    <Label Grid.Column="1" Text="{Binding PercentText}" TextColor="#00747D" FontSize="14" FontFamily="OpenSansSemibold" />
                                 </Grid>
-                                <ProgressBar Progress="{Binding ProgressValue}" ProgressColor="#0A8491" HeightRequest="8" />
+                                <ProgressBar Progress="{Binding ProgressValue}" ProgressColor="#00747D" BackgroundColor="#E5F3F0" HeightRequest="8" />
                             </VerticalStackLayout>
                         </Border>
 
-                        <!-- Question Card -->
-                        <Border StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" BackgroundColor="#FFFFFF" Padding="20">
-                            <VerticalStackLayout Spacing="16">
-                                <Border BackgroundColor="#E0F2FE" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,4" HorizontalOptions="Start">
-                                    <Label Text="{Binding CurrentQuestion.Category}" TextColor="#0369A1" FontSize="12" FontAttributes="Bold" />
-                                </Border>
+                        <!-- Question Category + Headline + Helper -->
+                        <VerticalStackLayout Spacing="8" Margin="0,4,0,0">
+                            <Border BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,4" HorizontalOptions="Start">
+                                <Label Text="{Binding CurrentQuestion.Category}" TextColor="#00747D" FontSize="12" FontFamily="OpenSansSemibold" />
+                            </Border>
 
-                                <Label Text="{Binding CurrentQuestion.QuestionText}" TextColor="#0F172A" FontSize="18" FontAttributes="Bold" LineBreakMode="WordWrap" />
+                            <Label Text="{Binding CurrentQuestion.QuestionText}"
+                                   TextColor="#17363D"
+                                   FontSize="22"
+                                   FontFamily="OpenSansSemibold"
+                                   LineBreakMode="WordWrap"
+                                   LineHeight="1.25" />
 
-                                <!-- Option Cards -->
-                                <VerticalStackLayout Spacing="12" Margin="0,8,0,0">
-                                    
-                                    <!-- Option 1 -->
-                                    <Border StrokeThickness="1.5" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="16,14">
+                            <Label Text="Choose the answer that best matches your current readiness."
+                                   TextColor="#5D7377"
+                                   FontSize="13"
+                                   LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+
+                        <!-- Stacked Radio Option Cards (Figma Unselected #FFFFFF vs Selected #E5F3F0) -->
+                        <VerticalStackLayout Spacing="10" Margin="0,4,0,0">
+
+                            <!-- Option 1 -->
+                            <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 14" BackgroundColor="#FFFFFF" Padding="16,15">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsOption1Selected}" Value="True">
+                                        <Setter Property="Stroke" Value="#00747D" />
+                                        <Setter Property="StrokeThickness" Value="1.5" />
+                                        <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectOptionCommand}" CommandParameter="1" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" VerticalOptions="Center">
+                                    <Border WidthRequest="22" HeightRequest="22" StrokeThickness="1.5" Stroke="#5D7377" StrokeShape="RoundRectangle 11" BackgroundColor="#FFFFFF" VerticalOptions="Center">
                                         <Border.Triggers>
                                             <DataTrigger TargetType="Border" Binding="{Binding IsOption1Selected}" Value="True">
-                                                <Setter Property="Stroke" Value="#0A8491" />
-                                                <Setter Property="BackgroundColor" Value="#F0FDFA" />
+                                                <Setter Property="Stroke" Value="#00747D" />
+                                                <Setter Property="StrokeThickness" Value="2" />
                                             </DataTrigger>
                                         </Border.Triggers>
-                                        <Border.GestureRecognizers>
-                                            <TapGestureRecognizer Command="{Binding SelectOptionCommand}" CommandParameter="1" />
-                                        </Border.GestureRecognizers>
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" VerticalOptions="Center">
-                                            <Border WidthRequest="22" HeightRequest="22" StrokeThickness="2" Stroke="#0A8491" StrokeShape="RoundRectangle 11" BackgroundColor="Transparent" VerticalOptions="Center">
-                                                <Border WidthRequest="12" HeightRequest="12" StrokeThickness="0" StrokeShape="RoundRectangle 6" BackgroundColor="#0A8491" IsVisible="{Binding IsOption1Selected}" VerticalOptions="Center" HorizontalOptions="Center" />
-                                            </Border>
-                                            <Label Grid.Column="1" Text="{Binding Option1Text}" TextColor="#0F172A" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />
-                                        </Grid>
+                                        <Border WidthRequest="12" HeightRequest="12" StrokeThickness="0" StrokeShape="RoundRectangle 6" BackgroundColor="#00747D" IsVisible="{Binding IsOption1Selected}" VerticalOptions="Center" HorizontalOptions="Center" />
                                     </Border>
+                                    <Label Grid.Column="1" Text="{Binding Option1Text}" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
 
-                                    <!-- Option 2 -->
-                                    <Border StrokeThickness="1.5" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="16,14">
+                            <!-- Option 2 -->
+                            <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 14" BackgroundColor="#FFFFFF" Padding="16,15">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsOption2Selected}" Value="True">
+                                        <Setter Property="Stroke" Value="#00747D" />
+                                        <Setter Property="StrokeThickness" Value="1.5" />
+                                        <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectOptionCommand}" CommandParameter="2" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" VerticalOptions="Center">
+                                    <Border WidthRequest="22" HeightRequest="22" StrokeThickness="1.5" Stroke="#5D7377" StrokeShape="RoundRectangle 11" BackgroundColor="#FFFFFF" VerticalOptions="Center">
                                         <Border.Triggers>
                                             <DataTrigger TargetType="Border" Binding="{Binding IsOption2Selected}" Value="True">
-                                                <Setter Property="Stroke" Value="#0A8491" />
-                                                <Setter Property="BackgroundColor" Value="#F0FDFA" />
+                                                <Setter Property="Stroke" Value="#00747D" />
+                                                <Setter Property="StrokeThickness" Value="2" />
                                             </DataTrigger>
                                         </Border.Triggers>
-                                        <Border.GestureRecognizers>
-                                            <TapGestureRecognizer Command="{Binding SelectOptionCommand}" CommandParameter="2" />
-                                        </Border.GestureRecognizers>
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" VerticalOptions="Center">
-                                            <Border WidthRequest="22" HeightRequest="22" StrokeThickness="2" Stroke="#0A8491" StrokeShape="RoundRectangle 11" BackgroundColor="Transparent" VerticalOptions="Center">
-                                                <Border WidthRequest="12" HeightRequest="12" StrokeThickness="0" StrokeShape="RoundRectangle 6" BackgroundColor="#0A8491" IsVisible="{Binding IsOption2Selected}" VerticalOptions="Center" HorizontalOptions="Center" />
-                                            </Border>
-                                            <Label Grid.Column="1" Text="{Binding Option2Text}" TextColor="#0F172A" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />
-                                        </Grid>
+                                        <Border WidthRequest="12" HeightRequest="12" StrokeThickness="0" StrokeShape="RoundRectangle 6" BackgroundColor="#00747D" IsVisible="{Binding IsOption2Selected}" VerticalOptions="Center" HorizontalOptions="Center" />
                                     </Border>
+                                    <Label Grid.Column="1" Text="{Binding Option2Text}" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
 
-                                    <!-- Option 3 -->
-                                    <Border StrokeThickness="1.5" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="16,14" IsVisible="{Binding IsOption3Visible}">
+                            <!-- Option 3 -->
+                            <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 14" BackgroundColor="#FFFFFF" Padding="16,15" IsVisible="{Binding IsOption3Visible}">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsOption3Selected}" Value="True">
+                                        <Setter Property="Stroke" Value="#00747D" />
+                                        <Setter Property="StrokeThickness" Value="1.5" />
+                                        <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectOptionCommand}" CommandParameter="3" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" VerticalOptions="Center">
+                                    <Border WidthRequest="22" HeightRequest="22" StrokeThickness="1.5" Stroke="#5D7377" StrokeShape="RoundRectangle 11" BackgroundColor="#FFFFFF" VerticalOptions="Center">
                                         <Border.Triggers>
                                             <DataTrigger TargetType="Border" Binding="{Binding IsOption3Selected}" Value="True">
-                                                <Setter Property="Stroke" Value="#0A8491" />
-                                                <Setter Property="BackgroundColor" Value="#F0FDFA" />
+                                                <Setter Property="Stroke" Value="#00747D" />
+                                                <Setter Property="StrokeThickness" Value="2" />
                                             </DataTrigger>
                                         </Border.Triggers>
-                                        <Border.GestureRecognizers>
-                                            <TapGestureRecognizer Command="{Binding SelectOptionCommand}" CommandParameter="3" />
-                                        </Border.GestureRecognizers>
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" VerticalOptions="Center">
-                                            <Border WidthRequest="22" HeightRequest="22" StrokeThickness="2" Stroke="#0A8491" StrokeShape="RoundRectangle 11" BackgroundColor="Transparent" VerticalOptions="Center">
-                                                <Border WidthRequest="12" HeightRequest="12" StrokeThickness="0" StrokeShape="RoundRectangle 6" BackgroundColor="#0A8491" IsVisible="{Binding IsOption3Selected}" VerticalOptions="Center" HorizontalOptions="Center" />
-                                            </Border>
-                                            <Label Grid.Column="1" Text="{Binding Option3Text}" TextColor="#0F172A" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />
-                                        </Grid>
+                                        <Border WidthRequest="12" HeightRequest="12" StrokeThickness="0" StrokeShape="RoundRectangle 6" BackgroundColor="#00747D" IsVisible="{Binding IsOption3Selected}" VerticalOptions="Center" HorizontalOptions="Center" />
                                     </Border>
+                                    <Label Grid.Column="1" Text="{Binding Option3Text}" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
 
-                                </VerticalStackLayout>
-                            </VerticalStackLayout>
-                        </Border>
+                        </VerticalStackLayout>
+
+                        <!-- Previous Question Secondary Button -->
+                        <Button Text="Previous question"
+                                TextColor="#00747D"
+                                BackgroundColor="#FFFFFF"
+                                BorderColor="#DFEAE7"
+                                BorderWidth="1"
+                                CornerRadius="16"
+                                HeightRequest="50"
+                                FontSize="15"
+                                FontFamily="OpenSansSemibold"
+                                Command="{Binding PreviousCommand}"
+                                IsEnabled="{Binding CanGoPrevious}"
+                                Margin="0,6,0,0" />
+
                     </VerticalStackLayout>
                 </ScrollView>
 
-                <!-- Navigation Controls -->
-                <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="16" Padding="0,16,0,0">
-                    <Button Text="Previous" TextColor="#0A8491" BackgroundColor="#FFFFFF" BorderColor="#0A8491" BorderWidth="1.5" CornerRadius="12" HeightRequest="48" FontSize="15" FontAttributes="Bold"
-                            Command="{Binding PreviousCommand}" IsEnabled="{Binding CanGoPrevious}" />
-                    
-                    <Button Grid.Column="1" Text="Next Question" TextColor="#FFFFFF" BackgroundColor="#0A8491" CornerRadius="12" HeightRequest="48" FontSize="15" FontAttributes="Bold"
-                            Command="{Binding NextCommand}" IsEnabled="{Binding CanGoNext}" IsVisible="{Binding IsNotLastQuestion}" />
+                <!-- Sticky Primary Action Tray -->
+                <Border Grid.Row="1" BackgroundColor="#FFFFFF" StrokeThickness="0" Padding="20,12,20,20">
+                    <Grid RowDefinitions="1,Auto" RowSpacing="12">
+                        <BoxView Grid.Row="0" HeightRequest="1" Color="#DFEAE7" Margin="-20,-12,-20,0" />
 
-                    <Button Grid.Column="1" Text="Calculate Score" TextColor="#FFFFFF" BackgroundColor="#16A34A" CornerRadius="12" HeightRequest="48" FontSize="15" FontAttributes="Bold"
-                            Command="{Binding SubmitCommand}" IsEnabled="{Binding CanSubmit}" IsVisible="{Binding IsLastQuestion}" />
-                </Grid>
+                        <Button Grid.Row="1"
+                                Text="Next question"
+                                TextColor="#FFFFFF"
+                                BackgroundColor="#00747D"
+                                CornerRadius="16"
+                                HeightRequest="52"
+                                FontSize="15"
+                                FontFamily="OpenSansSemibold"
+                                Command="{Binding NextCommand}"
+                                IsEnabled="{Binding CanGoNext}"
+                                IsVisible="{Binding IsNotLastQuestion}" />
+
+                        <Button Grid.Row="1"
+                                Text="Finish assessment"
+                                TextColor="#FFFFFF"
+                                BackgroundColor="#00747D"
+                                CornerRadius="16"
+                                HeightRequest="52"
+                                FontSize="15"
+                                FontFamily="OpenSansSemibold"
+                                Command="{Binding SubmitCommand}"
+                                IsEnabled="{Binding CanSubmit}"
+                                IsVisible="{Binding IsLastQuestion}" />
+                    </Grid>
+                </Border>
             </Grid>
 
-            <!-- State 2: Assessment Results Screen -->
-            <Grid Padding="24" IsVisible="{Binding IsFinished}" BackgroundColor="#F8FAFC">
-                <VerticalStackLayout Spacing="24" VerticalOptions="Center" HorizontalOptions="Center">
-                    
-                    <Border WidthRequest="90" HeightRequest="90" StrokeThickness="4" Stroke="#16A34A" StrokeShape="RoundRectangle 45" BackgroundColor="#DCFCE7" HorizontalOptions="Center">
-                        <Label Text="PASSED" TextColor="#16A34A" FontSize="12" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-                    </Border>
+            <!-- ============================================================== -->
+            <!-- STATE 2: ASSESSMENT RESULTS (Figma pass-result)                -->
+            <!-- ============================================================== -->
+            <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsFinished}" BackgroundColor="#F4F8F7">
+                <ScrollView Grid.Row="0" VerticalScrollBarVisibility="Never">
+                    <VerticalStackLayout Padding="20,20,20,24" Spacing="16">
 
-                    <VerticalStackLayout Spacing="8" HorizontalOptions="Center">
-                        <Label Text="Assessment Complete!" TextColor="#0F172A" FontSize="24" FontAttributes="Bold" HorizontalTextAlignment="Center" />
-                        <Label Text="Your calculated preparedness score is:" TextColor="#64748B" FontSize="14" HorizontalTextAlignment="Center" />
-                        <Label Text="{Binding FinalScorePercentage, StringFormat='{0}%'}" TextColor="#0A8491" FontSize="56" FontAttributes="Bold" HorizontalTextAlignment="Center" />
-                        <Border BackgroundColor="#E0F2FE" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="12,6" HorizontalOptions="Center">
-                            <Label Text="{Binding FinalScoreStatus}" TextColor="#0369A1" FontSize="14" FontAttributes="Bold" />
+                        <Label Text="Keep building your readiness"
+                               TextColor="#17363D"
+                               FontSize="27"
+                               FontFamily="OpenSansSemibold" />
+
+                        <!-- Dark Teal Score Hero Card -->
+                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 20" Padding="22">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#084B52" Offset="0.0" />
+                                    <GradientStop Color="#173B43" Offset="1.0" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="YOUR PASS SCORE"
+                                       TextColor="#A7E3DC"
+                                       FontSize="11"
+                                       FontFamily="OpenSansSemibold"
+                                       CharacterSpacing="0.8" />
+                                <HorizontalStackLayout Spacing="12" VerticalOptions="Center">
+                                    <Label Text="{Binding FinalScorePercentage, StringFormat='{0}%'}"
+                                           TextColor="#FFFFFF"
+                                           FontSize="44"
+                                           FontFamily="OpenSansSemibold"
+                                           VerticalOptions="Center" />
+                                    <Border BackgroundColor="#24FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,4" VerticalOptions="Center">
+                                        <Label Text="{Binding FinalScoreStatus}" TextColor="#FFFFFF" FontSize="13" FontFamily="OpenSansSemibold" />
+                                    </Border>
+                                </HorizontalStackLayout>
+                                <Label Text="Based on your recorded assessment responses"
+                                       TextColor="#D1EFEA"
+                                       FontSize="13" />
+                            </VerticalStackLayout>
                         </Border>
-                    </VerticalStackLayout>
 
-                    <Button Text="Return to PASS Overview" TextColor="#FFFFFF" BackgroundColor="#0A8491" CornerRadius="12" HeightRequest="52" FontSize="16" FontAttributes="Bold" WidthRequest="260"
-                            Command="{Binding GoToPreparationAssessmentCommand}" Margin="0,16,0,0" />
-                </VerticalStackLayout>
+                        <!-- Your Next Steps Grouped Card -->
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="Your next steps" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" />
+
+                            <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16">
+                                <VerticalStackLayout Spacing="0">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="16,14">
+                                        <Border Grid.Column="0" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
+                                            <Path Data="M15,19L9,16.89V5L15,7.11M20.5,3L15,5.1L9,3L3.36,4.9C3.15,4.97 3,5.15 3,5.38V20.5A0.5,0.5 0 0,0 3.5,21L9,18.9L15,21L20.64,19.1C20.85,19 21,18.85 21,18.62V3.5A0.5,0.5 0 0,0 20.5,3Z"
+                                                  Fill="#00848E" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="Review an alternative route" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                            <Label Text="Build confidence if your usual road is blocked" TextColor="#5D7377" FontSize="13" />
+                                        </VerticalStackLayout>
+                                        <Path Grid.Column="2" Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" Fill="#5D7377" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center" />
+                                    </Grid>
+
+                                    <BoxView HeightRequest="1" Color="#DFEAE7" />
+
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="16,14">
+                                        <Border Grid.Column="0" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
+                                            <Path Data="M20,6H16V4A2,2 0 0,0 14,2H10A2,2 0 0,0 8,4V6H4A2,2 0 0,0 2,8V19A2,2 0 0,0 4,21H20A2,2 0 0,0 22,19V8A2,2 0 0,0 20,6M10,4H14V6H10V4M13,15H15V13H13V11H11V13H9V15H11V17H13V15Z"
+                                                  Fill="#00848E" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="Prepare the remaining supplies" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                            <Label Text="Check your emergency kit essentials" TextColor="#5D7377" FontSize="13" />
+                                        </VerticalStackLayout>
+                                        <Path Grid.Column="2" Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" Fill="#5D7377" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <Label Text="This score describes your responses and is not a safety certification."
+                               TextColor="#5D7377"
+                               FontSize="12"
+                               LineHeight="1.35" />
+
+                    </VerticalStackLayout>
+                </ScrollView>
+
+                <!-- Bottom Save & Return Bar -->
+                <Border Grid.Row="1" BackgroundColor="#FFFFFF" StrokeThickness="0" Padding="20,12,20,20">
+                    <Grid RowDefinitions="1,Auto" RowSpacing="12">
+                        <BoxView Grid.Row="0" HeightRequest="1" Color="#DFEAE7" Margin="-20,-12,-20,0" />
+                        <Button Grid.Row="1"
+                                Text="Save and return to Prepare"
+                                Command="{Binding GoToPreparationAssessmentCommand}"
+                                TextColor="#FFFFFF"
+                                BackgroundColor="#00747D"
+                                CornerRadius="16"
+                                HeightRequest="52"
+                                FontSize="15"
+                                FontFamily="OpenSansSemibold" />
+                    </Grid>
+                </Border>
             </Grid>
 
         </Grid>

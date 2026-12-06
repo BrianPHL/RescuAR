@@ -5,183 +5,162 @@
     xmlns:vm="clr-namespace:RescuAR.App.ViewModels.Prepare"
     x:Class="RescuAR.App.Views.Prepare.HistoricalPhotosPage"
     x:DataType="vm:HistoricalPhotosViewModel"
-    Title="Historical Photos"
-    BackgroundColor="#F8FAFC"
+    Title="Historical photos"
+    BackgroundColor="#F4F8F7"
     Shell.NavBarIsVisible="False">
 
     <Grid RowDefinitions="Auto,*">
-        <!-- Top Custom Header Bar with Back Button and Title Banner (RescuAR Teal Brand Palette) -->
-        <Border Grid.Row="0"
-                BackgroundColor="#0A8491"
-                StrokeThickness="0"
-                Padding="16,11">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
-                <!-- Back Button Pill with Professional Triangle Back Arrow (same as Community Reports) -->
-                <Border Grid.Column="0"
-                        BackgroundColor="#065F69"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10"
-                        WidthRequest="36"
-                        HeightRequest="36"
-                        VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding BackCommand}" />
-                    </Border.GestureRecognizers>
-                    <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="16"
-                          HeightRequest="16"
-                          Aspect="Uniform"
-                          HorizontalOptions="Center"
-                          VerticalOptions="Center" />
-                </Border>
+        <!-- White Top App Bar -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding BackCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
 
-                <!-- Title Banner -->
-                <Label Grid.Column="1"
-                       Text="Historical Photos"
-                       TextColor="#FFFFFF"
-                       FontSize="18"
-                       FontAttributes="Bold"
-                       HorizontalOptions="Center"
-                       VerticalOptions="Center"
-                       LineBreakMode="TailTruncation"
-                       MaxLines="1" />
-
-                <!-- Spacer to ensure title remains perfectly centered -->
-                <BoxView Grid.Column="2" WidthRequest="36" HeightRequest="36" Color="Transparent" />
+                    <Label Grid.Column="1"
+                           Text="Historical photos"
+                           TextColor="#17363D"
+                           FontSize="16"
+                           FontFamily="OpenSansSemibold"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
             </Grid>
         </Border>
 
-        <!-- Page Content ScrollView -->
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Spacing="20" Padding="16">
-                
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Spacing="16" Padding="20,16,20,28">
+
                 <!-- Hero Gallery Banner -->
-                <Border StrokeThickness="0" StrokeShape="RoundRectangle 24" HeightRequest="160" HorizontalOptions="Fill">
-                    <Grid>
-                        <Image Source="carousel_flood_history.png" Aspect="AspectFill" HorizontalOptions="Fill" VerticalOptions="Fill" />
-                        <BoxView HorizontalOptions="Fill" VerticalOptions="Fill">
-                            <BoxView.Background>
+                <Border StrokeThickness="0" StrokeShape="RoundRectangle 20" HeightRequest="160" BackgroundColor="#084B52">
+                    <Grid HeightRequest="160">
+                        <Image Source="carousel_flood_history.png" Aspect="AspectFill" HeightRequest="160" HorizontalOptions="Fill" VerticalOptions="Fill" />
+                        <Grid HorizontalOptions="Fill" VerticalOptions="Fill">
+                            <Grid.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#20032B36" Offset="0.0" />
-                                    <GradientStop Color="#90032B36" Offset="0.5" />
-                                    <GradientStop Color="#F0032B36" Offset="1.0" />
+                                    <GradientStop Color="#45084B52" Offset="0.0" />
+                                    <GradientStop Color="#A8084B52" Offset="0.55" />
+                                    <GradientStop Color="#EE084B52" Offset="1.0" />
                                 </LinearGradientBrush>
-                            </BoxView.Background>
-                        </BoxView>
+                            </Grid.Background>
+                        </Grid>
 
                         <Grid Padding="18" RowDefinitions="Auto,*">
-                            <Border Grid.Row="0" BackgroundColor="#E0F2FE" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,4" HorizontalOptions="Start">
-                                <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
-                                    <Path Data="M4,4H7L9,2H15L17,4H20A2,2 0 0,1 22,6V18A2,2 0 0,1 20,20H4A2,2 0 0,1 2,18V6A2,2 0 0,1 4,4M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7Z" Fill="#0369A1" WidthRequest="10" HeightRequest="10" Aspect="Uniform" VerticalOptions="Center" />
-                                    <Label Text="ARCHIVAL PHOTOGRAPHY" TextColor="#0369A1" FontSize="10" FontAttributes="Bold" VerticalOptions="Center" />
-                                </HorizontalStackLayout>
+                            <Border Grid.Row="0" BackgroundColor="#26FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,4" HorizontalOptions="Start">
+                                <Label Text="ARCHIVAL PHOTOGRAPHY" TextColor="#FFFFFF" FontSize="10" FontFamily="OpenSansSemibold" CharacterSpacing="0.6" />
                             </Border>
 
                             <VerticalStackLayout Grid.Row="1" Spacing="4" VerticalOptions="End">
-                                <Label Text="Marikina Flood Photo Archives" TextColor="#FFFFFF" FontSize="22" FontAttributes="Bold" />
-                                <Label Text="Visual history of river crests, flood control development, and rescue operations." TextColor="#E0F2FE" FontSize="12" LineBreakMode="WordWrap" />
+                                <Label Text="Marikina flood photo archives" TextColor="#FFFFFF" FontSize="22" FontFamily="OpenSansSemibold" />
+                                <Label Text="Visual history of river crests, flood control development, and rescue operations." TextColor="#D7ECE9" FontSize="12" LineBreakMode="WordWrap" />
                             </VerticalStackLayout>
                         </Grid>
                     </Grid>
                 </Border>
 
-                <!-- Section Title -->
-                <Label Text="Photo Collections" TextColor="#0F172A" FontSize="17" FontAttributes="Bold" Margin="0,4,0,0" />
+                <Label Text="Photo collections" TextColor="#17363D" FontSize="17" FontFamily="OpenSansSemibold" />
 
-                <!-- Photo Card 1: 1992 Early Telemetry -->
-                <Border BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 20" Padding="16">
-                    <VerticalStackLayout Spacing="12">
+                <!-- Photo Card 1 -->
+                <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                    <VerticalStackLayout Spacing="10">
                         <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
                             <HorizontalStackLayout Spacing="8">
-                                <Border BackgroundColor="#0284C7" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,4">
-                                    <Label Text="1992" TextColor="#FFFFFF" FontSize="11" FontAttributes="Bold" />
+                                <Border BackgroundColor="#EBF4FF" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="9,3">
+                                    <Label Text="1992" TextColor="#245B87" FontSize="11" FontFamily="OpenSansSemibold" />
                                 </Border>
-                                <Border BackgroundColor="#E0F2FE" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4">
-                                    <Label Text="18.5m Gauge" TextColor="#0369A1" FontSize="11" FontAttributes="Bold" />
+                                <Border BackgroundColor="#F4F8F7" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,3">
+                                    <Label Text="18.5m gauge" TextColor="#17363D" FontSize="11" FontFamily="OpenSansSemibold" />
                                 </Border>
                             </HorizontalStackLayout>
-                            <Label Grid.Column="1" Text="DOST PJS" TextColor="#64748B" FontSize="10" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="DOST PJS" TextColor="#5D7377" FontSize="10" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                         </Grid>
 
-                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" HeightRequest="190">
-                            <Image Source="carousel_flood_history.png" Aspect="AspectFill" />
+                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" HeightRequest="184">
+                            <Image Source="carousel_flood_history.png" Aspect="AspectFill" HeightRequest="184" />
                         </Border>
 
-                        <Label Text="Early Marikina River Telemetry &amp; Flood Wall Construction" TextColor="#0F172A" FontSize="15" FontAttributes="Bold" />
-                        <Label Text="Archival photography from DOST PJS documentation showing the initial construction of Santo Niño riverbank flood walls following the 1992 high water mark." TextColor="#475569" FontSize="13" LineBreakMode="WordWrap" />
+                        <Label Text="Early Marikina River telemetry &amp; flood wall construction" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                        <Label Text="Archival photography from DOST PJS documentation showing initial Santo Niño riverbank flood walls following the 1992 high water mark." TextColor="#5D7377" FontSize="13" LineBreakMode="WordWrap" />
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Photo Card 2: 2009 Typhoon Ondoy -->
-                <Border BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 20" Padding="16">
-                    <VerticalStackLayout Spacing="12">
+                <!-- Photo Card 2 -->
+                <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                    <VerticalStackLayout Spacing="10">
                         <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
                             <HorizontalStackLayout Spacing="8">
-                                <Border BackgroundColor="#DC2626" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,4">
-                                    <Label Text="2009 • ONDOY" TextColor="#FFFFFF" FontSize="11" FontAttributes="Bold" />
+                                <Border BackgroundColor="#FEECEE" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="9,3">
+                                    <Label Text="2009 · ONDOY" TextColor="#A32830" FontSize="11" FontFamily="OpenSansSemibold" />
                                 </Border>
-                                <Border BackgroundColor="#FEE2E2" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4">
-                                    <Label Text="23.0m Peak" TextColor="#991B1B" FontSize="11" FontAttributes="Bold" />
+                                <Border BackgroundColor="#FEECEE" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,3">
+                                    <Label Text="23.0m peak" TextColor="#A32830" FontSize="11" FontFamily="OpenSansSemibold" />
                                 </Border>
                             </HorizontalStackLayout>
-                            <Label Grid.Column="1" Text="PAGASA FFWS" TextColor="#64748B" FontSize="10" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="PAGASA" TextColor="#5D7377" FontSize="10" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                         </Grid>
 
-                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" HeightRequest="190">
-                            <Image Source="onboarding_flood.jpg" Aspect="AspectFill" />
+                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" HeightRequest="184">
+                            <Image Source="onboarding_flood.jpg" Aspect="AspectFill" HeightRequest="184" />
                         </Border>
 
-                        <Label Text="Typhoon Ondoy Submerged City Streets" TextColor="#0F172A" FontSize="15" FontAttributes="Bold" />
-                        <Label Text="Historic floodwaters reaching 23.0 meters at the Marikina River gauge, submerging Provident Village, Tumana, and Malanday." TextColor="#475569" FontSize="13" LineBreakMode="WordWrap" />
+                        <Label Text="Typhoon Ondoy submerged city streets" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                        <Label Text="Historic floodwaters reaching 23.0 meters at the Marikina River gauge, submerging Provident Village, Tumana, and Malanday." TextColor="#5D7377" FontSize="13" LineBreakMode="WordWrap" />
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Photo Card 3: 2020 Typhoon Ulysses -->
-                <Border BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 20" Padding="16">
-                    <VerticalStackLayout Spacing="12">
+                <!-- Photo Card 3 -->
+                <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                    <VerticalStackLayout Spacing="10">
                         <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
                             <HorizontalStackLayout Spacing="8">
-                                <Border BackgroundColor="#D97706" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,4">
-                                    <Label Text="2020 • ULYSSES" TextColor="#FFFFFF" FontSize="11" FontAttributes="Bold" />
+                                <Border BackgroundColor="#FFF1D3" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="9,3">
+                                    <Label Text="2020 · ULYSSES" TextColor="#7A4A00" FontSize="11" FontFamily="OpenSansSemibold" />
                                 </Border>
-                                <Border BackgroundColor="#FEF3C7" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4">
-                                    <Label Text="22.0m Peak" TextColor="#92400E" FontSize="11" FontAttributes="Bold" />
+                                <Border BackgroundColor="#FFF1D3" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,3">
+                                    <Label Text="22.0m peak" TextColor="#7A4A00" FontSize="11" FontFamily="OpenSansSemibold" />
                                 </Border>
                             </HorizontalStackLayout>
-                            <Label Grid.Column="1" Text="PNA Archive" TextColor="#64748B" FontSize="10" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="PNA Archive" TextColor="#5D7377" FontSize="10" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                         </Grid>
 
-                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" HeightRequest="190">
-                            <Image Source="ulysses.jpg" Aspect="AspectFill" />
+                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" HeightRequest="184">
+                            <Image Source="ulysses.jpg" Aspect="AspectFill" HeightRequest="184" />
                         </Border>
 
-                        <Label Text="Typhoon Ulysses 3rd Alarm Flood Rescues" TextColor="#0F172A" FontSize="15" FontAttributes="Bold" />
-                        <Label Text="Marikina Rescue 161 and Coast Guard teams deploying rubber boats along J.P. Rizal St. during peak 22-meter flood crest." TextColor="#475569" FontSize="13" LineBreakMode="WordWrap" />
+                        <Label Text="Typhoon Ulysses 3rd alarm flood rescues" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                        <Label Text="Marikina Rescue 161 and Coast Guard teams deploying rescue boats along J.P. Rizal St. during the 22-meter flood crest." TextColor="#5D7377" FontSize="13" LineBreakMode="WordWrap" />
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- Photo Card 4: 2024 Typhoon Carina -->
-                <Border BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 20" Padding="16">
-                    <VerticalStackLayout Spacing="12">
+                <!-- Photo Card 4 -->
+                <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                    <VerticalStackLayout Spacing="10">
                         <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
                             <HorizontalStackLayout Spacing="8">
-                                <Border BackgroundColor="#2563EB" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,4">
-                                    <Label Text="2024 • CARINA" TextColor="#FFFFFF" FontSize="11" FontAttributes="Bold" />
+                                <Border BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="9,3">
+                                    <Label Text="2024 · CARINA" TextColor="#00747D" FontSize="11" FontFamily="OpenSansSemibold" />
                                 </Border>
-                                <Border BackgroundColor="#DBEAFE" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4">
-                                    <Label Text="20.7m Peak" TextColor="#1E40AF" FontSize="11" FontAttributes="Bold" />
+                                <Border BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,3">
+                                    <Label Text="20.7m peak" TextColor="#00747D" FontSize="11" FontFamily="OpenSansSemibold" />
                                 </Border>
                             </HorizontalStackLayout>
-                            <Label Grid.Column="1" Text="Marikina Gov" TextColor="#64748B" FontSize="10" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="Marikina Gov" TextColor="#5D7377" FontSize="10" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                         </Grid>
 
-                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" HeightRequest="190">
-                            <Image Source="carina.jpg" Aspect="AspectFill" />
+                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 14" HeightRequest="184">
+                            <Image Source="carina.jpg" Aspect="AspectFill" HeightRequest="184" />
                         </Border>
 
-                        <Label Text="Typhoon Carina Monsoon Pre-emptive Evacuations" TextColor="#0F172A" FontSize="15" FontAttributes="Bold" />
-                        <Label Text="Timely warning sirens and pre-emptive evacuation drills ensuring smooth safety protocols in Tumana and Malanday shelters." TextColor="#475569" FontSize="13" LineBreakMode="WordWrap" />
+                        <Label Text="Typhoon Carina pre-emptive evacuations" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                        <Label Text="Timely warning sirens and pre-emptive evacuation drills supporting smooth safety protocols in Tumana and Malanday shelters." TextColor="#5D7377" FontSize="13" LineBreakMode="WordWrap" />
                     </VerticalStackLayout>
                 </Border>
 

@@ -7,167 +7,144 @@
     x:Class="RescuAR.App.Views.Profile.HealthInformationPage"
     x:DataType="vm:HealthInformationViewModel"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    Shell.TabBarIsVisible="False"
+    BackgroundColor="#F4F8F7">
 
-    <Grid RowDefinitions="Auto, *">
-        <!-- Top App Bar / Header (Uniform RescuAR Primary Teal Brand Palette) -->
-        <Border Grid.Row="0" BackgroundColor="#0A8491" HeightRequest="56" StrokeThickness="0" Padding="14,0" ZIndex="10" Shadow="{Shadow Brush=Black, Offset='0,2', Radius=6, Opacity=0.15}">
-            <Grid ColumnDefinitions="Auto, *, Auto" VerticalOptions="Center">
-                <Border Grid.Column="0"
-                        BackgroundColor="#065F69"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10"
-                        WidthRequest="36"
-                        HeightRequest="36"
-                        VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnBackTapped" />
-                    </Border.GestureRecognizers>
-                    <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="16"
-                          HeightRequest="16"
-                          Aspect="Uniform"
-                          HorizontalOptions="Center"
-                          VerticalOptions="Center" />
-                </Border>
+    <Grid RowDefinitions="Auto,*,Auto">
 
-                <Label Grid.Column="1" Text="Health Information" TextColor="#FFFFFF" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-
-                <BoxView Grid.Column="2" WidthRequest="36" HeightRequest="36" Color="Transparent" />
+        <!-- White Top App Bar (Figma 07 / Health information) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnBackTapped" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
+                    <Label Grid.Column="1" Text="Health information" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
             </Grid>
         </Border>
 
         <!-- Main Content -->
-        <ScrollView Grid.Row="1" Padding="20">
-            <VerticalStackLayout Spacing="16">
-                <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="#64748B" />
-                <!-- Page Title Header -->
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Padding="20,16,20,24" Spacing="14">
+
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="Profile/" TextColor="#64748B" FontSize="13" FontAttributes="Bold" />
-                    <Label Text="Health Information" TextColor="#0F172A" FontSize="26" FontAttributes="Bold" />
-                    <Label Text="Provide vital health information for emergency triage and medical first responders." TextColor="#64748B" FontSize="12" />
+                    <Label Text="Share only what you choose" TextColor="#17363D" FontSize="27" FontFamily="OpenSansSemibold" />
+                    <Label Text="Optional details can support emergency identification." TextColor="#5D7377" FontSize="15" />
                 </VerticalStackLayout>
 
-                <Border BackgroundColor="White" StrokeThickness="0" Padding="18,16" Shadow="{Shadow Brush=Black, Offset='0,3', Radius=8, Opacity=0.08}">
-                    <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="16" />
-                    </Border.StrokeShape>
-                    <VerticalStackLayout Spacing="14" IsEnabled="{Binding CanSave}">
-                        <!-- Blood Type -->
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Blood Type" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="12,0" HeightRequest="48">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <Picker Grid.Column="0" ItemsSource="{Binding BloodTypes}" SelectedItem="{Binding CurrentUser.BloodType}" Title="Select Blood Type" TextColor="#0F172A" TitleColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
-                                    <Path Grid.Column="1" Data="M7 10l5 5 5-5z" Fill="#64748B" WidthRequest="18" HeightRequest="18" Aspect="Uniform" VerticalOptions="Center" InputTransparent="True"/>
-                                </Grid>
-                            </Border>
-                        </VerticalStackLayout>
+                <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="#00747D" />
 
-                        <!-- Health Card Number -->
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="PhilHealth / Health Card Number" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Entry Placeholder="e.g. 12-345678901-2" Text="{Binding CurrentUser.HealthCardNumber}" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
+                <VerticalStackLayout Spacing="14" IsEnabled="{Binding CanSave}">
 
-                        <!-- Allergies -->
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Known Allergies (Food / Medication)" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Entry Placeholder="e.g. Penicillin, Peanuts, None" Text="{Binding CurrentUser.Allergies}" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <!-- Maintenance Medications -->
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Maintenance Medications" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Entry Placeholder="e.g. Amlodipine 5mg, Insulin" Text="{Binding CurrentUser.MaintenanceMedications}" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <!-- Average Blood Pressure -->
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Average Blood Pressure" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Entry Placeholder="e.g. 120/80" Text="{Binding CurrentUser.AverageBloodPressure}" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <!-- Disability or Special Needs -->
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Disability / Special Mobility Assistance" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Entry Placeholder="e.g. Wheelchair user, Hearing impaired, None" Text="{Binding CurrentUser.DisabilityOrSpecialNeeds}" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <!-- Organ Donor Switch -->
-                        <Grid ColumnDefinitions="*, Auto" Padding="4,4">
-                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                <Label Text="Registered Organ Donor" TextColor="#0F172A" FontSize="13" FontAttributes="Bold" />
-                                <Label Text="Indicate consent on emergency triage records" TextColor="#64748B" FontSize="11" />
-                            </VerticalStackLayout>
-                            <Switch Grid.Column="1" IsToggled="{Binding CurrentUser.IsOrganDonor}" OnColor="#0A8491" VerticalOptions="Center" />
-                        </Grid>
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Blood type (optional)" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Picker Grid.Column="0" ItemsSource="{Binding BloodTypes}" SelectedItem="{Binding CurrentUser.BloodType}" Title="Not specified" TextColor="#17363D" TitleColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                                <Path Grid.Column="1" Data="M7 10l5 5 5-5z" Fill="#5D7377" WidthRequest="18" HeightRequest="18" Aspect="Uniform" VerticalOptions="Center" InputTransparent="True"/>
+                            </Grid>
+                        </Border>
                     </VerticalStackLayout>
-                </Border>
 
-                <!-- Save Button -->
-                <Button Text="Save Health Profile"
-                        Command="{Binding SaveHealthCommand}" IsEnabled="{Binding CanSave}"
-                        BackgroundColor="#0A8491"
-                        TextColor="White"
-                        FontSize="14"
-                        FontAttributes="Bold"
-                        CornerRadius="12"
-                        HeightRequest="48"
-                        Margin="0,6,0,24" />
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Allergies (optional)" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Placeholder="No information added" Text="{Binding CurrentUser.Allergies}" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Maintenance medication (optional)" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Placeholder="No information added" Text="{Binding CurrentUser.MaintenanceMedications}" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Mobility or assistance needs (optional)" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Placeholder="No information added" Text="{Binding CurrentUser.DisabilityOrSpecialNeeds}" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="PhilHealth / health card number (optional)" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Placeholder="e.g. 12-345678901-2" Text="{Binding CurrentUser.HealthCardNumber}" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Average blood pressure (optional)" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Placeholder="e.g. 120/80" Text="{Binding CurrentUser.AverageBloodPressure}" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16,12">
+                        <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label Text="Registered organ donor" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                <Label Text="Indicate consent on emergency triage records" TextColor="#5D7377" FontSize="13" />
+                            </VerticalStackLayout>
+                            <Switch Grid.Column="1" IsToggled="{Binding CurrentUser.IsOrganDonor}" OnColor="#00747D" VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+
+                </VerticalStackLayout>
+
             </VerticalStackLayout>
         </ScrollView>
 
-        <!-- Tutorial Overlay -->
-        <Grid Grid.RowSpan="2" BackgroundColor="#B3000000" IsVisible="{Binding IsTutorialVisible, Source={RelativeSource AncestorType={x:Type local:HealthInformationPage}}, x:DataType=local:HealthInformationPage}" ZIndex="50">
-            <!-- Center Card -->
-            <Border StrokeShape="RoundRectangle 16" StrokeThickness="0" BackgroundColor="White" Padding="24,20" HorizontalOptions="Center" VerticalOptions="Center" WidthRequest="320">
-                <VerticalStackLayout Spacing="16">
-                    <Label Text="Health Info Guide" FontAttributes="Bold" FontSize="18" TextColor="#0A8491" HorizontalOptions="Center" />
-                    <Label Text="{Binding TutorialMessage, Source={RelativeSource AncestorType={x:Type local:HealthInformationPage}}, x:DataType=local:HealthInformationPage}" TextColor="#334155" FontSize="13" HorizontalTextAlignment="Center" />
+        <!-- Bottom Action Buttons (Figma Primary above Cancel) -->
+        <Border Grid.Row="2" BackgroundColor="#FFFFFF" StrokeThickness="0" Padding="20,12,20,20">
+            <Grid RowDefinitions="1,Auto,Auto" RowSpacing="10">
+                <BoxView Grid.Row="0" HeightRequest="1" Color="#DFEAE7" Margin="-20,-12,-20,0" />
+                <Button Grid.Row="1"
+                        Text="Save health information"
+                        Command="{Binding SaveHealthCommand}"
+                        IsEnabled="{Binding CanSave}"
+                        BackgroundColor="#00747D"
+                        TextColor="#FFFFFF"
+                        FontSize="15"
+                        FontFamily="OpenSansSemibold"
+                        CornerRadius="16"
+                        HeightRequest="52" />
+                <Border Grid.Row="2" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" HeightRequest="48">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnBackTapped" />
+                    </Border.GestureRecognizers>
+                    <Label Text="Cancel" TextColor="#00747D" FontSize="15" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Border>
+            </Grid>
+        </Border>
 
-                    <!-- Indicator dots -->
+        <!-- Tutorial Overlay -->
+        <Grid Grid.RowSpan="3" BackgroundColor="#8017363D" IsVisible="{Binding IsTutorialVisible, Source={RelativeSource AncestorType={x:Type local:HealthInformationPage}}, x:DataType=local:HealthInformationPage}" ZIndex="50" Padding="20">
+            <Border StrokeShape="RoundRectangle 20" StrokeThickness="1" Stroke="#DFEAE7" BackgroundColor="#FFFFFF" Padding="24" HorizontalOptions="Center" VerticalOptions="Center" MaximumWidthRequest="340">
+                <VerticalStackLayout Spacing="16">
+                    <Label Text="Health info guide" FontFamily="OpenSansSemibold" FontSize="18" TextColor="#17363D" HorizontalOptions="Center" />
+                    <Label Text="{Binding TutorialMessage, Source={RelativeSource AncestorType={x:Type local:HealthInformationPage}}, x:DataType=local:HealthInformationPage}" TextColor="#5D7377" FontSize="14" HorizontalTextAlignment="Center" LineHeight="1.35" />
+
                     <HorizontalStackLayout Spacing="6" HorizontalOptions="Center">
                         <Ellipse WidthRequest="8" HeightRequest="8" Fill="{Binding Step1Color, Source={RelativeSource AncestorType={x:Type local:HealthInformationPage}}, x:DataType=local:HealthInformationPage}" />
                         <Ellipse WidthRequest="8" HeightRequest="8" Fill="{Binding Step2Color, Source={RelativeSource AncestorType={x:Type local:HealthInformationPage}}, x:DataType=local:HealthInformationPage}" />
                         <Ellipse WidthRequest="8" HeightRequest="8" Fill="{Binding Step3Color, Source={RelativeSource AncestorType={x:Type local:HealthInformationPage}}, x:DataType=local:HealthInformationPage}" />
                     </HorizontalStackLayout>
 
-                    <Grid ColumnDefinitions="*, *" ColumnSpacing="12" Margin="0,6,0,0">
-                        <Button Grid.Column="0" Text="Skip" Clicked="OnSkipTutorialClicked" BackgroundColor="#F1F5F9" TextColor="#64748B" FontSize="13" FontAttributes="Bold" CornerRadius="8" HeightRequest="40" />
-                        <Button Grid.Column="1" Text="{Binding NextButtonText, Source={RelativeSource AncestorType={x:Type local:HealthInformationPage}}, x:DataType=local:HealthInformationPage}" Clicked="OnNextTutorialClicked" BackgroundColor="#0A8491" TextColor="White" FontSize="13" FontAttributes="Bold" CornerRadius="8" HeightRequest="40" />
+                    <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
+                        <Button Grid.Column="0" Text="Skip" Clicked="OnSkipTutorialClicked" BackgroundColor="#FFFFFF" TextColor="#00747D" BorderColor="#DFEAE7" BorderWidth="1" FontSize="14" FontFamily="OpenSansSemibold" CornerRadius="14" HeightRequest="46" />
+                        <Button Grid.Column="1" Text="{Binding NextButtonText, Source={RelativeSource AncestorType={x:Type local:HealthInformationPage}}, x:DataType=local:HealthInformationPage}" Clicked="OnNextTutorialClicked" BackgroundColor="#00747D" TextColor="#FFFFFF" FontSize="14" FontFamily="OpenSansSemibold" CornerRadius="14" HeightRequest="46" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>
         </Grid>
+
     </Grid>
 </ContentPage>

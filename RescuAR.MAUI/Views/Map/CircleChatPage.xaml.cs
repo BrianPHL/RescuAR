@@ -44,4 +44,14 @@ public partial class CircleChatPage : ContentPage
     }
     private void WindowStopped(object? sender, EventArgs args) => ViewModel.Suspend();
     private async void WindowResumed(object? sender, EventArgs args) { if (pageShown) await ViewModel.ResumeAsync(); }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (ViewModel.IsCirclePickerOpen)
+        {
+            ViewModel.ToggleCirclePickerCommand.Execute(null);
+            return true;
+        }
+        return base.OnBackButtonPressed();
+    }
 }

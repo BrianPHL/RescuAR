@@ -7,10 +7,20 @@ public partial class HotlineDirectoryPage : ContentPage
 {
     public HotlineDirectoryViewModel ViewModel { get; }
 
-        public HotlineDirectoryPage()
+    public HotlineDirectoryPage()
     {
         ViewModel = new HotlineDirectoryViewModel();
         InitializeComponent();
         BindingContext = ViewModel;
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (ViewModel.IsCallConfirmVisible)
+        {
+            ViewModel.CancelCallConfirmCommand.Execute(null);
+            return true;
+        }
+        return base.OnBackButtonPressed();
     }
 }

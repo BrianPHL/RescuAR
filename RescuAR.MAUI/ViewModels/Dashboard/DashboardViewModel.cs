@@ -21,6 +21,13 @@ using RescuAR.App.Services.Weather;
 
 namespace RescuAR.App.ViewModels.Dashboard;
 
+public class HourlyWeatherSlot
+{
+    public string TimeLabel { get; set; } = string.Empty;
+    public string ConditionLabel { get; set; } = string.Empty;
+    public string TempLabel { get; set; } = string.Empty;
+}
+
 public partial class DashboardViewModel : ObservableObject
 {
     private readonly IWeatherService _weatherService;
@@ -29,6 +36,9 @@ public partial class DashboardViewModel : ObservableObject
 
     [ObservableProperty]
     private string _userName = "User";
+
+    [ObservableProperty]
+    private string _firstName = "User";
 
     [ObservableProperty]
     private string _greeting = "Good day,";
@@ -83,6 +93,48 @@ public partial class DashboardViewModel : ObservableObject
 
     [ObservableProperty]
     private string _weatherConditionSummary = "Updating current weather forecast for your area...";
+
+    [ObservableProperty]
+    private bool _isWeatherSheetVisible;
+
+    [ObservableProperty]
+    private string _weatherUpdatedLabel = "Updated just now";
+
+    [ObservableProperty]
+    private string _weatherAdvisoryHeadline = "Monitor local weather conditions";
+
+    [ObservableProperty]
+    private string _passScoreText = "0%";
+
+    public ObservableCollection<HourlyWeatherSlot> HourlyForecastItems { get; } = new();
+
+    [ObservableProperty]
+    private HourlyWeatherSlot _hour1 = new() { TimeLabel = "1 PM", ConditionLabel = "--", TempLabel = "--°" };
+
+    [ObservableProperty]
+    private HourlyWeatherSlot _hour2 = new() { TimeLabel = "2 PM", ConditionLabel = "--", TempLabel = "--°" };
+
+    [ObservableProperty]
+    private HourlyWeatherSlot _hour3 = new() { TimeLabel = "3 PM", ConditionLabel = "--", TempLabel = "--°" };
+
+    [ObservableProperty]
+    private HourlyWeatherSlot _hour4 = new() { TimeLabel = "4 PM", ConditionLabel = "--", TempLabel = "--°" };
+
+    [ObservableProperty]
+    private HourlyWeatherSlot _hour5 = new() { TimeLabel = "5 PM", ConditionLabel = "--", TempLabel = "--°" };
+
+    [ObservableProperty]
+    private HourlyWeatherSlot _hour6 = new() { TimeLabel = "6 PM", ConditionLabel = "--", TempLabel = "--°" };
+
+    private void SyncHourlySlots()
+    {
+        if (HourlyForecastItems.Count >= 1) Hour1 = HourlyForecastItems[0];
+        if (HourlyForecastItems.Count >= 2) Hour2 = HourlyForecastItems[1];
+        if (HourlyForecastItems.Count >= 3) Hour3 = HourlyForecastItems[2];
+        if (HourlyForecastItems.Count >= 4) Hour4 = HourlyForecastItems[3];
+        if (HourlyForecastItems.Count >= 5) Hour5 = HourlyForecastItems[4];
+        if (HourlyForecastItems.Count >= 6) Hour6 = HourlyForecastItems[5];
+    }
 
     [ObservableProperty]
     private string _locationName = "Detecting location...";
@@ -275,12 +327,43 @@ public partial class DashboardViewModel : ObservableObject
         RealtimeAdvisoryManager.StartRealtimeListener();
     }
 
+    private bool _quickActionsLoadedOnce;
+    private bool _isRemoteRefreshRunning;
+    private DateTimeOffset _lastRemoteRefreshUtc = DateTimeOffset.MinValue;
+
     public async void RefreshDashboard()
     {
-        LoadQuickActions();
+        var currentOwner = UserProfileService.Instance.CaptureOwner();
+        if (!_quickActionsLoadedOnce || quickActionsOwner != currentOwner)
+        {
+            LoadQuickActions();
+            _quickActionsLoadedOnce = true;
+        }
+
         LoadUserData();
-        await LoadWeatherDataAsync();
-        await LoadRealtimeBentoBoxDataAsync();
+
+        // Throttle heavy GPS/Open-Meteo/Supabase refreshes so returning to Home never hangs the UI
+        if (_isRemoteRefreshRunning || (DateTimeOffset.UtcNow - _lastRemoteRefreshUtc) < TimeSpan.FromSeconds(45))
+        {
+            return;
+        }
+
+        _isRemoteRefreshRunning = true;
+        try
+        {
+            await Task.WhenAll(
+                LoadWeatherDataAsync(),
+                LoadRealtimeBentoBoxDataAsync());
+            _lastRemoteRefreshUtc = DateTimeOffset.UtcNow;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Dashboard remote refresh error: {ex.Message}");
+        }
+        finally
+        {
+            _isRemoteRefreshRunning = false;
+        }
     }
 
     private ProfileAccountScope? quickActionsOwner;
@@ -405,7 +488,7 @@ public partial class DashboardViewModel : ObservableObject
             IconBg = "Transparent",
             IconColor = "#64748B",
             ActionType = "Route",
-            TargetRoute = "Prepare/HotlineDirectory",
+            TargetRoute = "HotlineDirectoryPage",
             IsEnabled = true
         });
 
@@ -420,7 +503,7 @@ public partial class DashboardViewModel : ObservableObject
             IconBg = "Transparent",
             IconColor = "#64748B",
             ActionType = "Route",
-            TargetRoute = "Prepare/EvacuationCenterInfo",
+            TargetRoute = "EvacuationCenterInfoPage",
             IsEnabled = true
         });
 
@@ -435,7 +518,7 @@ public partial class DashboardViewModel : ObservableObject
             IconBg = "Transparent",
             IconColor = "#64748B",
             ActionType = "Route",
-            TargetRoute = "SafetyCirclePage",
+            TargetRoute = "//Map",
             IsEnabled = true
         });
 
@@ -474,6 +557,7 @@ public partial class DashboardViewModel : ObservableObject
 
         item.IconBg = "Transparent";
         item.IconColor = "#64748B";
+        item.TargetRoute = NormalizeTargetRoute(item.TargetRoute);
 
         item.IconData = item.Id switch
         {
@@ -666,10 +750,10 @@ public partial class DashboardViewModel : ObservableObject
                 return;
             }
 
-            // 6. Navigation Route
+            // 6. Navigation Route (use debounced FastNavigateAsync so rapid taps never freeze Shell)
             if (!string.IsNullOrWhiteSpace(item.TargetRoute))
             {
-                await Shell.Current.GoToAsync(item.TargetRoute);
+                await FastNavigateAsync(item.TargetRoute);
             }
         }
         catch (Exception ex)
@@ -915,10 +999,13 @@ public partial class DashboardViewModel : ObservableObject
             if (!string.IsNullOrWhiteSpace(fname))
             {
                 UserName = $"{fname} {lname}".Trim();
+                var parts = fname.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                FirstName = parts.Length > 0 ? parts[0] : fname.Trim();
             }
             else
             {
                 UserName = "User";
+                FirstName = "User";
             }
 
             string userId = RescuAR.Services.SupabaseService.Instance.Client?.Auth.CurrentUser?.Id
@@ -948,6 +1035,10 @@ public partial class DashboardViewModel : ObservableObject
             PreparednessCompletedItems = completed;
             PreparednessTotalItems = total;
             ScoreProgress = score / 100.0;
+            int passScore = !string.IsNullOrWhiteSpace(userId) && Preferences.Default.ContainsKey($"PASS_Score_{userId}")
+                ? Preferences.Default.Get($"PASS_Score_{userId}", 0)
+                : Preferences.Default.Get("PASS_Score", 0);
+            PassScoreText = $"{passScore}%";
             OnPropertyChanged(nameof(ActiveAdvisoriesTitleText));
             OnPropertyChanged(nameof(PreparednessReadyTitleText));
             OnPropertyChanged(nameof(PreparednessItemsDetailText));
@@ -978,7 +1069,7 @@ public partial class DashboardViewModel : ObservableObject
                     var location = await Geolocation.Default.GetLastKnownLocationAsync();
                     if (location == null)
                     {
-                        var request = new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(5));
+                        var request = new GeolocationRequest(GeolocationAccuracy.Low, TimeSpan.FromSeconds(2));
                         location = await Geolocation.Default.GetLocationAsync(request);
                     }
 
@@ -994,17 +1085,64 @@ public partial class DashboardViewModel : ObservableObject
                 System.Diagnostics.Debug.WriteLine($"GPS location fetch notice: {ex.Message}");
             }
 
-            var weather = await _weatherService.GetWeatherAsync(lat, lng);
+            var weather = await Task.Run(() => _weatherService.GetWeatherAsync(lat, lng));
             if (weather != null)
             {
-                WeatherTemperatureText = $"{Math.Round(weather.TemperatureCelsius)} °C";
-                WeatherHighLowText = $"H: {Math.Round(weather.MaxTempCelsius)}° • L: {Math.Round(weather.MinTempCelsius)}°";
+                int currentTemp = (int)Math.Round(weather.TemperatureCelsius);
+                WeatherTemperatureText = $"{currentTemp}°C";
+                WeatherHighLowText = $"H: {Math.Round(weather.MaxTempCelsius)}° · L: {Math.Round(weather.MinTempCelsius)}°";
                 WeatherConditionTitle = weather.ConditionDescription;
-                WeatherConditionSummary = weather.ConditionSummary;
                 WeatherIconData = weather.IconPathData;
                 OnPropertyChanged(nameof(WeatherIconGeometry));
                 LocationName = weather.LocationName;
-                WeatherSummary = $"{WeatherTemperatureText} • {WeatherConditionTitle}";
+                WeatherSummary = $"{WeatherTemperatureText} · {WeatherConditionTitle}";
+                WeatherUpdatedLabel = $"Updated {weather.FetchedAt:h:mm tt}";
+
+                bool hasRainAhead = weather.WeatherCode >= 51 ||
+                                    weather.HourlyForecast.Any(h => h.WeatherCode >= 51);
+                WeatherConditionSummary = hasRainAhead
+                    ? "Expected over the next 6 hours"
+                    : weather.ConditionSummary;
+                WeatherAdvisoryHeadline = hasRainAhead
+                    ? "Rain is expected to continue"
+                    : $"{weather.ConditionDescription} expected in your area";
+
+                HourlyForecastItems.Clear();
+                if (weather.HourlyForecast.Count > 0)
+                {
+                    foreach (var slot in weather.HourlyForecast.Take(6))
+                    {
+                        HourlyForecastItems.Add(new HourlyWeatherSlot
+                        {
+                            TimeLabel = slot.TimeLabel,
+                            ConditionLabel = slot.ShortCondition,
+                            TempLabel = $"{Math.Round(slot.TemperatureCelsius)}°"
+                        });
+                    }
+                }
+                else
+                {
+                    var now = DateTime.Now;
+                    string shortCond = weather.ConditionDescription.Contains("Rain", StringComparison.OrdinalIgnoreCase)
+                        ? "Rain"
+                        : weather.ConditionDescription.Contains("Drizzle", StringComparison.OrdinalIgnoreCase)
+                            ? "Drizzle"
+                            : weather.ConditionDescription.Contains("Storm", StringComparison.OrdinalIgnoreCase)
+                                ? "Storm"
+                                : weather.ConditionDescription.Contains("Cloud", StringComparison.OrdinalIgnoreCase)
+                                    ? "Cloudy"
+                                    : "Clear";
+                    for (int i = 0; i < 6; i++)
+                    {
+                        HourlyForecastItems.Add(new HourlyWeatherSlot
+                        {
+                            TimeLabel = now.AddHours(i + 1).ToString("h tt", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant(),
+                            ConditionLabel = shortCond,
+                            TempLabel = $"{currentTemp}°"
+                        });
+                    }
+                }
+                SyncHourlySlots();
             }
         }
         catch (Exception ex)
@@ -1030,13 +1168,31 @@ public partial class DashboardViewModel : ObservableObject
 
     private bool _isNavigatingBento;
 
+    private static string NormalizeTargetRoute(string? route)
+    {
+        if (string.IsNullOrWhiteSpace(route)) return string.Empty;
+        return route switch
+        {
+            "Prepare/EvacuationCenterInfo" => "EvacuationCenterInfoPage",
+            "Prepare/HotlineDirectory" => "HotlineDirectoryPage",
+            "Prepare/Checklist" => "ChecklistPage",
+            "Prepare/PASS" => "PASSPage",
+            "Prepare/Assessment" => "AssessmentPage",
+            "Prepare/PreparednessGuide" => "PreparednessGuidePage",
+            "Prepare/FloodTimeline" => "FloodTimelinePage",
+            "Prepare/FloodHistory" => "FloodHistoryPage",
+            "SafetyCirclePage" => "//Map",
+            _ => route
+        };
+    }
+
     private async Task FastNavigateAsync(string route)
     {
         if (_isNavigatingBento || Shell.Current == null) return;
         _isNavigatingBento = true;
         try
         {
-            await Shell.Current.GoToAsync(route);
+            await Shell.Current.GoToAsync(NormalizeTargetRoute(route));
         }
         catch (Exception ex)
         {
@@ -1044,21 +1200,27 @@ public partial class DashboardViewModel : ObservableObject
         }
         finally
         {
-            // Reset debouncing flag after 300ms
-            _ = Task.Delay(300).ContinueWith(_ => _isNavigatingBento = false);
+            await Task.Delay(180);
+            _isNavigatingBento = false;
         }
+    }
+
+    [RelayCommand]
+    private async Task OpenPrepareHubAsync()
+    {
+        await FastNavigateAsync("PreparePage");
     }
 
     [RelayCommand]
     private async Task OpenPASSAsync()
     {
-        await FastNavigateAsync("Prepare/PASS");
+        await FastNavigateAsync("PASSPage");
     }
 
     [RelayCommand]
     private async Task OpenChecklistAsync()
     {
-        await FastNavigateAsync("PreparePage");
+        await FastNavigateAsync("ChecklistPage");
     }
 
     [RelayCommand]
@@ -1070,25 +1232,71 @@ public partial class DashboardViewModel : ObservableObject
     [RelayCommand]
     private async Task OpenHotlinesAsync()
     {
-        await FastNavigateAsync("Prepare/HotlineDirectory");
+        await FastNavigateAsync("HotlineDirectoryPage");
     }
 
     [RelayCommand]
     private async Task OpenEvacuationAsync()
     {
-        await FastNavigateAsync("Prepare/EvacuationCenterInfo");
+        await FastNavigateAsync("EvacuationCenterInfoPage");
     }
 
     [RelayCommand]
     private async Task OpenSafetyCircleAsync()
     {
-        await FastNavigateAsync("SafetyCirclePage");
+        await FastNavigateAsync("//Map");
     }
 
     [RelayCommand]
     private async Task OpenAdvisoriesAsync()
     {
+        IsWeatherSheetVisible = false;
         await FastNavigateAsync("AdvisoryFeedPage");
+    }
+
+    [RelayCommand]
+    private void OpenWeatherSheet()
+    {
+        if (HourlyForecastItems.Count == 0)
+        {
+            var now = DateTime.Now;
+            for (int i = 0; i < 6; i++)
+            {
+                HourlyForecastItems.Add(new HourlyWeatherSlot
+                {
+                    TimeLabel = now.AddHours(i + 1).ToString("h tt", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant(),
+                    ConditionLabel = "Local",
+                    TempLabel = "--°"
+                });
+            }
+            SyncHourlySlots();
+        }
+        IsWeatherSheetVisible = true;
+    }
+
+    [RelayCommand]
+    private void CloseWeatherSheet()
+    {
+        IsWeatherSheetVisible = false;
+    }
+
+    [RelayCommand]
+    private async Task OpenPreparednessGuidesAsync()
+    {
+        IsWeatherSheetVisible = false;
+        await FastNavigateAsync("PreparednessGuidePage");
+    }
+
+    [RelayCommand]
+    private async Task OpenSummaryAsync()
+    {
+        await FastNavigateAsync("SummaryPage");
+    }
+
+    [RelayCommand]
+    private async Task OpenNotificationsAsync()
+    {
+        await FastNavigateAsync("NotificationsPage");
     }
 
     [RelayCommand]
@@ -1138,11 +1346,11 @@ public partial class DashboardViewModel : ObservableObject
         }
         else if (item.ActionType == "Checklist")
         {
-            await Shell.Current.GoToAsync("Prepare/Checklist");
+            await Shell.Current.GoToAsync("ChecklistPage");
         }
         else if (item.ActionType == "LearnMore")
         {
-            await Shell.Current.GoToAsync("Prepare/FloodTimeline");
+            await Shell.Current.GoToAsync("FloodTimelinePage");
         }
     }
 
@@ -1163,12 +1371,18 @@ public partial class DashboardViewModel : ObservableObject
         }
     }
 
+    private readonly CommunityReportService _dashboardReportService = new();
+
     private async Task LoadRealtimeBentoBoxDataAsync()
     {
         try
         {
-            // 1. Fetch Safety Circle Data dynamically from DashboardDataService / Supabase
-            var safetyData = await RescuAR.App.Services.Dashboard.DashboardDataService.Instance.GetSafetyCircleDataAsync();
+            // Fetch Safety Circle and Community Reports in parallel off the UI thread
+            var safetyTask = Task.Run(() => RescuAR.App.Services.Dashboard.DashboardDataService.Instance.GetSafetyCircleDataAsync());
+            var reportsTask = Task.Run(() => _dashboardReportService.GetReportsAsync());
+            await Task.WhenAll(safetyTask, reportsTask);
+
+            var safetyData = safetyTask.Result;
             if (safetyData != null && safetyData.Groups != null && safetyData.Groups.Count > 0)
             {
                 var g1 = safetyData.Groups[0];
@@ -1201,9 +1415,8 @@ public partial class DashboardViewModel : ObservableObject
                 SafetyCircleGroup2BadgeText = "SETUP";
             }
 
-            // 2. Fetch Live Community Incident Reports from CommunityReportService
-            var reportService = new CommunityReportService();
-            var liveReports = await reportService.GetReportsAsync();
+            // 2. Apply Live Community Incident Reports
+            var liveReports = reportsTask.Result;
             if (liveReports != null && liveReports.Count > 0)
             {
                 var r1 = liveReports[0];

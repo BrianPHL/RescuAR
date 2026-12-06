@@ -32,6 +32,18 @@ public partial class PrepareViewModel : ObservableObject
     [ObservableProperty]
     private string _preparednessStatus = "60% Ready • 6 of 10 Items Prepared";
 
+    [ObservableProperty]
+    private string _kitSummaryText = "6 of 10 essentials prepared";
+
+    [ObservableProperty]
+    private string _passScoreDisplay = "72%";
+
+    [ObservableProperty]
+    private string _nearestShelterDistance = "877 m";
+
+    [ObservableProperty]
+    private string _nearestShelterName = "Malanday Elementary School";
+
     public PrepareViewModel() : this(DashboardDataService.Instance)
     {
     }
@@ -52,6 +64,19 @@ public partial class PrepareViewModel : ObservableObject
             TotalItems = data.TotalItems;
             ProgressFraction = TotalItems > 0 ? (double)PreparedItems / TotalItems : 0.0;
             PreparednessStatus = $"{PercentReady}% Ready • {PreparedItems} of {TotalItems} Items Prepared";
+            KitSummaryText = $"{PreparedItems} of {TotalItems} essentials prepared";
+
+            var pass = await _dataService.GetPASSDataAsync();
+            PassScoreDisplay = $"{pass.ScorePercentage}%";
+
+            var evac = await _dataService.GetEvacuationDataAsync();
+            if (!string.IsNullOrWhiteSpace(evac.CenterName))
+            {
+                NearestShelterName = evac.CenterName;
+            }
+            NearestShelterDistance = evac.DistanceMeters >= 1000
+                ? $"{evac.DistanceMeters / 1000.0:0.1} km"
+                : $"{Math.Round(evac.DistanceMeters):0} m";
         }
         catch (Exception ex)
         {
@@ -59,28 +84,35 @@ public partial class PrepareViewModel : ObservableObject
         }
     }
     
+    private bool _isNavigating;
+
     [RelayCommand]
     private async Task BackAsync()
     {
-        if (Shell.Current != null)
+        if (_isNavigating || Shell.Current == null) return;
+        _isNavigating = true;
+        try
         {
-            try
-            {
-                await Shell.Current.GoToAsync("..");
-            }
-            catch
-            {
-                await Shell.Current.GoToAsync("//Home");
-            }
+            await Shell.Current.GoToAsync("..");
+        }
+        catch
+        {
+            try { await Shell.Current.GoToAsync("//Home"); } catch { }
+        }
+        finally
+        {
+            await Task.Delay(180);
+            _isNavigating = false;
         }
     }
 
     [RelayCommand]
     private async Task NavigateToRouteAsync(string? route)
     {
-        if (string.IsNullOrWhiteSpace(route) || Shell.Current == null)
+        if (_isNavigating || string.IsNullOrWhiteSpace(route) || Shell.Current == null)
             return;
 
+        _isNavigating = true;
         try
         {
             await Shell.Current.GoToAsync(route);
@@ -89,37 +121,42 @@ public partial class PrepareViewModel : ObservableObject
         {
             System.Diagnostics.Debug.WriteLine($"Navigation error to {route}: {ex.Message}");
         }
+        finally
+        {
+            await Task.Delay(180);
+            _isNavigating = false;
+        }
     }
 
     [RelayCommand]
     private async Task OpenChecklistAsync()
     {
-        await NavigateToRouteAsync("Prepare/Checklist");
+        await NavigateToRouteAsync("ChecklistPage");
     }
 
     [RelayCommand]
     private async Task OpenAssessmentAsync()
     {
-        // Household Hazard Assessment linked to PASSViewModel (Prepare/PASS)
-        await NavigateToRouteAsync("Prepare/PASS");
+        // Household Hazard Assessment linked to PASSViewModel (PASSPage)
+        await NavigateToRouteAsync("PASSPage");
     }
 
     [RelayCommand]
     private async Task OpenEvacuationCenterAsync()
     {
-        await NavigateToRouteAsync("Prepare/EvacuationCenterInfo");
+        await NavigateToRouteAsync("EvacuationCenterInfoPage");
     }
 
     [RelayCommand]
     private async Task OpenHotlineDirectoryAsync()
     {
-        await NavigateToRouteAsync("Prepare/HotlineDirectory");
+        await NavigateToRouteAsync("HotlineDirectoryPage");
     }
 
     [RelayCommand]
     private async Task OpenPreparednessGuideAsync()
     {
-        await NavigateToRouteAsync("Prepare/PreparednessGuide");
+        await NavigateToRouteAsync("PreparednessGuidePage");
     }
 
     [RelayCommand]

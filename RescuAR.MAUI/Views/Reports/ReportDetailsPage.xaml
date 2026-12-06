@@ -6,206 +6,94 @@
     xmlns:models="clr-namespace:RescuAR.App.Models"
     x:Class="RescuAR.App.Views.Reports.ReportDetailsPage"
     x:DataType="vm:ReportDetailsViewModel"
+    Title="Report details"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    BackgroundColor="#F4F8F7">
 
     <Grid RowDefinitions="Auto, *">
-        <!-- Top App Bar (Dark Navy Header) -->
-        <Border Grid.Row="0"
-                BackgroundColor="#132238"
-                HeightRequest="56"
-                StrokeThickness="0"
-                Padding="16,0">
-            <Grid ColumnDefinitions="Auto, *, Auto" VerticalOptions="Center">
-                <!-- Back Button -->
-                <HorizontalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
-                    <HorizontalStackLayout.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding GoBackCommand}" />
-                    </HorizontalStackLayout.GestureRecognizers>
-                    <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="18"
-                          HeightRequest="18"
-                          Aspect="Uniform"
-                          VerticalOptions="Center" />
-                    <Label Text="Back"
-                           TextColor="#FFFFFF"
-                           FontSize="15"
-                           FontAttributes="Bold"
+        <!-- White Top App Bar (Figma 06 / Report details) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding GoBackCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
+
+                    <Label Grid.Column="1"
+                           Text="Report details"
+                           TextColor="#17363D"
+                           FontSize="16"
+                           FontFamily="OpenSansSemibold"
+                           HorizontalOptions="Center"
                            VerticalOptions="Center" />
-                </HorizontalStackLayout>
-
-                <!-- Page Title -->
-                <Label Grid.Column="1"
-                       Text="Report Details"
-                       TextColor="#FFFFFF"
-                       FontSize="18"
-                       FontAttributes="Bold"
-                       HorizontalOptions="Center"
-                       VerticalOptions="Center" />
-
-                <!-- Bell Icon -->
-                <Path Grid.Column="2"
-                      Data="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-                      Fill="#FFFFFF"
-                      WidthRequest="22"
-                      HeightRequest="22"
-                      Aspect="Uniform"
-                      HorizontalOptions="End"
-                      VerticalOptions="Center" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
             </Grid>
         </Border>
 
-        <!-- Main Details Content -->
         <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
-            <VerticalStackLayout Spacing="16" Padding="16,16,16,32">
+            <VerticalStackLayout Spacing="16" Padding="20,16,20,32">
 
-                <!-- Header Title & Breadcrumbs -->
+                <!-- Verified Pill & Category -->
+                <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                    <Border BackgroundColor="#E1F2E9" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,4">
+                        <Label Text="Verified by MCDRRMO" TextColor="#17683F" FontSize="11" FontFamily="OpenSansSemibold" />
+                    </Border>
+                    <Border BackgroundColor="{Binding Report.CategoryBadgeColor}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,4">
+                        <Label Text="{Binding Report.Category}" TextColor="{Binding Report.CategoryTextColor}" FontSize="11" FontFamily="OpenSansSemibold" />
+                    </Border>
+                </HorizontalStackLayout>
+
+                <!-- Title & Author Metadata -->
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="Home / Community / Details" TextColor="#64748B" FontSize="13" FontAttributes="Bold" />
-                    <Label Text="Report Information" TextColor="#0F172A" FontSize="26" FontAttributes="Bold" />
+                    <Label Text="{Binding Report.Title}" TextColor="#17363D" FontSize="24" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" />
+                    <HorizontalStackLayout Spacing="6">
+                        <Label Text="{Binding Report.PostedBy}" TextColor="#5D7377" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Label Text="·" TextColor="#5D7377" FontSize="13" />
+                        <Label Text="{Binding Report.PostedAtText}" TextColor="#5D7377" FontSize="13" />
+                    </HorizontalStackLayout>
                 </VerticalStackLayout>
-                
-                <!-- Main Report Card -->
-                <Border BackgroundColor="#FFFFFF"
-                        Padding="16"
-                        Stroke="#E2E8F0"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 16">
-                    <Border.Shadow>
-                        <Shadow Brush="#000000" Offset="0,4" Radius="8" Opacity="0.04" />
-                    </Border.Shadow>
 
-                    <VerticalStackLayout Spacing="14">
-                        
-                        <!-- Author Header & Category Badge -->
-                        <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="10" VerticalOptions="Center">
-                            <!-- Author Avatar -->
-                            <Border Grid.Column="0"
-                                    WidthRequest="40"
-                                    HeightRequest="40"
-                                    StrokeShape="RoundRectangle 20"
-                                    BackgroundColor="#008080"
-                                    StrokeThickness="0"
-                                    VerticalOptions="Center">
-                                <Label Text="{Binding Report.AuthorInitials}"
-                                       TextColor="#FFFFFF"
-                                       FontSize="15"
-                                       FontAttributes="Bold"
-                                       HorizontalOptions="Center"
-                                       VerticalOptions="Center" />
-                            </Border>
-
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="{Binding Report.PostedBy}" TextColor="#0F172A" FontSize="14" FontAttributes="Bold" LineBreakMode="TailTruncation" />
-                                <Label Text="{Binding Report.PostedAtText}" TextColor="#64748B" FontSize="12" />
-                            </VerticalStackLayout>
-
-                            <!-- Category Badge (No icon, cleanly aligned pill) -->
-                            <Border Grid.Column="2"
-                                    BackgroundColor="{Binding Report.CategoryBadgeColor}"
-                                    StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 12"
-                                    Padding="10,4"
-                                    HorizontalOptions="End"
-                                    VerticalOptions="Center">
-                                <Label Text="{Binding Report.Category}"
-                                       TextColor="{Binding Report.CategoryTextColor}"
-                                       FontSize="11"
-                                       FontAttributes="Bold"
-                                       HorizontalOptions="Center"
-                                       VerticalOptions="Center"
-                                       HorizontalTextAlignment="Center"
-                                       VerticalTextAlignment="Center" />
-                            </Border>
-                        </Grid>
-
-                        <!-- Media Image -->
-                        <Border StrokeShape="RoundRectangle 12"
-                                StrokeThickness="0"
-                                HeightRequest="200"
-                                HorizontalOptions="FillAndExpand"
-                                IsVisible="{Binding Report.HasMedia}">
-                            <Image Source="{Binding Report.MediaUrl}"
-                                   Aspect="AspectFill"
-                                   HorizontalOptions="FillAndExpand"
-                                   VerticalOptions="FillAndExpand" />
-                        </Border>
-
-                        <!-- Title -->
-                        <Label Text="{Binding Report.Title}"
-                               TextColor="#0F172A"
-                               FontSize="20"
-                               FontAttributes="Bold"
-                               LineBreakMode="WordWrap" />
-
-                        <!-- Description -->
-                        <Label Text="{Binding Report.Description}"
-                               TextColor="#475569"
-                               FontSize="14"
-                               LineHeight="1.35"
-                               LineBreakMode="WordWrap" />
-
-                        <!-- Divider -->
-                        <BoxView HeightRequest="1" Color="#E2E8F0" Margin="0,4" />
-
-                        <!-- Details Key-Value List -->
-                        <Grid RowDefinitions="Auto, Auto"
-                              ColumnDefinitions="Auto, *"
-                              RowSpacing="8"
-                              ColumnSpacing="12">
-                            <!-- Address -->
-                            <Label Grid.Row="0" Grid.Column="0"
-                                   Text="Address"
-                                   TextColor="#64748B"
-                                   FontSize="13"
-                                   VerticalOptions="Start" />
-                            <Label Grid.Row="0" Grid.Column="1"
-                                   Text="{Binding Report.Address}"
-                                   TextColor="#0F172A"
-                                   FontSize="13"
-                                   FontAttributes="Bold"
-                                   HorizontalTextAlignment="End"
-                                   LineBreakMode="WordWrap" />
-
-                            <!-- Distance from you -->
-                            <Label Grid.Row="1" Grid.Column="0"
-                                   Text="Distance from you"
-                                   TextColor="#64748B"
-                                   FontSize="13"
-                                   VerticalOptions="Center" />
-                            <Label Grid.Row="1" Grid.Column="1"
-                                   Text="{Binding Report.DistanceText}"
-                                   TextColor="#0F172A"
-                                   FontSize="13"
-                                   FontAttributes="Bold"
-                                   HorizontalTextAlignment="End" />
-                        </Grid>
-                    </VerticalStackLayout>
+                <!-- Media Image -->
+                <Border StrokeShape="RoundRectangle 16" StrokeThickness="0" HeightRequest="210" BackgroundColor="#E5F3F0" IsVisible="{Binding Report.HasMedia}">
+                    <Image Source="{Binding Report.MediaUrl}" Aspect="AspectFill" HeightRequest="210" HorizontalOptions="Fill" VerticalOptions="Fill" />
                 </Border>
 
-                <!-- Comments Section -->
-                <VerticalStackLayout Spacing="10" Margin="0,8,0,0">
-                    <Label Text="Community Comments"
-                           TextColor="#0F172A"
-                           FontSize="17"
-                           FontAttributes="Bold" />
+                <!-- Description -->
+                <Label Text="{Binding Report.Description}" TextColor="#17363D" FontSize="14" LineHeight="1.45" LineBreakMode="WordWrap" />
 
-                    <!-- Input Box Row -->
+                <!-- Location Card (Figma) -->
+                <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16,14">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalOptions="Center">
+                        <Border Grid.Column="0" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="38" HeightRequest="38" VerticalOptions="Center">
+                            <Path Data="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"
+                                  Fill="#00848E" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="{Binding Report.Address}" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" />
+                            <Label Text="{Binding Report.DistanceText}" TextColor="#5D7377" FontSize="12" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <!-- Community Discussion Section -->
+                <VerticalStackLayout Spacing="12" Margin="0,4,0,0">
+                    <Label Text="Community discussion" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" />
+
+                    <!-- Comment Input Row -->
                     <Grid ColumnDefinitions="*, Auto" ColumnSpacing="8">
-                        <Border Grid.Column="0"
-                                BackgroundColor="#FFFFFF"
-                                Stroke="#E2E8F0"
-                                StrokeThickness="1"
-                                StrokeShape="RoundRectangle 12"
-                                Padding="12,0"
-                                HeightRequest="46">
+                        <Border Grid.Column="0" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14,0" HeightRequest="48">
                             <Entry Text="{Binding NewCommentText}"
-                                   Placeholder="Add a community comment..."
-                                   PlaceholderColor="#94A3B8"
-                                   TextColor="#0F172A"
+                                   Placeholder="Add an update..."
+                                   PlaceholderColor="#8DA2A6"
+                                   TextColor="#17363D"
                                    FontSize="14"
                                    VerticalOptions="Center"
+                                   BackgroundColor="Transparent"
                                    ReturnType="Send"
                                    ReturnCommand="{Binding AddCommentCommand}" />
                         </Border>
@@ -213,82 +101,45 @@
                         <Button Grid.Column="1"
                                 Text="Post"
                                 TextColor="#FFFFFF"
-                                BackgroundColor="#008080"
+                                BackgroundColor="#00747D"
                                 FontSize="14"
-                                FontAttributes="Bold"
+                                FontFamily="OpenSansSemibold"
                                 CornerRadius="12"
-                                HeightRequest="46"
+                                HeightRequest="48"
                                 Padding="18,0"
                                 Command="{Binding AddCommentCommand}" />
                     </Grid>
 
                     <!-- Empty Comments State -->
-                    <Label Text="Be the first to leave a comment..."
-                           TextColor="#94A3B8"
-                           FontSize="14"
+                    <Label Text="No comments yet. Share a helpful local update."
+                           TextColor="#5D7377"
+                           FontSize="13"
                            HorizontalOptions="Center"
                            HorizontalTextAlignment="Center"
-                           Margin="0,24,0,16"
+                           Margin="0,16,0,12"
                            IsVisible="{Binding HasNoComments}" />
 
-                    <!-- Comments Collection -->
-                    <CollectionView ItemsSource="{Binding Report.Comments}"
-                                    Margin="0,4,0,0">
-                        <CollectionView.ItemTemplate>
+                    <!-- Comments List (BindableLayout inside ScrollView prevents nested RecyclerView freeze) -->
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Report.Comments}" Spacing="10">
+                        <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="models:CommunityComment">
-                                <Border BackgroundColor="#FFFFFF"
-                                        Margin="0,0,0,8"
-                                        Padding="12"
-                                        Stroke="#E2E8F0"
-                                        StrokeThickness="1"
-                                        StrokeShape="RoundRectangle 14">
-                                    <Border.Shadow>
-                                        <Shadow Brush="#000000" Offset="0,2" Radius="4" Opacity="0.03" />
-                                    </Border.Shadow>
-
+                                <Border BackgroundColor="#FFFFFF" Padding="14" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14">
                                     <Grid ColumnDefinitions="Auto, *" ColumnSpacing="10" RowDefinitions="Auto, Auto">
-                                        <!-- Avatar -->
-                                        <Border Grid.Row="0" Grid.Column="0" Grid.RowSpan="2"
-                                                WidthRequest="36" HeightRequest="36"
-                                                StrokeShape="RoundRectangle 18"
-                                                StrokeThickness="0"
-                                                BackgroundColor="#008080"
-                                                VerticalOptions="Start">
-                                            <Label Text="{Binding AuthorInitial}"
-                                                   TextColor="#FFFFFF"
-                                                   FontSize="16"
-                                                   FontAttributes="Bold"
-                                                   HorizontalOptions="Center"
-                                                   VerticalOptions="Center" />
+                                        <Border Grid.Row="0" Grid.Column="0" Grid.RowSpan="2" WidthRequest="34" HeightRequest="34" StrokeShape="RoundRectangle 12" StrokeThickness="0" BackgroundColor="#E5F3F0" VerticalOptions="Start">
+                                            <Label Text="{Binding AuthorInitial}" TextColor="#00747D" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
                                         </Border>
 
-                                        <!-- Author Name & Time -->
                                         <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*, Auto" ColumnSpacing="8" VerticalOptions="Center">
-                                            <Label Grid.Column="0"
-                                                   Text="{Binding DisplayAuthorName}"
-                                                   TextColor="#0F172A"
-                                                   FontSize="13"
-                                                   FontAttributes="Bold"
-                                                   LineBreakMode="TailTruncation" />
-                                            <Label Grid.Column="1"
-                                                   Text="{Binding PostedAtText}"
-                                                   TextColor="#94A3B8"
-                                                   FontSize="11"
-                                                   VerticalOptions="Center" />
+                                            <Label Grid.Column="0" Text="{Binding DisplayAuthorName}" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" LineBreakMode="TailTruncation" />
+                                            <Label Grid.Column="1" Text="{Binding PostedAtText}" TextColor="#5D7377" FontSize="11" VerticalOptions="Center" />
                                         </Grid>
 
-                                        <!-- Content -->
-                                        <Label Grid.Row="1" Grid.Column="1"
-                                               Text="{Binding Content}"
-                                               TextColor="#475569"
-                                               FontSize="13"
-                                               Margin="0,2,0,0"
-                                               LineBreakMode="WordWrap" />
+                                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding Content}" TextColor="#5D7377" FontSize="13" Margin="0,3,0,0" LineHeight="1.35" LineBreakMode="WordWrap" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>
-                        </CollectionView.ItemTemplate>
-                    </CollectionView>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>

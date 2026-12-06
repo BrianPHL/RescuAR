@@ -36,6 +36,12 @@ public partial class HotlineDirectoryViewModel : ObservableObject
     [ObservableProperty]
     private bool _isLoading;
 
+    [ObservableProperty]
+    private bool _isCallConfirmVisible;
+
+    [ObservableProperty]
+    private HotlineDirectoryItem? _selectedHotline;
+
     public HotlineDirectoryViewModel()
     {
         LoadDefaultHotlines();
@@ -126,6 +132,31 @@ public partial class HotlineDirectoryViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void PromptCallConfirm(HotlineDirectoryItem? item)
+    {
+        if (item == null) return;
+        SelectedHotline = item;
+        IsCallConfirmVisible = true;
+    }
+
+    [RelayCommand]
+    private void CancelCallConfirm()
+    {
+        IsCallConfirmVisible = false;
+    }
+
+    [RelayCommand]
+    private async Task ConfirmPhoneCallAsync()
+    {
+        var number = SelectedHotline?.Number;
+        IsCallConfirmVisible = false;
+        if (!string.IsNullOrWhiteSpace(number))
+        {
+            await MakePhoneCall(number);
+        }
+    }
+
+    [RelayCommand]
     private async Task MakePhoneCall(string number)
     {
         if (string.IsNullOrWhiteSpace(number)) return;
@@ -145,19 +176,25 @@ public partial class HotlineDirectoryViewModel : ObservableObject
         }
     }
 
+    private bool _isNavigating;
+
     [RelayCommand]
     private async Task BackAsync()
     {
-        if (Shell.Current != null)
+        if (_isNavigating || Shell.Current == null) return;
+        _isNavigating = true;
+        try
         {
-            try
-            {
-                await Shell.Current.GoToAsync("..");
-            }
-            catch
-            {
-                await Shell.Current.GoToAsync("//Home");
-            }
+            await Shell.Current.GoToAsync("..");
+        }
+        catch
+        {
+            try { await Shell.Current.GoToAsync("//Home"); } catch { }
+        }
+        finally
+        {
+            await Task.Delay(180);
+            _isNavigating = false;
         }
     }
 }

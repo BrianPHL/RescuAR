@@ -40,7 +40,7 @@ public partial class QuickActionsViewModel : ObservableObject
             Title = "Emergency Hotlines",
             Subtitle = "Prepare / Emergency Hotlines",
             IconData = "M6.62,10.79C8.06,13.62 10.38,15.94 13.21,17.38L15.41,15.18C15.69,14.9 16.08,14.82 16.43,14.93C17.55,15.3 18.75,15.5 20,15.5A1,1 0 0,1 21,16.5V20A1,1 0 0,1 20,21C10.61,21 3,13.39 3,4A1,1 0 0,1 4,3H7.5A1,1 0 0,1 8.5,4C8.5,5.25 8.7,6.45 9.07,7.57C9.18,7.92 9.1,8.31 8.82,8.59L6.62,10.79Z",
-            TargetRoute = "Prepare/HotlineDirectory"
+            TargetRoute = "HotlineDirectoryPage"
         });
 
         Actions.Add(new QuickActionItem
@@ -48,7 +48,7 @@ public partial class QuickActionsViewModel : ObservableObject
             Title = "Find Nearest Evacuation Center",
             Subtitle = "Prepare / Evacuation Centers",
             IconData = "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z",
-            TargetRoute = "Prepare/EvacuationCenterInfo"
+            TargetRoute = "EvacuationCenterInfoPage"
         });
 
         Actions.Add(new QuickActionItem
@@ -56,7 +56,7 @@ public partial class QuickActionsViewModel : ObservableObject
             Title = "Safety Circle",
             Subtitle = "Map / Safety Circle",
             IconData = "M16,13C15.71,13 15.42,13.04 15.15,13.11C14.07,12.38 12.77,12 11.33,12C7.03,12 3,15.5 3,19H19.67C18.66,17.2 17.5,15.2 16,13Z M11.33,4A4,4 0 0,0 7.33,8A4,4 0 0,0 11.33,12A4,4 0 0,0 15.33,8A4,4 0 0,0 11.33,4Z",
-            TargetRoute = "SafetyCirclePage"
+            TargetRoute = "//Map"
         });
     }
 

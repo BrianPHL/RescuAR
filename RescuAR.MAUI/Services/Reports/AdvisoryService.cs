@@ -264,7 +264,7 @@ public static class RealtimeAdvisoryManager
                 try
                 {
                     List<DisasterAdvisory>? advisories =
-                        await _service.TryGetRemoteAdvisoriesAsync();
+                        await Task.Run(() => _service.TryGetRemoteAdvisoriesAsync());
 
                     if (advisories is null ||
                         advisories.Count == 0)

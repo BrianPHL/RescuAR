@@ -11,15 +11,56 @@ public partial class AppShell : Shell
 
     private static void RegisterRoutes()
     {
-        // Prepare
+        // Prepare (single-segment routes prevent MAUI Shell from pushing PreparePage underneath subpages)
         Routing.RegisterRoute(
             "PreparePage",
             typeof(RescuAR.App.Views.Prepare.PreparePage));
 
         Routing.RegisterRoute(
-            "Prepare",
-            typeof(RescuAR.App.Views.Prepare.PreparePage));
+            "ChecklistPage",
+            typeof(RescuAR.App.Views.Prepare.ChecklistPage));
 
+        Routing.RegisterRoute(
+            "PASSPage",
+            typeof(RescuAR.App.Views.Prepare.PASSPage));
+
+        Routing.RegisterRoute(
+            "AssessmentPage",
+            typeof(RescuAR.App.Views.Prepare.AssessmentPage));
+
+        Routing.RegisterRoute(
+            "EvacuationCenterInfoPage",
+            typeof(RescuAR.App.Views.Prepare.EvacuationCenterInfoPage));
+
+        Routing.RegisterRoute(
+            "HotlineDirectoryPage",
+            typeof(RescuAR.App.Views.Prepare.HotlineDirectoryPage));
+
+        Routing.RegisterRoute(
+            "PreparednessGuidePage",
+            typeof(RescuAR.App.Views.Prepare.PreparednessGuidePage));
+
+        Routing.RegisterRoute(
+            "PracticeARPage",
+            typeof(RescuAR.App.Views.Prepare.PracticeARPage));
+
+        Routing.RegisterRoute(
+            "HistoricalPhotosPage",
+            typeof(RescuAR.App.Views.Prepare.HistoricalPhotosPage));
+
+        Routing.RegisterRoute(
+            "DocumentaryVideosPage",
+            typeof(RescuAR.App.Views.Prepare.DocumentaryVideosPage));
+
+        Routing.RegisterRoute(
+            "FloodTimelinePage",
+            typeof(RescuAR.App.Views.Prepare.FloodTimelinePage));
+
+        Routing.RegisterRoute(
+            "PdfViewerPage",
+            typeof(RescuAR.App.Views.Prepare.PdfViewerPage));
+
+        // Legacy Prepare/* aliases (without a colliding "Prepare" route so Back returns directly to caller)
         Routing.RegisterRoute(
             "Prepare/Checklist",
             typeof(RescuAR.App.Views.Prepare.ChecklistPage));

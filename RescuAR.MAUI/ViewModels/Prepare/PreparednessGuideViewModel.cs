@@ -27,6 +27,13 @@ public class ProtocolPageItem
     public string DetailedContent { get; set; } = string.Empty;
 }
 
+public class GuideStepItem
+{
+    public string Title { get; set; } = string.Empty;
+    public string Subtitle { get; set; } = string.Empty;
+    public string ActionKey { get; set; } = string.Empty;
+}
+
 public partial class PreparednessGuideViewModel : ObservableObject
 {
     [ObservableProperty]
@@ -34,6 +41,37 @@ public partial class PreparednessGuideViewModel : ObservableObject
 
     [ObservableProperty]
     private string _subtitle = "Official DRRMO Rescue 161 Standard Operating Guidelines";
+
+    [ObservableProperty]
+    private string _activeViewMode = "Hub";
+
+    [ObservableProperty]
+    private string _activePhase = "Before";
+
+    [ObservableProperty]
+    private string _topBarTitle = "Preparedness guides";
+
+    [ObservableProperty]
+    private string _phaseHeading = "Before a flood";
+
+    [ObservableProperty]
+    private string _phaseSubtitle = "Preparation guide · follow official local instructions.";
+
+    [ObservableProperty]
+    private bool _hasPhaseAlert;
+
+    [ObservableProperty]
+    private string _phaseAlertTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _phaseAlertBody = string.Empty;
+
+    [ObservableProperty]
+    private string _sourceAttributionText = "Source: Marikina City DRRMO & DOST-PAGASA";
+
+    public bool IsHubMode => ActiveViewMode == "Hub";
+    public bool IsHazardGuideMode => ActiveViewMode == "Flood" || ActiveViewMode == "Earthquake";
+    public bool IsOfficialSourceMode => ActiveViewMode == "OfficialSource";
 
     [ObservableProperty]
     private int _selectedPageIndex = 0;
@@ -55,6 +93,8 @@ public partial class PreparednessGuideViewModel : ObservableObject
 
     public ObservableCollection<ProtocolPageItem> ProtocolPages { get; } = new();
 
+    public ObservableCollection<GuideStepItem> ActivePhaseSteps { get; } = new();
+
     public ObservableCollection<ImageSource> PdfPageImages { get; } = new();
 
     public PreparednessGuideViewModel()
@@ -64,6 +104,14 @@ public partial class PreparednessGuideViewModel : ObservableObject
         {
             CurrentPage = ProtocolPages[0];
         }
+        RefreshHazardPhaseContent();
+    }
+
+    partial void OnActiveViewModeChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsHubMode));
+        OnPropertyChanged(nameof(IsHazardGuideMode));
+        OnPropertyChanged(nameof(IsOfficialSourceMode));
     }
 
     private void InitializeProtocolPages()
@@ -369,18 +417,202 @@ public partial class PreparednessGuideViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void OpenFloodGuide()
+    {
+        ActiveViewMode = "Flood";
+        ActivePhase = "Before";
+        TopBarTitle = "Flood preparedness";
+        RefreshHazardPhaseContent();
+    }
+
+    [RelayCommand]
+    private void OpenEarthquakeGuide()
+    {
+        ActiveViewMode = "Earthquake";
+        ActivePhase = "Before";
+        TopBarTitle = "Earthquake preparedness";
+        RefreshHazardPhaseContent();
+    }
+
+    [RelayCommand]
+    private void OpenOfficialSource()
+    {
+        ActiveViewMode = "OfficialSource";
+        TopBarTitle = "Official source guide";
+    }
+
+    [RelayCommand]
+    private void ReturnToGuidesHub()
+    {
+        ActiveViewMode = "Hub";
+        TopBarTitle = "Preparedness guides";
+    }
+
+    [RelayCommand]
+    private void SelectPhase(string phase)
+    {
+        if (string.IsNullOrWhiteSpace(phase)) return;
+        ActivePhase = phase;
+        RefreshHazardPhaseContent();
+    }
+
+    private void RefreshHazardPhaseContent()
+    {
+        ActivePhaseSteps.Clear();
+        bool isEarthquake = ActiveViewMode == "Earthquake";
+
+        if (!isEarthquake)
+        {
+            SourceAttributionText = "Source: Marikina City DRRMO & DOST-PAGASA";
+            if (ActivePhase == "Before")
+            {
+                PhaseHeading = "Before a flood";
+                PhaseSubtitle = "Preparation guide · follow official local instructions.";
+                HasPhaseAlert = false;
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Prepare essential supplies", Subtitle = "Review water, food and medication needs.", ActionKey = "checklist" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Know your evacuation options", Subtitle = "Identify nearby centers and safest routes.", ActionKey = "evacuation" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Plan with your household", Subtitle = "Keep contacts and a meeting plan accessible.", ActionKey = "hotlines" });
+            }
+            else if (ActivePhase == "During")
+            {
+                PhaseHeading = "During a flood";
+                PhaseSubtitle = "Follow current instructions from local authorities.";
+                HasPhaseAlert = true;
+                PhaseAlertTitle = "Avoid entering floodwater";
+                PhaseAlertBody = "Stay on higher ground until local authorities confirm safe conditions.";
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Monitor official river alarms", Subtitle = "15m Standby · 16m Prepare · 18m Mandatory evacuation.", ActionKey = "protocol" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Find local assistance", Subtitle = "Open the emergency hotline directory.", ActionKey = "hotlines" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Locate nearest safe zone", Subtitle = "Check open Marikina evacuation centers.", ActionKey = "evacuation" });
+            }
+            else
+            {
+                PhaseHeading = "After a flood";
+                PhaseSubtitle = "Wait for official clearance before returning to affected areas.";
+                HasPhaseAlert = false;
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Monitor official updates", Subtitle = "Conditions and access may change rapidly.", ActionKey = "protocol" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Update your household", Subtitle = "Let your circle or contacts know you are safe.", ActionKey = "hotlines" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Review official demobilization", Subtitle = "Return only once river level drops below 14.4m.", ActionKey = "protocol" });
+            }
+        }
+        else
+        {
+            SourceAttributionText = "Source: DOST-PHIVOLCS & Marikina City DRRMO";
+            if (ActivePhase == "Before")
+            {
+                PhaseHeading = "Before an earthquake";
+                PhaseSubtitle = "Plan ahead using official preparedness guidance.";
+                HasPhaseAlert = false;
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Review your emergency kit", Subtitle = "Keep essentials ready in an accessible go-bag.", ActionKey = "checklist" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Discuss a household plan", Subtitle = "Agree how to reconnect after an event.", ActionKey = "hotlines" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Know nearby evacuation locations", Subtitle = "Review open-space areas and access routes.", ActionKey = "evacuation" });
+            }
+            else if (ActivePhase == "During")
+            {
+                PhaseHeading = "During an earthquake";
+                PhaseSubtitle = "Use official guidance for your location and conditions.";
+                HasPhaseAlert = true;
+                PhaseAlertTitle = "Protect yourself first";
+                PhaseAlertBody = "Do not run outside while shaking occurs. Drop, cover, and hold on until it stops.";
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Drop, cover and hold on", Subtitle = "Protect your head and neck away from windows and heavy objects.", ActionKey = "protocol" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Official preparedness guidance", Subtitle = "Open the Marikina DRRMO earthquake protocol.", ActionKey = "protocol" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Need assistance?", Subtitle = "Open the emergency hotline directory.", ActionKey = "hotlines" });
+            }
+            else
+            {
+                PhaseHeading = "After an earthquake";
+                PhaseSubtitle = "Follow official advice and check for updated local hazards.";
+                HasPhaseAlert = false;
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Check local advisories", Subtitle = "Expect aftershocks and inspect for structural hazards.", ActionKey = "protocol" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Check on your circle", Subtitle = "Request a safety update when connected.", ActionKey = "hotlines" });
+                ActivePhaseSteps.Add(new GuideStepItem { Title = "Find a listed center", Subtitle = "Review open evacuation centers and safe routes.", ActionKey = "evacuation" });
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task HandleGuideStepAsync(GuideStepItem? step)
+    {
+        if (step == null) return;
+
+        switch (step.ActionKey)
+        {
+            case "checklist":
+                await OpenChecklistAsync();
+                break;
+            case "evacuation":
+                await OpenEvacuationCentersAsync();
+                break;
+            case "hotlines":
+                await OpenHotlinesAsync();
+                break;
+            case "protocol":
+                OpenOfficialSource();
+                break;
+        }
+    }
+
+    private bool _isNavigating;
+
+    private async Task SafeNavigateAsync(string route)
+    {
+        if (_isNavigating || Shell.Current == null) return;
+        _isNavigating = true;
+        try
+        {
+            await Shell.Current.GoToAsync(route);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"PreparednessGuide navigation error ({route}): {ex.Message}");
+        }
+        finally
+        {
+            await Task.Delay(180);
+            _isNavigating = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenChecklistAsync()
+    {
+        await SafeNavigateAsync("ChecklistPage");
+    }
+
+    [RelayCommand]
+    private async Task OpenEvacuationCentersAsync()
+    {
+        await SafeNavigateAsync("EvacuationCenterInfoPage");
+    }
+
+    [RelayCommand]
+    private async Task OpenHotlinesAsync()
+    {
+        await SafeNavigateAsync("HotlineDirectoryPage");
+    }
+
+    [RelayCommand]
     private async Task BackAsync()
     {
-        if (Shell.Current != null)
+        if (ActiveViewMode != "Hub")
         {
-            try
-            {
-                await Shell.Current.GoToAsync("..");
-            }
-            catch
-            {
-                await Shell.Current.GoToAsync("//Home");
-            }
+            ReturnToGuidesHub();
+            return;
+        }
+
+        if (_isNavigating || Shell.Current == null) return;
+        _isNavigating = true;
+        try
+        {
+            await Shell.Current.GoToAsync("..");
+        }
+        catch
+        {
+            try { await Shell.Current.GoToAsync("//Home"); } catch { }
+        }
+        finally
+        {
+            await Task.Delay(180);
+            _isNavigating = false;
         }
     }
 }

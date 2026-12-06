@@ -7,66 +7,49 @@
     x:DataType="vm:PASSOverviewViewModel">
 
     <Border StrokeShape="RoundRectangle 20"
-            StrokeThickness="1"
-            Stroke="#BAE6FD"
-            BackgroundColor="#E0F2FE"
-            Padding="14"
-            HeightRequest="175">
-        <Border.Shadow>
-            <Shadow Brush="#0284C7" Offset="0,6" Radius="14" Opacity="0.14" />
-        </Border.Shadow>
+            StrokeThickness="0"
+            Padding="20">
+        <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#084B52" Offset="0.0" />
+                <GradientStop Color="#173B43" Offset="1.0" />
+            </LinearGradientBrush>
+        </Border.Background>
 
-        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
-            <!-- Header Row: Title & Big Score Badge -->
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                <VerticalStackLayout Grid.Column="0" Spacing="2">
+        <VerticalStackLayout Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                <VerticalStackLayout Grid.Column="0" Spacing="4">
                     <Label Text="{Binding Title}"
-                           TextColor="#0284C7"
+                           TextColor="#A7E3DC"
                            FontSize="11"
-                           FontAttributes="Bold" />
+                           FontFamily="OpenSansSemibold"
+                           TextTransform="Uppercase"
+                           CharacterSpacing="0.8" />
                     <Label Text="{Binding ScoreText}"
-                           TextColor="#0369A1"
-                           FontSize="22"
-                           FontAttributes="Bold" />
+                           TextColor="#FFFFFF"
+                           FontSize="32"
+                           FontFamily="OpenSansSemibold" />
                 </VerticalStackLayout>
+
+                <Border Grid.Column="1" BackgroundColor="#1AFFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 14" WidthRequest="44" HeightRequest="44" VerticalOptions="Center">
+                    <Path Data="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9L10,17Z"
+                          Fill="#FFFFFF" WidthRequest="22" HeightRequest="22" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Border>
             </Grid>
 
-            <!-- Description Row -->
-            <Label Grid.Row="1"
-                   Text="{Binding Description}"
-                   TextColor="#0369A1"
-                   FontSize="11"
-                   LineBreakMode="WordWrap"
-                   MaxLines="2"
-                   VerticalOptions="Center" />
+            <Label Text="{Binding Description}"
+                   TextColor="#D1EFEA"
+                   FontSize="13"
+                   LineBreakMode="WordWrap" />
 
-            <!-- Take Assessment Action Button (Compact) -->
-            <Border Grid.Row="2"
-                    StrokeShape="RoundRectangle 12"
-                    StrokeThickness="0"
-                    BackgroundColor="#007E8A"
-                    Padding="12,8"
-                    HorizontalOptions="Fill">
-                <Border.Shadow>
-                    <Shadow Brush="#007E8A" Offset="0,3" Radius="6" Opacity="0.25" />
-                </Border.Shadow>
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Command="{Binding TakeAssessmentCommand}" />
-                </Border.GestureRecognizers>
-                <HorizontalStackLayout HorizontalOptions="Center" Spacing="6">
-                    <Path Data="M19,3H14.82C14.4,1.84 13.3,1 12,1C10.7,1 9.6,1.84 9.18,3H5C3.9,3 3,3.9 3,5V19C3,20.1 3.9,21 5,21H19C20.1,21 21,20.1 21,19V5C21,3.9 20.1,3 19,3M12,3C12.55,3 13,3.45 13,4C13,4.55 12.55,5 12,5C11.45,5 11,4.55 11,4C11,3.45 11.45,3 12,3M19,19H5V5H7V7H17V5H19V19Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="14"
-                          HeightRequest="14"
-                          Aspect="Uniform"
-                          VerticalOptions="Center" />
-                    <Label Text="{Binding ButtonText}"
-                           TextColor="#FFFFFF"
-                           FontSize="13"
-                           FontAttributes="Bold"
-                           VerticalOptions="Center" />
-                </HorizontalStackLayout>
-            </Border>
-        </Grid>
+            <Button Text="{Binding ButtonText}"
+                    Command="{Binding TakeAssessmentCommand}"
+                    BackgroundColor="#FFFFFF"
+                    TextColor="#084B52"
+                    FontFamily="OpenSansSemibold"
+                    FontSize="14"
+                    CornerRadius="14"
+                    HeightRequest="46" />
+        </VerticalStackLayout>
     </Border>
 </ContentView>

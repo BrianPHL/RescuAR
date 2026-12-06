@@ -206,9 +206,31 @@ namespace RescuAR.App.ViewModels.Reports
             });
         }
 
+        private System.Threading.CancellationTokenSource? _searchDebounceCts;
+        private System.Threading.CancellationTokenSource? _mapSearchDebounceCts;
+        private DateTimeOffset _lastReportsLoadedUtc = DateTimeOffset.MinValue;
+        private string _lastReportsSignature = string.Empty;
+
         partial void OnSearchQueryChanged(string value)
         {
-            _ = LoadReportsAsync();
+            _searchDebounceCts?.Cancel();
+            _searchDebounceCts?.Dispose();
+            _searchDebounceCts = new System.Threading.CancellationTokenSource();
+            var token = _searchDebounceCts.Token;
+            _ = DebouncedLoadReportsAsync(token);
+        }
+
+        private async Task DebouncedLoadReportsAsync(System.Threading.CancellationToken token)
+        {
+            try
+            {
+                await Task.Delay(300, token);
+                if (!token.IsCancellationRequested)
+                {
+                    await LoadReportsAsync();
+                }
+            }
+            catch (TaskCanceledException) { }
         }
 
         partial void OnSelectedFilterChanged(string value)
@@ -218,7 +240,33 @@ namespace RescuAR.App.ViewModels.Reports
 
         partial void OnMapSearchQueryChanged(string value)
         {
-            _ = SearchOsmLocationsAsync(value);
+            _mapSearchDebounceCts?.Cancel();
+            _mapSearchDebounceCts?.Dispose();
+            _mapSearchDebounceCts = new System.Threading.CancellationTokenSource();
+            var token = _mapSearchDebounceCts.Token;
+            _ = DebouncedSearchOsmLocationsAsync(value, token);
+        }
+
+        private async Task DebouncedSearchOsmLocationsAsync(string query, System.Threading.CancellationToken token)
+        {
+            try
+            {
+                await Task.Delay(350, token);
+                if (!token.IsCancellationRequested)
+                {
+                    await SearchOsmLocationsAsync(query);
+                }
+            }
+            catch (TaskCanceledException) { }
+        }
+
+        public Task LoadReportsIfStaleAsync()
+        {
+            if (Reports.Count > 0 && (DateTimeOffset.UtcNow - _lastReportsLoadedUtc) < TimeSpan.FromSeconds(30))
+            {
+                return Task.CompletedTask;
+            }
+            return LoadReportsAsync();
         }
 
         private async Task SearchOsmLocationsAsync(string query)
@@ -260,15 +308,10 @@ namespace RescuAR.App.ViewModels.Reports
             IsRefreshing = true;
             try
             {
-                // Attempt to fetch current user location for vicinity distance monitoring
+                // Use cached location quickly so switching tabs never blocks on a 2s GPS timeout
                 try
                 {
                     var location = await Geolocation.Default.GetLastKnownLocationAsync();
-                    if (location == null)
-                    {
-                        location = await Geolocation.Default.GetLocationAsync(new GeolocationRequest(GeolocationAccuracy.Low, TimeSpan.FromSeconds(2)));
-                    }
-
                     if (location != null)
                     {
                         UserLatitude = location.Latitude;
@@ -281,9 +324,15 @@ namespace RescuAR.App.ViewModels.Reports
                     System.Diagnostics.Debug.WriteLine($"Vicinity location fetch warning: {locEx.Message}");
                 }
 
-                var list = await _reportService.GetReportsAsync(SearchQuery, SelectedFilter, UserLatitude, UserLongitude);
+                var querySnapshot = SearchQuery;
+                var filterSnapshot = SelectedFilter;
+                var latSnapshot = UserLatitude;
+                var lonSnapshot = UserLongitude;
+                var list = await Task.Run(() => _reportService.GetReportsAsync(querySnapshot, filterSnapshot, latSnapshot, lonSnapshot));
                 ConnectivityStatus.Refresh();
                 if (loadVersion != _feedLoadVersion || !ConnectivityStatus.IsInternetAvailable) return;
+
+                _lastReportsLoadedUtc = DateTimeOffset.UtcNow;
 
                 foreach (var report in list)
                 {
@@ -304,7 +353,13 @@ namespace RescuAR.App.ViewModels.Reports
                 {
                     _seenReportIds.Add(report.Id);
                 }
-                Reports = new ObservableCollection<CommunityReport>(list);
+
+                string newSig = string.Join("|", list.Select(r => $"{r.Id}:{r.LikeCount}:{r.CommentCount}:{r.IsLikedByCurrentUser}"));
+                if (newSig != _lastReportsSignature || Reports.Count != list.Count)
+                {
+                    _lastReportsSignature = newSig;
+                    Reports = new ObservableCollection<CommunityReport>(list);
+                }
 
                 // Update real-time Vicinity Hazard Monitoring Alerts
                 UpdateVicinityHazardAlerts(list);
@@ -660,11 +715,26 @@ namespace RescuAR.App.ViewModels.Reports
             IsSuccessModalVisible = false;
         }
 
+        private bool _isNavigating;
+
         [RelayCommand]
         private async Task ViewReportDetailsAsync(CommunityReport report)
         {
-            if (report == null) return;
-            await Shell.Current.GoToAsync($"ReportDetails?ReportId={report.Id}");
+            if (report == null || _isNavigating || Shell.Current == null) return;
+            _isNavigating = true;
+            try
+            {
+                await Shell.Current.GoToAsync($"ReportDetails?ReportId={report.Id}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ViewReportDetails error: {ex.Message}");
+            }
+            finally
+            {
+                await Task.Delay(180);
+                _isNavigating = false;
+            }
         }
 
         [RelayCommand]
@@ -698,9 +768,40 @@ namespace RescuAR.App.ViewModels.Reports
             }
             UnreadNotificationsCount = 0;
 
-            if (Shell.Current != null)
+            if (_isNavigating || Shell.Current == null) return;
+            _isNavigating = true;
+            try
             {
                 await Shell.Current.GoToAsync("NotificationsPage");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"OpenNotifications error: {ex.Message}");
+            }
+            finally
+            {
+                await Task.Delay(180);
+                _isNavigating = false;
+            }
+        }
+
+        [RelayCommand]
+        private async Task CloseNotificationsAsync()
+        {
+            if (_isNavigating || Shell.Current == null) return;
+            _isNavigating = true;
+            try
+            {
+                await Shell.Current.GoToAsync("..");
+            }
+            catch
+            {
+                try { await Shell.Current.GoToAsync("//Home"); } catch { }
+            }
+            finally
+            {
+                await Task.Delay(180);
+                _isNavigating = false;
             }
         }
 
@@ -730,9 +831,20 @@ namespace RescuAR.App.ViewModels.Reports
         private async Task GoToAdvisoriesFeedAsync()
         {
             ClosePopup();
-            if (Shell.Current != null)
+            if (_isNavigating || Shell.Current == null) return;
+            _isNavigating = true;
+            try
             {
                 await Shell.Current.GoToAsync("AdvisoryFeedPage");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"GoToAdvisoriesFeed error: {ex.Message}");
+            }
+            finally
+            {
+                await Task.Delay(180);
+                _isNavigating = false;
             }
         }
     }

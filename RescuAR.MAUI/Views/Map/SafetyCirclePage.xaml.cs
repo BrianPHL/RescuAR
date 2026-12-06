@@ -29,8 +29,16 @@ namespace RescuAR.App.Views.Map
 
             if (BindingContext is SafetyCircleViewModel vm)
             {
-                await vm.InitializeMapAsync(MapControl);
-                await vm.LoadMyCirclesAsync();
+                _ = InitializeAndLoadAsync(vm);
+            }
+        }
+
+        private async Task InitializeAndLoadAsync(SafetyCircleViewModel vm)
+        {
+            await vm.InitializeMapAsync(MapControl);
+            if (pageVisible)
+            {
+                await vm.LoadMyCirclesAsync(force: false);
             }
         }
 
@@ -51,6 +59,31 @@ namespace RescuAR.App.Views.Map
         private async void MapWindowResumed(object? sender, EventArgs args)
         {
             if (pageVisible) await ViewModel.InitializeMapAsync(MapControl);
+        }
+
+        protected override bool OnBackButtonPressed()
+        {
+            if (ViewModel.IsDeleteConfirmPopupVisible)
+            {
+                ViewModel.CancelDeleteCircleCommand.Execute(null);
+                return true;
+            }
+            if (ViewModel.IsCreatedCirclePopupOpen)
+            {
+                ViewModel.CloseCreatedCirclePopupCommand.Execute(null);
+                return true;
+            }
+            if (ViewModel.IsTutorialPopupVisible)
+            {
+                ViewModel.CloseTutorialCommand.Execute(null);
+                return true;
+            }
+            if (ViewModel.IsCircleDropdownOpen)
+            {
+                ViewModel.ToggleCircleDropdownCommand.Execute(null);
+                return true;
+            }
+            return base.OnBackButtonPressed();
         }
     }
 }

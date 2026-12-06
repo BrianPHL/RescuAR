@@ -7,12 +7,12 @@
     xmlns:camera="clr-namespace:RescuAR.App.Views.Camera"
     xmlns:mapsui="clr-namespace:Mapsui.UI.Maui;assembly=Mapsui.UI.Maui"
     Title="Camera"
-    BackgroundColor="White"
+    BackgroundColor="#F4F8F7"
     Shell.NavBarIsVisible="False"
-    Shell.TabBarBackgroundColor="White"
-    Shell.TabBarForegroundColor="#0A8491"
-    Shell.TabBarTitleColor="#0A8491"
-    Shell.TabBarUnselectedColor="#7F7F7F">
+    Shell.TabBarBackgroundColor="#FFFFFF"
+    Shell.TabBarForegroundColor="#00747D"
+    Shell.TabBarTitleColor="#00747D"
+    Shell.TabBarUnselectedColor="#5D7377">
 
     <!--
         Camera module UI refinement aligned to the supplied Figma prototype.
@@ -22,53 +22,55 @@
     <Grid RowDefinitions="56,Auto,*">
 
         <!-- ============================================================= -->
-        <!-- TOP APP BAR                                                   -->
+        <!-- TOP APP BAR (Figma 2D map / Camera)                           -->
         <!-- ============================================================= -->
         <Grid
             Grid.Row="0"
             ZIndex="200"
-            BackgroundColor="White"
-            Padding="12,0"
-            ColumnDefinitions="68,*,34,34"
-            ColumnSpacing="0">
+            BackgroundColor="#FFFFFF"
+            Padding="14,0"
+            ColumnDefinitions="64,*,38,38"
+            ColumnSpacing="2">
 
             <Grid
                 x:Name="cameraHeaderBackGroup"
                 Grid.Column="0"
-                ColumnDefinitions="18,*"
-                ColumnSpacing="1"
+                ColumnDefinitions="22,*"
+                ColumnSpacing="2"
                 VerticalOptions="Center">
                 <Grid.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnCameraHeaderBackClicked" />
                 </Grid.GestureRecognizers>
-                <Image
-                    Source="lucide_chevron_left_black.png"
-                    WidthRequest="16"
-                    HeightRequest="16"
+                <Path
+                    Data="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"
+                    Fill="#17363D"
+                    WidthRequest="18"
+                    HeightRequest="18"
+                    Aspect="Uniform"
                     HorizontalOptions="Start"
                     VerticalOptions="Center" />
                 <Label
                     Grid.Column="1"
-                    Text="Back"
-                    TextColor="#121212"
-                    FontSize="11"
-                    FontAttributes="Bold"
+                    Text=""
+                    TextColor="#17363D"
+                    FontSize="12"
+                    FontFamily="OpenSansSemibold"
                     VerticalTextAlignment="Center" />
             </Grid>
 
             <Label
                 Grid.Column="1"
-                Text="RescuAR"
-                TextColor="#111111"
-                FontSize="11"
-                FontAttributes="Bold"
+                Text="Camera"
+                TextColor="#17363D"
+                FontSize="17"
+                FontFamily="OpenSansSemibold"
                 HorizontalOptions="Center"
                 VerticalOptions="Center" />
 
             <Border
                 Grid.Column="2"
-                WidthRequest="34"
-                HeightRequest="34"
+                WidthRequest="38"
+                HeightRequest="38"
                 BackgroundColor="Transparent"
                 StrokeThickness="0"
                 VerticalOptions="Center">
@@ -77,16 +79,16 @@
                 </Border.GestureRecognizers>
                 <Image
                     Source="lucide_settings_black.png"
-                    WidthRequest="18"
-                    HeightRequest="18"
+                    WidthRequest="20"
+                    HeightRequest="20"
                     HorizontalOptions="Center"
                     VerticalOptions="Center" />
             </Border>
 
             <Border
                 Grid.Column="3"
-                WidthRequest="34"
-                HeightRequest="34"
+                WidthRequest="38"
+                HeightRequest="38"
                 BackgroundColor="Transparent"
                 StrokeThickness="0"
                 VerticalOptions="Center">
@@ -95,8 +97,8 @@
                 </Border.GestureRecognizers>
                 <Image
                     Source="lucide_bell_black.png"
-                    WidthRequest="18"
-                    HeightRequest="18"
+                    WidthRequest="20"
+                    HeightRequest="20"
                     HorizontalOptions="Center"
                     VerticalOptions="Center" />
             </Border>
@@ -104,33 +106,33 @@
             <BoxView
                 Grid.ColumnSpan="4"
                 HeightRequest="1"
-                BackgroundColor="#E8EAEC"
+                BackgroundColor="#EEF3F2"
                 VerticalOptions="End" />
         </Grid>
 
         <!-- ============================================================= -->
-        <!-- NAVIGATION SUB-TABS SEGMENT (AR / 2D MAP / FLOOD DEPTH)       -->
+        <!-- NAVIGATION SUB-TABS SEGMENT (Figma Pill Tabs)                 -->
         <!-- ============================================================= -->
         <Grid
             Grid.Row="1"
             ZIndex="201"
             BackgroundColor="#FFFFFF"
-            Padding="12,4,12,6">
+            Padding="16,8,16,10">
             <Border
-                BackgroundColor="#F1F5F9"
-                Stroke="#E2E8F0"
+                BackgroundColor="#FFFFFF"
+                Stroke="#DFEAE7"
                 StrokeThickness="1"
-                StrokeShape="RoundRectangle 10"
-                Padding="3">
+                StrokeShape="RoundRectangle 20"
+                Padding="4">
                 <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
                     <!-- Tab 1: AR Evacuation Guidance -->
                     <Border
                         x:Name="subTabArButton"
                         Grid.Column="0"
-                        BackgroundColor="#0A8491"
+                        BackgroundColor="#00747D"
                         StrokeThickness="0"
-                        StrokeShape="RoundRectangle 7"
-                        Padding="4,6">
+                        StrokeShape="RoundRectangle 16"
+                        HeightRequest="36">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnArSubTabClicked" />
                         </Border.GestureRecognizers>
@@ -138,8 +140,8 @@
                             x:Name="subTabArLabel"
                             Text="AR Route"
                             TextColor="#FFFFFF"
-                            FontSize="11.5"
-                            FontAttributes="Bold"
+                            FontSize="12.5"
+                            FontFamily="OpenSansSemibold"
                             HorizontalOptions="Center"
                             VerticalOptions="Center" />
                     </Border>
@@ -150,17 +152,17 @@
                         Grid.Column="1"
                         BackgroundColor="Transparent"
                         StrokeThickness="0"
-                        StrokeShape="RoundRectangle 7"
-                        Padding="4,6">
+                        StrokeShape="RoundRectangle 16"
+                        HeightRequest="36">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnMapSubTabClicked" />
                         </Border.GestureRecognizers>
                         <Label
                             x:Name="subTabMapLabel"
                             Text="2D Map"
-                            TextColor="#64748B"
-                            FontSize="11.5"
-                            FontAttributes="Bold"
+                            TextColor="#5D7377"
+                            FontSize="12.5"
+                            FontFamily="OpenSansSemibold"
                             HorizontalOptions="Center"
                             VerticalOptions="Center" />
                     </Border>
@@ -171,17 +173,17 @@
                         Grid.Column="2"
                         BackgroundColor="Transparent"
                         StrokeThickness="0"
-                        StrokeShape="RoundRectangle 7"
-                        Padding="4,6">
+                        StrokeShape="RoundRectangle 16"
+                        HeightRequest="36">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnFloodSubTabClicked" />
                         </Border.GestureRecognizers>
                         <Label
                             x:Name="subTabFloodLabel"
                             Text="Flood Depth"
-                            TextColor="#64748B"
-                            FontSize="11.5"
-                            FontAttributes="Bold"
+                            TextColor="#5D7377"
+                            FontSize="12.5"
+                            FontFamily="OpenSansSemibold"
                             HorizontalOptions="Center"
                             VerticalOptions="Center" />
                     </Border>
@@ -220,249 +222,221 @@
                 x:Name="mapModeLayer"
                 IsVisible="False"
                 ZIndex="6"
-                BackgroundColor="#F4F5F6">
+                BackgroundColor="#F4F8F7">
                 <mapsui:MapControl x:Name="CameraMapControl"
                                    HorizontalOptions="FillAndExpand"
                                    VerticalOptions="FillAndExpand" />
-                <VerticalStackLayout HorizontalOptions="Start" VerticalOptions="End"
-                                     Margin="8,0,8,6" Padding="5,3" BackgroundColor="#EFFFFFFF"
-                                     InputTransparent="True" MaximumWidthRequest="300">
-                    <Label x:Name="cameraMapStatusLabel" FontSize="10" TextColor="#334155" />
-                    <Label Text="© OpenStreetMap contributors · Made with Maperitive"
-                           FontSize="9" TextColor="#475569" />
-                </VerticalStackLayout>
+                <Border HorizontalOptions="Start"
+                        VerticalOptions="End"
+                        Margin="12,0,12,72"
+                        Padding="10,6"
+                        BackgroundColor="#F2FFFFFF"
+                        Stroke="#DFEAE7"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 10"
+                        InputTransparent="True"
+                        MaximumWidthRequest="280">
+                    <VerticalStackLayout Spacing="1">
+                        <Label x:Name="cameraMapStatusLabel" FontSize="10" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                        <Label Text="© OpenStreetMap contributors · Made with Maperitive"
+                               FontSize="9" TextColor="#5D7377" />
+                    </VerticalStackLayout>
+                </Border>
             </Grid>
 
-            <!-- 2D Map Google Maps Style Route Search Card -->
-            <!-- 2D Map Google Maps Style Route Search Card -->
+            <!-- 2D Map Evacuation Route Planner Card (Exact Figma 2D map / camera-map) -->
             <Border
                 x:Name="mapRouteSearchCard"
                 IsVisible="False"
                 ZIndex="25"
-                Margin="12,12,12,0"
-                Padding="14,12"
+                Margin="16,12,16,0"
+                Padding="16"
                 VerticalOptions="Start"
                 BackgroundColor="#FFFFFF"
-                Stroke="#CBD5E1"
+                Stroke="#DFEAE7"
                 StrokeThickness="1"
-                StrokeShape="RoundRectangle 16">
-                <Border.Shadow>
-                    <Shadow Brush="#0F172A" Offset="0,4" Radius="12" Opacity="0.16" />
-                </Border.Shadow>
-                <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
-                    <!-- Card Header -->
-                    <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                        <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                            <Ellipse WidthRequest="8" HeightRequest="8" Fill="#0A8491" VerticalOptions="Center" />
-                            <Label Text="Evacuation Route Planner" TextColor="#0F172A" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-                        <Border BackgroundColor="#E0F2FE" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="6,2">
-                            <Label Text="2D MAP" TextColor="#0A8491" FontSize="9.5" FontAttributes="Bold" />
-                        </Border>
-                    </Grid>
+                StrokeShape="RoundRectangle 20">
+                <VerticalStackLayout Spacing="12">
+                    <!-- Compact Origin Header: From · Your current location -->
+                    <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                        <Label Text="From ·" TextColor="#5D7377" FontSize="12.5" VerticalOptions="Center" />
+                        <Label x:Name="mapFromLocationLabel"
+                               Text="Your current location"
+                               TextColor="#5D7377"
+                               FontSize="12.5"
+                               LineBreakMode="TailTruncation"
+                               VerticalOptions="Center" />
+                    </HorizontalStackLayout>
 
-                    <!-- From / To Inputs with Google Maps vertical connector -->
-                    <Grid Grid.Row="1" ColumnDefinitions="20,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="8">
-                        <!-- Left indicator track: Dot -> Line -> Pin -->
-                        <Grid Grid.RowSpan="2" HorizontalOptions="Center" VerticalOptions="Fill">
-                            <Ellipse WidthRequest="10" HeightRequest="10" Fill="#0A8491" VerticalOptions="Start" Margin="0,10,0,0" />
-                            <BoxView WidthRequest="2" BackgroundColor="#CBD5E1" VerticalOptions="Fill" Margin="0,22,0,22" />
-                            <Path Data="M12,2A8,8 0 0,0 4,10C4,15.25 12,22 12,22C12,22 20,15.25 20,10A8,8 0 0,0 12,2M12,6A4,4 0 0,1 16,10A4,4 0 0,1 12,14A4,4 0 0,1 8,10A4,4 0 0,1 12,6Z"
-                                  Fill="#DC2626" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="End" Margin="0,0,0,8" />
+                    <!-- Single Clean Destination Picker Row -->
+                    <Border Padding="14,12" BackgroundColor="#F4F8F7" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnOpenCenterSearchOverlayClicked" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                            <Path Grid.Column="0"
+                                  Data="M12,2A7,7 0 0,0 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9A7,7 0 0,0 12,2M12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5Z"
+                                  Fill="#5D7377" WidthRequest="17" HeightRequest="17" Aspect="Uniform" VerticalOptions="Center" />
+
+                            <Label Grid.Column="1"
+                                   x:Name="mapDestinationSelectedLabel"
+                                   Text="Select evacuation center"
+                                   TextColor="#17363D"
+                                   FontSize="14"
+                                   FontFamily="OpenSansSemibold"
+                                   LineBreakMode="TailTruncation"
+                                   VerticalOptions="Center" />
+
+                            <Path Grid.Column="2"
+                                  Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                  Fill="#5D7377" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center" InputTransparent="True" />
                         </Grid>
+                    </Border>
 
-                        <!-- FROM: Current Location (auto-detected) -->
-                        <Border Grid.Row="0" Grid.Column="1" Padding="10,7" BackgroundColor="#F8FAFC" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 8">
-                            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                                <VerticalStackLayout Spacing="1" VerticalOptions="Center">
-                                    <Label Text="FROM" TextColor="#64748B" FontSize="9" FontAttributes="Bold" />
-                                    <Label x:Name="mapFromLocationLabel" FontSize="12.5" LineBreakMode="TailTruncation">
-                                        <Label.FormattedText>
-                                            <FormattedString>
-                                                <Span Text="Current Location " TextColor="#0F172A" FontAttributes="Bold" />
-                                                <Span Text="(auto-detected)" TextColor="#94A3B8" FontSize="11" />
-                                            </FormattedString>
-                                        </Label.FormattedText>
-                                    </Label>
-                                </VerticalStackLayout>
-                                <Image Grid.Column="1" Source="lucide_navigation_teal.png" WidthRequest="15" HeightRequest="15" VerticalOptions="Center" />
-                            </Grid>
-                        </Border>
-
-                        <!-- TO: Stylized Destination Place Picker + Search Icon Button -->
-                        <Border Grid.Row="1" Grid.Column="1" Padding="10,6" BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" StrokeShape="RoundRectangle 8">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnOpenCenterSearchOverlayClicked" />
-                            </Border.GestureRecognizers>
-                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" VerticalOptions="Center">
-                                <VerticalStackLayout Spacing="1" VerticalOptions="Center">
-                                    <Label Text="TO (DESTINATION SHELTER)" TextColor="#64748B" FontSize="9" FontAttributes="Bold" />
-                                    <Label x:Name="mapDestinationSelectedLabel"
-                                           Text="Select Evacuation Center..."
-                                           TextColor="#94A3B8"
-                                           FontSize="12"
-                                           FontAttributes="Bold"
-                                           LineBreakMode="TailTruncation" />
-                                </VerticalStackLayout>
-
-                                <!-- Dedicated Search Icon Button -->
-                                <Border Grid.Column="1" WidthRequest="32" HeightRequest="32" BackgroundColor="#E0F2FE" StrokeThickness="0" StrokeShape="RoundRectangle 16" VerticalOptions="Center">
-                                    <Border.GestureRecognizers>
-                                        <TapGestureRecognizer Tapped="OnOpenCenterSearchOverlayClicked" />
-                                    </Border.GestureRecognizers>
-                                    <Path Data="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
-                                          Fill="#0A8491" WidthRequest="15" HeightRequest="15" HorizontalOptions="Center" VerticalOptions="Center" />
-                                </Border>
-
-                                <Image Grid.Column="2" Source="lucide_chevron_down_black.png" WidthRequest="14" HeightRequest="14" VerticalOptions="Center" InputTransparent="True" />
-                            </Grid>
-                        </Border>
-                    </Grid>
-
-                    <!-- Start Routing Action Button inside card -->
+                    <!-- Full-Width Teal CTA Button -->
                     <Button
-                        Grid.Row="2"
                         x:Name="mapCardStartRoutingButton"
-                        Text="Start Routing"
-                        ImageSource="lucide_navigation_white.png"
-                        ContentLayout="Left,8"
+                        Text="Start routing"
                         TextColor="#FFFFFF"
-                        BackgroundColor="#0A8491"
-                        FontAttributes="Bold"
-                        FontSize="13.5"
-                        HeightRequest="42"
-                        CornerRadius="10"
+                        BackgroundColor="#00747D"
+                        FontFamily="OpenSansSemibold"
+                        FontSize="15"
+                        HeightRequest="48"
+                        CornerRadius="16"
                         Clicked="OnStartRoutingClicked" />
-                </Grid>
+                </VerticalStackLayout>
             </Border>
 
-            <!-- 2D Map Minimized Route Overview Bar (Google Maps Style) -->
+            <!-- 2D Map Active Route Summary Card (Exact Figma 2D guidance / route-active, anchored at bottom above CTA) -->
             <Border
                 x:Name="mapRouteSummaryPanel"
                 IsVisible="False"
                 ZIndex="25"
-                Margin="12,12,12,0"
-                Padding="12,8"
-                VerticalOptions="Start"
+                Margin="16,0,16,74"
+                Padding="16,12"
+                VerticalOptions="End"
                 BackgroundColor="#FFFFFF"
-                Stroke="#CBD5E1"
+                Stroke="#DFEAE7"
                 StrokeThickness="1"
-                StrokeShape="RoundRectangle 14">
-                <Border.Shadow>
-                    <Shadow Brush="#0F172A" Offset="0,4" Radius="10" Opacity="0.14" />
-                </Border.Shadow>
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
-                    <!-- Route icon -->
-                    <Border WidthRequest="32" HeightRequest="32" BackgroundColor="#E0F2FE" StrokeThickness="0" StrokeShape="RoundRectangle 8" VerticalOptions="Center">
-                        <Image Source="lucide_navigation_teal.png" WidthRequest="16" HeightRequest="16" HorizontalOptions="Center" VerticalOptions="Center" />
-                    </Border>
-
-                    <!-- Destination & Distance/Time Stats -->
-                    <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                        <Label x:Name="mapRouteDestinationNameLabel" Text="To: Evacuation Center" TextColor="#0F172A" FontSize="13" FontAttributes="Bold" LineBreakMode="TailTruncation" />
-                        <Label x:Name="mapRouteStatsLabel" Text="Calculating route..." TextColor="#0A8491" FontSize="11" FontAttributes="Bold" />
+                StrokeShape="RoundRectangle 18">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                    <!-- Route Stats & Destination Name -->
+                    <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                        <Label x:Name="mapRouteStatsLabel" Text="Calculating route…" TextColor="#17363D" FontSize="14.5" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" />
+                        <Label x:Name="mapRouteDestinationNameLabel" Text="To: Evacuation Center" TextColor="#5D7377" FontSize="12.5" LineBreakMode="TailTruncation" />
                     </VerticalStackLayout>
 
-                    <!-- Action buttons: Steps & Stop Guidance -->
-                    <HorizontalStackLayout Grid.Column="2" Spacing="6" VerticalOptions="Center">
-                        <Button x:Name="mapRouteStepsButton" Text="Steps" TextColor="#0A8491" BackgroundColor="#F0FDFA" BorderColor="#CCFBF1" BorderWidth="1" CornerRadius="8" HeightRequest="32" FontSize="11" FontAttributes="Bold" Padding="8,0"
+                    <!-- Action Pills: Steps & Stop -->
+                    <HorizontalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                        <Button x:Name="mapRouteStepsButton" Text="Steps" TextColor="#00747D" BackgroundColor="#FFFFFF" BorderColor="#DFEAE7" BorderWidth="1" CornerRadius="12" HeightRequest="38" FontSize="12.5" FontFamily="OpenSansSemibold" Padding="12,0"
                                 Clicked="OnRouteDirectionsButtonClicked" />
-                        <Button Text="Stop" TextColor="#FFFFFF" BackgroundColor="#DC2626" CornerRadius="8" HeightRequest="32" FontSize="11" FontAttributes="Bold" Padding="10,0"
+                        <Button Text="Stop" TextColor="#A32830" BackgroundColor="#FEECEE" BorderColor="#F7D4D8" BorderWidth="1" CornerRadius="12" HeightRequest="38" FontSize="12.5" FontFamily="OpenSansSemibold" Padding="10,0"
                                 Clicked="OnEndNavigationClicked" />
                     </HorizontalStackLayout>
                 </Grid>
             </Border>
 
-            <!-- 2D Map Google Maps-Style Evacuation Center Search Sheet / Modal -->
+            <!-- 2D Map Evacuation Center Search Sheet (RescuAR Figma Design) -->
             <Grid
                 x:Name="mapCenterSearchOverlay"
                 IsVisible="False"
                 ZIndex="75"
-                BackgroundColor="#80000000"
+                BackgroundColor="#8017363D"
                 HorizontalOptions="Fill"
                 VerticalOptions="Fill">
                 <Border
-                    Margin="0,40,0,0"
-                    Padding="16,14"
-                    BackgroundColor="#FFFFFF"
-                    Stroke="#CBD5E1"
+                    Margin="0,36,0,0"
+                    Padding="18,16"
+                    BackgroundColor="#F4F8F7"
+                    Stroke="#DFEAE7"
                     StrokeThickness="1"
-                    StrokeShape="RoundRectangle 20 20 0 0"
+                    StrokeShape="RoundRectangle 24,24,0,0"
                     VerticalOptions="FillAndExpand">
-                    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
+                    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12">
+                        <!-- Drag Handle -->
+                        <BoxView Grid.Row="0" WidthRequest="40" HeightRequest="4" CornerRadius="2" BackgroundColor="#CBE6E1" HorizontalOptions="Center" />
+
                         <!-- Header bar with back button & Search Entry -->
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
-                            <Border WidthRequest="36" HeightRequest="36" BackgroundColor="#F1F5F9" StrokeThickness="0" StrokeShape="RoundRectangle 18">
+                        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                            <Border WidthRequest="40" HeightRequest="40" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12">
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnCloseCenterSearchOverlayClicked" />
                                 </Border.GestureRecognizers>
-                                <Image Source="lucide_chevron_left_black.png" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
+                                <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                                      Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
 
-                            <!-- Google Maps style Search Bar -->
-                            <Border Grid.Column="1" BackgroundColor="#F1F5F9" StrokeThickness="0" StrokeShape="RoundRectangle 22" Padding="12,0" HeightRequest="44">
+                            <!-- Search Bar -->
+                            <Border Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="12,0" HeightRequest="44">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
                                     <Path Data="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
-                                          Fill="#64748B" WidthRequest="18" HeightRequest="18" VerticalOptions="Center" />
+                                          Fill="#5D7377" WidthRequest="17" HeightRequest="17" Aspect="Uniform" VerticalOptions="Center" />
                                     <Entry Grid.Column="1"
                                            x:Name="centerModalSearchEntry"
-                                           Placeholder="Search safe zones, schools, gyms..."
-                                           PlaceholderColor="#94A3B8"
-                                           TextColor="#0F172A"
-                                           FontSize="13.5"
+                                           Placeholder="Search safe zones, schools..."
+                                           PlaceholderColor="#8DA2A6"
+                                           TextColor="#17363D"
+                                           FontSize="14"
                                            TextChanged="OnCenterModalSearchTextChanged"
-                                           VerticalOptions="Center" />
-                                    <Border Grid.Column="2" WidthRequest="24" HeightRequest="24" BackgroundColor="Transparent" StrokeThickness="0">
+                                           VerticalOptions="Center"
+                                           BackgroundColor="Transparent" />
+                                    <Border Grid.Column="2" WidthRequest="26" HeightRequest="26" BackgroundColor="Transparent" StrokeThickness="0">
                                         <Border.GestureRecognizers>
                                             <TapGestureRecognizer Tapped="OnClearCenterSearchClicked" />
                                         </Border.GestureRecognizers>
-                                        <Image Source="lucide_x_gray.png" WidthRequest="14" HeightRequest="14" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        <Label Text="✕" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Border>
                                 </Grid>
                             </Border>
 
-                            <Button Grid.Column="2" Text="Cancel" TextColor="#0A8491" FontSize="13" FontAttributes="Bold" BackgroundColor="Transparent" Padding="4,0"
+                            <Button Grid.Column="2" Text="Cancel" TextColor="#00747D" FontSize="13" FontFamily="OpenSansSemibold" BackgroundColor="Transparent" Padding="4,0"
                                     Clicked="OnCloseCenterSearchOverlayClicked" />
                         </Grid>
 
                         <!-- Section Title -->
-                        <VerticalStackLayout Grid.Row="1" Spacing="4" Margin="4,0">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label Text="Nearby Safe Havens &amp; Shelters" TextColor="#64748B" FontSize="11" FontAttributes="Bold" />
-                                <Label x:Name="mapSearchOrderLabel" Grid.Column="1" Text="Fetching shelters…" TextColor="#94A3B8" FontSize="10.5" />
+                        <VerticalStackLayout Grid.Row="2" Spacing="4" Margin="2,0">
+                            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                                <Label Text="Nearby evacuation centers" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                                <Border Grid.Column="1" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,3" VerticalOptions="Center">
+                                    <Label x:Name="mapSearchOrderLabel" Text="Fetching shelters…" TextColor="#00747D" FontSize="10.5" FontFamily="OpenSansSemibold" />
+                                </Border>
                             </Grid>
-                            <Label x:Name="cameraDirectoryNoticeLabel" IsVisible="False" TextColor="#64748B" FontSize="10.5" LineBreakMode="WordWrap" />
+                            <Label x:Name="cameraDirectoryNoticeLabel" IsVisible="False" TextColor="#5D7377" FontSize="11" LineBreakMode="WordWrap" />
                         </VerticalStackLayout>
 
                         <!-- Search Results CollectionView -->
                         <CollectionView
-                            Grid.Row="2"
+                            Grid.Row="3"
                             x:Name="centerSearchResultsView"
-                            SelectionMode="None">
+                            SelectionMode="None"
+                            VerticalScrollBarVisibility="Never">
                             <CollectionView.EmptyView>
-                                <Label x:Name="cameraSheltersEmptyLabel" Text="Loading evacuation centers from the database…" TextColor="#64748B" Padding="12" />
+                                <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="18" Margin="0,8">
+                                    <Label x:Name="cameraSheltersEmptyLabel" Text="Loading evacuation centers from the database…" TextColor="#5D7377" FontSize="13" HorizontalTextAlignment="Center" />
+                                </Border>
                             </CollectionView.EmptyView>
                             <CollectionView.ItemTemplate>
                                 <DataTemplate x:DataType="camera:ShelterSearchDisplayItem">
-                                    <Border Margin="0,4" Padding="12,10" BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 12">
+                                    <Border Margin="0,0,0,10" Padding="14,12" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16">
                                         <Border.GestureRecognizers>
                                             <TapGestureRecognizer Tapped="OnShelterSearchResultSelected" CommandParameter="{Binding .}" />
                                         </Border.GestureRecognizers>
-                                        <Grid ColumnDefinitions="38,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
+                                        <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
                                             <!-- Safe Haven Icon -->
-                                            <Border WidthRequest="36" HeightRequest="36" BackgroundColor="#E6F4F2" StrokeThickness="0" StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                                <Image Source="lucide_shield_check_white.png" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
+                                            <Border WidthRequest="40" HeightRequest="40" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" VerticalOptions="Center">
+                                                <Path Data="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9L10,17Z"
+                                                      Fill="#00747D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
                                             </Border>
 
                                             <!-- Name & Info -->
                                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                                <Label Text="{Binding Name}" TextColor="#0F172A" FontSize="13.5" FontAttributes="Bold" LineBreakMode="TailTruncation" />
-                                                <Label Text="{Binding DetailsText}" TextColor="#64748B" FontSize="11" LineBreakMode="TailTruncation" />
+                                                <Label Text="{Binding Name}" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" LineBreakMode="TailTruncation" />
+                                                <Label Text="{Binding DetailsText}" TextColor="#5D7377" FontSize="12" LineBreakMode="TailTruncation" />
                                             </VerticalStackLayout>
 
-                                            <!-- Distance & Badge -->
-                                            <Border Grid.Column="2" Padding="8,4" BackgroundColor="#F0FDFA" Stroke="#CCFBF1" StrokeThickness="1" StrokeShape="RoundRectangle 8" VerticalOptions="Center">
-                                                <Label Text="{Binding DistanceText}" TextColor="#0A8491" FontSize="11.5" FontAttributes="Bold" />
+                                            <!-- Distance Badge -->
+                                            <Border Grid.Column="2" Padding="9,5" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 10" VerticalOptions="Center">
+                                                <Label Text="{Binding DistanceText}" TextColor="#00747D" FontSize="11.5" FontFamily="OpenSansSemibold" />
                                             </Border>
                                         </Grid>
                                     </Border>
@@ -490,32 +464,51 @@
                 </VerticalStackLayout>
             </Grid>
 
-            <!-- Route Calculation Loading Screen Overlay -->
+            <!-- Finding a Route Loading Overlay (Exact Figma Finding a route / route-loading) -->
             <Grid
                 x:Name="routeCalculatingOverlay"
                 IsVisible="False"
                 ZIndex="90"
-                BackgroundColor="#66000000"
+                BackgroundColor="#F4F8F7"
+                Padding="20,24"
                 HorizontalOptions="Fill"
                 VerticalOptions="Fill">
-                <Border
-                    HorizontalOptions="Center"
-                    VerticalOptions="Center"
-                    Padding="24,20"
-                    BackgroundColor="#FFFFFF"
-                    Stroke="#CBD5E1"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 16"
-                    MaximumWidthRequest="320">
-                    <Border.Shadow>
-                        <Shadow Brush="#000000" Offset="0,6" Radius="16" Opacity="0.25" />
-                    </Border.Shadow>
-                    <VerticalStackLayout Spacing="12" HorizontalOptions="Center" VerticalOptions="Center">
-                        <ActivityIndicator IsRunning="True" Color="#0A8491" WidthRequest="42" HeightRequest="42" HorizontalOptions="Center" />
-                        <Label Text="Calculating Safe Route..." TextColor="#0F172A" FontSize="15" FontAttributes="Bold" HorizontalTextAlignment="Center" />
-                        <Label Text="Analyzing hazard-free roads &amp; pedestrian network" TextColor="#64748B" FontSize="11.5" HorizontalTextAlignment="Center" />
+                <VerticalStackLayout Spacing="18" VerticalOptions="Center" MaximumWidthRequest="380" HorizontalOptions="Fill">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Preparing your guidance" TextColor="#17363D" FontSize="26" FontFamily="OpenSansSemibold" />
+                        <Label Text="You can cancel without losing your destination." TextColor="#5D7377" FontSize="14" />
                     </VerticalStackLayout>
-                </Border>
+
+                    <Border BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 20" HeightRequest="176">
+                        <VerticalStackLayout Spacing="12" HorizontalOptions="Center" VerticalOptions="Center">
+                            <ActivityIndicator IsRunning="True" Color="#00747D" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" />
+                            <Label Text="Finding the safest path…" TextColor="#00747D" FontSize="14" FontFamily="OpenSansSemibold" HorizontalTextAlignment="Center" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border BackgroundColor="#E5F3F0" Stroke="#CBE6E1" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="16,14">
+                        <VerticalStackLayout Spacing="8">
+                            <BoxView HeightRequest="4" CornerRadius="2" Color="#00747D" HorizontalOptions="Start" WidthRequest="160" />
+                            <Label Text="Checking saved roads and route options…" TextColor="#00747D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Label Text="This is taking longer than expected? Retry or choose another center."
+                           TextColor="#5D7377"
+                           FontSize="12.5"
+                           LineHeight="1.35" />
+
+                    <Button Text="Cancel"
+                            Clicked="OnEndNavigationClicked"
+                            BackgroundColor="#FFFFFF"
+                            TextColor="#00747D"
+                            BorderColor="#DFEAE7"
+                            BorderWidth="1"
+                            FontSize="15"
+                            FontFamily="OpenSansSemibold"
+                            CornerRadius="16"
+                            HeightRequest="50" />
+                </VerticalStackLayout>
             </Grid>
 
             <!-- ========================================================= -->
@@ -941,12 +934,12 @@
 
                 <Border
                     x:Name="cameraVoiceGuidanceButton"
-                    WidthRequest="58"
-                    HeightRequest="58"
-                    BackgroundColor="#ECFFFFFF"
-                    Stroke="#F4FFFFFF"
+                    WidthRequest="48"
+                    HeightRequest="48"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#DFEAE7"
                     StrokeThickness="1"
-                    StrokeShape="RoundRectangle 7">
+                    StrokeShape="RoundRectangle 14">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnVoiceGuidanceToggleClicked" />
                     </Border.GestureRecognizers>
@@ -954,8 +947,8 @@
                         x:Name="cameraVoiceGuidanceIcon"
                         InputTransparent="True"
                         Source="lucide_volume_2_black.png"
-                        WidthRequest="23"
-                        HeightRequest="23"
+                        WidthRequest="22"
+                        HeightRequest="22"
                         HorizontalOptions="Center"
                         VerticalOptions="Center" />
                 </Border>
@@ -964,63 +957,63 @@
             <Button
                 x:Name="exploreSafeZonesButton"
                 ZIndex="31"
-                Text="Explore Safe Zones"
+                Text="Explore safe zones"
                 ImageSource="lucide_external_link_white.png"
                 ContentLayout="Left,10"
                 HeightRequest="48"
-                WidthRequest="204"
-                Margin="0,0,0,12"
+                WidthRequest="208"
+                Margin="0,0,0,14"
                 HorizontalOptions="Center"
                 VerticalOptions="End"
-                BackgroundColor="#0A929C"
-                BorderColor="#087A83"
+                BackgroundColor="#00747D"
+                BorderColor="#084B52"
                 BorderWidth="1"
-                TextColor="White"
+                TextColor="#FFFFFF"
                 FontSize="14"
-                FontAttributes="Bold"
-                CornerRadius="7"
+                FontFamily="OpenSansSemibold"
+                CornerRadius="14"
                 Clicked="OnExploreSafeZonesClicked" />
 
             <Button
                 x:Name="startRoutingButton"
                 IsVisible="False"
                 ZIndex="31"
-                Text="Start Routing"
+                Text="Start routing"
                 ImageSource="lucide_navigation_white.png"
                 ContentLayout="Left,10"
                 HeightRequest="48"
-                WidthRequest="204"
-                Margin="0,0,0,12"
+                WidthRequest="208"
+                Margin="0,0,0,14"
                 HorizontalOptions="Center"
                 VerticalOptions="End"
-                BackgroundColor="#0A8491"
-                BorderColor="#076B75"
+                BackgroundColor="#00747D"
+                BorderColor="#084B52"
                 BorderWidth="1"
-                TextColor="White"
+                TextColor="#FFFFFF"
                 FontSize="14"
-                FontAttributes="Bold"
-                CornerRadius="7"
+                FontFamily="OpenSansSemibold"
+                CornerRadius="14"
                 Clicked="OnStartRoutingClicked" />
 
             <Button
                 x:Name="endNavigationButton"
                 IsVisible="False"
                 ZIndex="31"
-                Text="Stop Guidance"
+                Text="Stop guidance"
                 ImageSource="lucide_square_white.png"
                 ContentLayout="Left,10"
                 HeightRequest="48"
-                WidthRequest="204"
-                Margin="0,0,0,12"
+                WidthRequest="208"
+                Margin="0,0,0,14"
                 HorizontalOptions="Center"
                 VerticalOptions="End"
-                BackgroundColor="#E84343"
-                BorderColor="#C51F25"
+                BackgroundColor="#A32830"
+                BorderColor="#7F1D1D"
                 BorderWidth="1"
-                TextColor="White"
+                TextColor="#FFFFFF"
                 FontSize="14"
-                FontAttributes="Bold"
-                CornerRadius="7"
+                FontFamily="OpenSansSemibold"
+                CornerRadius="14"
                 Clicked="OnEndNavigationClicked" />
 
             <Button
@@ -1037,13 +1030,13 @@
                 ZIndex="32"
                 WidthRequest="48"
                 HeightRequest="48"
-                Margin="0,0,12,12"
+                Margin="0,0,14,14"
                 HorizontalOptions="End"
                 VerticalOptions="End"
-                BackgroundColor="#ECFFFFFF"
-                Stroke="#F4FFFFFF"
+                BackgroundColor="#FFFFFF"
+                Stroke="#DFEAE7"
                 StrokeThickness="1"
-                StrokeShape="RoundRectangle 7">
+                StrokeShape="RoundRectangle 14">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnNavigationAwarenessClicked" />
                 </Border.GestureRecognizers>
@@ -1051,173 +1044,141 @@
                     <Image
                         x:Name="cameraModeSwitcherMapIcon"
                         Source="lucide_map_black.png"
-                        WidthRequest="24"
-                        HeightRequest="24"
+                        WidthRequest="22"
+                        HeightRequest="22"
                         HorizontalOptions="Center"
                         VerticalOptions="Center" />
                     <Image
                         x:Name="cameraModeSwitcherFloodIcon"
                         IsVisible="False"
                         Source="lucide_waves_arrow_up_black.png"
-                        WidthRequest="24"
-                        HeightRequest="24"
+                        WidthRequest="22"
+                        HeightRequest="22"
                         HorizontalOptions="Center"
                         VerticalOptions="Center" />
                 </Grid>
             </Border>
 
             <!-- ========================================================= -->
-            <!-- NAVIGATION & AWARENESS BOTTOM SHEET                       -->
+            <!-- NAVIGATION & AWARENESS BOTTOM SHEET (Exact Figma Card)    -->
             <!-- ========================================================= -->
             <Grid
                 x:Name="navigationAwarenessSheet"
                 IsVisible="False"
                 ZIndex="55"
-                BackgroundColor="Transparent"
-                VerticalOptions="End">
+                BackgroundColor="#4D17363D"
+                VerticalOptions="Fill">
                 <Border
-                    Padding="14,12,14,14"
-                    BackgroundColor="White"
-                    Stroke="#E5E7E9"
+                    Margin="14,0,14,14"
+                    Padding="20"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#DFEAE7"
                     StrokeThickness="1"
-                    StrokeShape="RoundRectangle 10">
-                    <Border.Shadow>
-                        <Shadow Brush="#30000000" Offset="0,-3" Radius="10" Opacity="0.18" />
-                    </Border.Shadow>
-                    <VerticalStackLayout Spacing="9">
-                        <Grid ColumnDefinitions="*,30">
+                    StrokeShape="RoundRectangle 22"
+                    VerticalOptions="End">
+                    <VerticalStackLayout Spacing="14">
+                        <Grid ColumnDefinitions="*,32" VerticalOptions="Center">
                             <Label
-                                Text="Navigation &amp; Awareness"
-                                TextColor="#858585"
-                                FontSize="12"
-                                FontAttributes="Bold"
+                                Text="Navigation &amp; awareness"
+                                TextColor="#17363D"
+                                FontSize="17"
+                                FontFamily="OpenSansSemibold"
                                 VerticalOptions="Center" />
                             <Border
                                 Grid.Column="1"
-                                WidthRequest="30"
-                                HeightRequest="30"
+                                WidthRequest="32"
+                                HeightRequest="32"
                                 BackgroundColor="Transparent"
                                 StrokeThickness="0">
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnNavigationAwarenessCloseClicked" />
                                 </Border.GestureRecognizers>
-                                <Image
-                                    Source="lucide_x_gray.png"
-                                    WidthRequest="16"
-                                    HeightRequest="16"
-                                    HorizontalOptions="Center"
-                                    VerticalOptions="Center" />
+                                <Label Text="✕" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                         </Grid>
 
-                        <Border
-                            Stroke="#DFE1E3"
-                            StrokeThickness="1"
-                            StrokeShape="RoundRectangle 8">
-                            <Grid RowDefinitions="56,1,56,1,56">
-                                <Grid Grid.Row="0" Padding="10,6" ColumnDefinitions="34,*,24">
-                                    <Grid.GestureRecognizers>
-                                        <TapGestureRecognizer Tapped="OnArGuidanceOptionClicked" />
-                                    </Grid.GestureRecognizers>
-                                    <Border
-                                        WidthRequest="26"
-                                        HeightRequest="26"
-                                        Stroke="#D7DBDE"
-                                        StrokeThickness="1"
-                                        StrokeShape="RoundRectangle 4"
-                                        VerticalOptions="Center">
-                                        <Image
-                                            Source="lucide_scan_line_teal.png"
-                                            WidthRequest="15"
-                                            HeightRequest="15"
-                                            HorizontalOptions="Center"
-                                            VerticalOptions="Center" />
-                                    </Border>
-                                    <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
-                                        <Label Text="AR Evacuation Guidance" TextColor="#151515" FontSize="12" />
-                                        <Label Text="View evacuation routes on an AR space" TextColor="#888888" FontSize="9.5" />
-                                    </VerticalStackLayout>
-                                    <Image
-                                        x:Name="arGuidanceSelectedIcon"
-                                        Grid.Column="2"
-                                        Source="lucide_circle_check_big_teal.png"
-                                        WidthRequest="17"
-                                        HeightRequest="17"
-                                        HorizontalOptions="Center"
-                                        VerticalOptions="Center" />
-                                </Grid>
-
-                                <BoxView Grid.Row="1" BackgroundColor="#E5E5E5" />
-
-                                <Grid Grid.Row="2" Padding="10,6" ColumnDefinitions="34,*,24">
-                                    <Grid.GestureRecognizers>
-                                        <TapGestureRecognizer Tapped="OnMapGuidanceOptionClicked" />
-                                    </Grid.GestureRecognizers>
-                                    <Border
-                                        WidthRequest="26"
-                                        HeightRequest="26"
-                                        Stroke="#D7DBDE"
-                                        StrokeThickness="1"
-                                        StrokeShape="RoundRectangle 4"
-                                        VerticalOptions="Center">
-                                        <Image
-                                            Source="lucide_map_teal.png"
-                                            WidthRequest="15"
-                                            HeightRequest="15"
-                                            HorizontalOptions="Center"
-                                            VerticalOptions="Center" />
-                                    </Border>
-                                    <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
-                                        <Label Text="2D Map Guidance" TextColor="#151515" FontSize="12" />
-                                        <Label Text="View evacuation routes on a map" TextColor="#888888" FontSize="9.5" />
-                                    </VerticalStackLayout>
-                                    <Image
-                                        x:Name="mapGuidanceSelectedIcon"
-                                        Grid.Column="2"
-                                        IsVisible="False"
-                                        Source="lucide_circle_check_big_teal.png"
-                                        WidthRequest="17"
-                                        HeightRequest="17"
-                                        HorizontalOptions="Center"
-                                        VerticalOptions="Center" />
-                                </Grid>
-
-                                <BoxView Grid.Row="3" BackgroundColor="#E5E5E5" />
-
-                                <Grid Grid.Row="4" Padding="10,6" ColumnDefinitions="34,*,24">
-                                    <Grid.GestureRecognizers>
-                                        <TapGestureRecognizer Tapped="OnFloodGuidanceOptionClicked" />
-                                    </Grid.GestureRecognizers>
-                                    <Border
-                                        WidthRequest="26"
-                                        HeightRequest="26"
-                                        Stroke="#D7DBDE"
-                                        StrokeThickness="1"
-                                        StrokeShape="RoundRectangle 4"
-                                        VerticalOptions="Center">
-                                        <Image
-                                            Source="lucide_waves_arrow_up_teal.png"
-                                            WidthRequest="15"
-                                            HeightRequest="15"
-                                            HorizontalOptions="Center"
-                                            VerticalOptions="Center" />
-                                    </Border>
-                                    <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
-                                        <Label Text="Flood Depth Visualization" TextColor="#151515" FontSize="12" />
-                                        <Label Text="View projected flood depth at your location" TextColor="#888888" FontSize="9.5" />
-                                    </VerticalStackLayout>
-                                    <Image
-                                        x:Name="floodGuidanceSelectedIcon"
-                                        Grid.Column="2"
-                                        IsVisible="False"
-                                        Source="lucide_circle_check_big_teal.png"
-                                        WidthRequest="17"
-                                        HeightRequest="17"
-                                        HorizontalOptions="Center"
-                                        VerticalOptions="Center" />
-                                </Grid>
+                        <VerticalStackLayout Spacing="2">
+                            <!-- AR Route -->
+                            <Grid Padding="2,10" ColumnDefinitions="36,*,28" ColumnSpacing="12">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnArGuidanceOptionClicked" />
+                                </Grid.GestureRecognizers>
+                                <Image
+                                    Source="lucide_scan_line_teal.png"
+                                    WidthRequest="22"
+                                    HeightRequest="22"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Center" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="AR Route" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                    <Label Text="Follow guidance through your camera" TextColor="#5D7377" FontSize="12.5" />
+                                </VerticalStackLayout>
+                                <Image
+                                    x:Name="arGuidanceSelectedIcon"
+                                    Grid.Column="2"
+                                    Source="lucide_circle_check_big_teal.png"
+                                    WidthRequest="22"
+                                    HeightRequest="22"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Center" />
                             </Grid>
-                        </Border>
+
+                            <BoxView HeightRequest="1" BackgroundColor="#EEF3F2" />
+
+                            <!-- 2D Map -->
+                            <Grid Padding="2,10" ColumnDefinitions="36,*,28" ColumnSpacing="12">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnMapGuidanceOptionClicked" />
+                                </Grid.GestureRecognizers>
+                                <Image
+                                    Source="lucide_map_teal.png"
+                                    WidthRequest="22"
+                                    HeightRequest="22"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Center" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="2D Map" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                    <Label Text="View evacuation routes on a map" TextColor="#5D7377" FontSize="12.5" />
+                                </VerticalStackLayout>
+                                <Image
+                                    x:Name="mapGuidanceSelectedIcon"
+                                    Grid.Column="2"
+                                    IsVisible="False"
+                                    Source="lucide_circle_check_big_teal.png"
+                                    WidthRequest="22"
+                                    HeightRequest="22"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Center" />
+                            </Grid>
+
+                            <BoxView HeightRequest="1" BackgroundColor="#EEF3F2" />
+
+                            <!-- Flood Depth -->
+                            <Grid Padding="2,10" ColumnDefinitions="36,*,28" ColumnSpacing="12">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnFloodGuidanceOptionClicked" />
+                                </Grid.GestureRecognizers>
+                                <Image
+                                    Source="lucide_waves_arrow_up_teal.png"
+                                    WidthRequest="22"
+                                    HeightRequest="22"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Center" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Flood Depth" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                    <Label Text="Preview a simulated water height" TextColor="#5D7377" FontSize="12.5" />
+                                </VerticalStackLayout>
+                                <Image
+                                    x:Name="floodGuidanceSelectedIcon"
+                                    Grid.Column="2"
+                                    IsVisible="False"
+                                    Source="lucide_circle_check_big_teal.png"
+                                    WidthRequest="22"
+                                    HeightRequest="22"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Center" />
+                            </Grid>
+                        </VerticalStackLayout>
 
                         <!-- Empty in production; diagnostic builds populate it. -->
                         <VerticalStackLayout
@@ -1229,134 +1190,123 @@
             </Grid>
 
             <!-- ========================================================= -->
-            <!-- ROUTE DIRECTIONS FALLBACK BOTTOM SHEET                    -->
+            <!-- ROUTE DIRECTIONS SCREEN (Exact Figma route-steps)         -->
             <!-- ========================================================= -->
             <Grid
                 x:Name="routeDirectionsSheet"
                 IsVisible="False"
                 ZIndex="60"
-                VerticalOptions="End">
-                <Border
-                    Padding="16,14"
-                    BackgroundColor="White"
-                    Stroke="#E5E7E9"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 16">
-                    <Border.Shadow>
-                        <Shadow Brush="#30000000" Offset="0,-4" Radius="12" Opacity="0.2" />
-                    </Border.Shadow>
-                    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10" MaximumHeightRequest="440">
-                        <!-- Pull Handle -->
-                        <BoxView
-                            Grid.Row="0"
-                            WidthRequest="36"
-                            HeightRequest="4"
-                            CornerRadius="2"
-                            BackgroundColor="#D1D5DB"
-                            HorizontalOptions="Center" />
+                BackgroundColor="#F4F8F7"
+                RowDefinitions="Auto,*,Auto"
+                VerticalOptions="Fill">
 
-                        <!-- Header -->
-                        <Grid Grid.Row="1" ColumnDefinitions="*,30">
-                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                <Label
-                                    x:Name="routeDirectionsTitleLabel"
-                                    Text="Route Guidance"
-                                    TextColor="#111827"
-                                    FontSize="15"
-                                    FontAttributes="Bold" />
-                            </VerticalStackLayout>
-                            <Border
-                                Grid.Column="1"
-                                WidthRequest="30"
-                                HeightRequest="30"
-                                BackgroundColor="Transparent"
-                                StrokeThickness="0">
-                                <Border.GestureRecognizers>
+                <!-- Top Header Bar -->
+                <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="52">
+                    <Grid RowDefinitions="*,1">
+                        <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                            <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                                <ContentView.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnRouteDirectionsCloseClicked" />
-                                </Border.GestureRecognizers>
-                                <Image
-                                    Source="lucide_x_gray.png"
-                                    WidthRequest="16"
-                                    HeightRequest="16"
-                                    HorizontalOptions="Center"
-                                    VerticalOptions="Center" />
+                                </ContentView.GestureRecognizers>
+                                <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                                      Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                            </ContentView>
+                            <Label Grid.Column="1"
+                                   x:Name="routeDirectionsTitleLabel"
+                                   Text="Route directions"
+                                   TextColor="#17363D"
+                                   FontSize="16"
+                                   FontFamily="OpenSansSemibold"
+                                   HorizontalOptions="Center"
+                                   VerticalOptions="Center" />
+                        </Grid>
+                        <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
+                    </Grid>
+                </Border>
+
+                <!-- Upcoming Directions Content -->
+                <Grid Grid.Row="1" Padding="20,18,20,10" RowDefinitions="Auto,*" RowSpacing="14">
+                    <VerticalStackLayout Grid.Row="0" Spacing="4">
+                        <Label Text="Upcoming directions" TextColor="#17363D" FontSize="24" FontFamily="OpenSansSemibold" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Grid.Column="0"
+                                   x:Name="routeDirectionsTargetLabel"
+                                   Text="Target: Evacuation Center"
+                                   TextColor="#5D7377"
+                                   FontSize="13.5"
+                                   LineBreakMode="TailTruncation"
+                                   VerticalOptions="Center" />
+                            <Border Grid.Column="1" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="9,4" VerticalOptions="Center">
+                                <Label x:Name="routeDirectionsDistanceLabel"
+                                       Text="0 m"
+                                       TextColor="#00747D"
+                                       FontSize="12"
+                                       FontFamily="OpenSansSemibold" />
                             </Border>
                         </Grid>
+                    </VerticalStackLayout>
 
-                        <!-- Route Stats Bar -->
-                        <Border
-                            Grid.Row="2"
-                            Padding="12,8"
-                            BackgroundColor="#F0FDFA"
-                            Stroke="#CCFBF1"
-                            StrokeThickness="1"
-                            StrokeShape="RoundRectangle 8">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <Label
-                                    x:Name="routeDirectionsTargetLabel"
-                                    Text="Target: Evacuation Center"
-                                    TextColor="#0F766E"
-                                    FontSize="12"
-                                    FontAttributes="Bold"
-                                    VerticalOptions="Center" />
-                                <Label
-                                    Grid.Column="1"
-                                    x:Name="routeDirectionsDistanceLabel"
-                                    Text="0 m"
-                                    TextColor="#0F766E"
-                                    FontSize="12"
-                                    FontAttributes="Bold"
-                                    VerticalOptions="Center" />
-                            </Grid>
-                        </Border>
-
-                        <!-- Steps Collection -->
+                    <Border Grid.Row="1" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 18" Padding="14,8">
                         <CollectionView
-                            Grid.Row="3"
                             x:Name="routeStepsCollectionView"
                             SelectionMode="None"
-                            Margin="0,4,0,0">
+                            VerticalScrollBarVisibility="Never">
                             <CollectionView.ItemTemplate>
                                 <DataTemplate x:DataType="camera:RouteDirectionStepItem">
-                                    <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10" Padding="0,8">
-                                        <Border
-                                            WidthRequest="32"
-                                            HeightRequest="32"
-                                            StrokeThickness="0"
-                                            BackgroundColor="{Binding BackgroundColor}"
-                                            StrokeShape="RoundRectangle 6"
-                                            VerticalOptions="Center">
-                                            <Image
-                                                Source="{Binding IconSource}"
-                                                WidthRequest="18"
-                                                HeightRequest="18"
-                                                HorizontalOptions="Center"
+                                    <VerticalStackLayout Spacing="0">
+                                        <Grid ColumnDefinitions="34,*,Auto" ColumnSpacing="10" Padding="2,12">
+                                            <Border
+                                                WidthRequest="32"
+                                                HeightRequest="32"
+                                                StrokeThickness="0"
+                                                BackgroundColor="{Binding BackgroundColor}"
+                                                StrokeShape="RoundRectangle 10"
+                                                VerticalOptions="Center">
+                                                <Image
+                                                    Source="{Binding IconSource}"
+                                                    WidthRequest="17"
+                                                    HeightRequest="17"
+                                                    HorizontalOptions="Center"
+                                                    VerticalOptions="Center" />
+                                            </Border>
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                <Label
+                                                    Text="{Binding InstructionText}"
+                                                    TextColor="#17363D"
+                                                    FontSize="14.5"
+                                                    FontFamily="OpenSansSemibold" />
+                                                <Label
+                                                    Text="{Binding SubtitleText}"
+                                                    TextColor="#5D7377"
+                                                    FontSize="12" />
+                                            </VerticalStackLayout>
+                                            <Label
+                                                Grid.Column="2"
+                                                Text="{Binding DistanceText}"
+                                                TextColor="#00747D"
+                                                FontSize="12"
+                                                FontFamily="OpenSansSemibold"
                                                 VerticalOptions="Center" />
-                                        </Border>
-                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                            <Label
-                                                Text="{Binding InstructionText}"
-                                                TextColor="#1F2937"
-                                                FontSize="13"
-                                                FontAttributes="Bold" />
-                                            <Label
-                                                Text="{Binding SubtitleText}"
-                                                TextColor="#6B7280"
-                                                FontSize="11" />
-                                        </VerticalStackLayout>
-                                        <Label
-                                            Grid.Column="2"
-                                            Text="{Binding DistanceText}"
-                                            TextColor="#0A8491"
-                                            FontSize="12"
-                                            FontAttributes="Bold"
-                                            VerticalOptions="Center" />
-                                    </Grid>
+                                        </Grid>
+                                        <BoxView HeightRequest="1" BackgroundColor="#EEF3F2" />
+                                    </VerticalStackLayout>
                                 </DataTemplate>
                             </CollectionView.ItemTemplate>
                         </CollectionView>
-                    </Grid>
-                </Border>
+                    </Border>
+                </Grid>
+
+                <!-- Bottom Full-Width Teal CTA -->
+                <Grid Grid.Row="2" Padding="20,8,20,20">
+                    <Button Text="Back to map guidance"
+                            Clicked="OnRouteDirectionsCloseClicked"
+                            BackgroundColor="#00747D"
+                            TextColor="#FFFFFF"
+                            FontSize="15"
+                            FontFamily="OpenSansSemibold"
+                            CornerRadius="16"
+                            HeightRequest="50" />
+                </Grid>
             </Grid>
 
             <!-- User-selected flood simulation settings. -->
@@ -1522,114 +1472,102 @@
             </Grid>
 
             <!-- ========================================================= -->
-            <!-- STAGE 5 SAFE ZONE CONFIRMATION                            -->
+            <!-- STAGE 5 SAFE ZONE CONFIRMATION (Exact Figma Arrival UI)   -->
             <!-- ========================================================= -->
             <Grid
                 x:Name="safeZoneConfirmationOverlay"
                 IsVisible="False"
                 ZIndex="100"
-                BackgroundColor="#CE0F7C49"
-                Padding="22,18">
+                BackgroundColor="#F4F8F7"
+                Padding="20,24">
                 <VerticalStackLayout
-                    Spacing="5"
-                    HorizontalOptions="Center"
+                    Spacing="18"
+                    HorizontalOptions="Fill"
                     VerticalOptions="Center"
-                    MaximumWidthRequest="420">
+                    MaximumWidthRequest="380">
 
-                    <Image
-                        Source="lucide_shield_check_white.png"
-                        WidthRequest="104"
-                        HeightRequest="104"
-                        HorizontalOptions="Center" />
+                    <!-- Large Soft Mint Hero Card with Teal Shield Check -->
+                    <Border BackgroundColor="#E5F3F0"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 22"
+                            HeightRequest="190">
+                        <Path Data="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9L10,17Z"
+                              Fill="#00747D"
+                              WidthRequest="52"
+                              HeightRequest="52"
+                              Aspect="Uniform"
+                              HorizontalOptions="Center"
+                              VerticalOptions="Center" />
+                    </Border>
 
-                    <Label
-                        x:Name="safeZoneTitleLabel"
-                        Text="Arrival Confirmed by You"
-                        TextColor="White"
-                        FontSize="27"
-                        FontAttributes="Bold"
-                        HorizontalTextAlignment="Center"
-                        LineBreakMode="WordWrap"
-                        LineHeight="1.0"
-                        Margin="0,3,0,0" />
+                    <!-- Heading & Destination -->
+                    <VerticalStackLayout Spacing="6">
+                        <Label
+                            x:Name="safeZoneTitleLabel"
+                            Text="You're near the listed center"
+                            TextColor="#17363D"
+                            FontSize="25"
+                            FontFamily="OpenSansSemibold"
+                            LineBreakMode="WordWrap"
+                            LineHeight="1.15" />
 
-                    <Label
-                        x:Name="safeZoneDestinationLabel"
-                        Text="Malanday Elementary School"
-                        TextColor="White"
-                        FontSize="13"
-                        FontAttributes="Bold"
-                        HorizontalTextAlignment="Center"
-                        Margin="0,5,0,0" />
+                        <Label
+                            x:Name="safeZoneDestinationLabel"
+                            Text="Malanday Elementary School"
+                            TextColor="#00747D"
+                            FontSize="15"
+                            FontFamily="OpenSansSemibold" />
 
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="24" Margin="0,6,0,3">
-                        <VerticalStackLayout Spacing="0" HorizontalOptions="End">
-                            <Label
-                                x:Name="safeZoneDistanceTravelledLabel"
-                                Text="0 meters"
-                                TextColor="White"
-                                FontSize="12"
-                                FontAttributes="Bold"
-                                HorizontalTextAlignment="Center" />
-                            <Label
-                                Text="Route Progress"
-                                TextColor="#E8FFFFFF"
-                                FontSize="9"
-                                HorizontalTextAlignment="Center" />
-                        </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="1" Spacing="0" HorizontalOptions="Start">
-                            <Label
-                                x:Name="safeZoneTimeTakenLabel"
-                                Text="0 minutes"
-                                TextColor="White"
-                                FontSize="12"
-                                FontAttributes="Bold"
-                                HorizontalTextAlignment="Center" />
-                            <Label
-                                Text="Time Taken"
-                                TextColor="#E8FFFFFF"
-                                FontSize="9"
-                                HorizontalTextAlignment="Center" />
-                        </VerticalStackLayout>
+                        <Label
+                            x:Name="safeZoneDetailsLabel"
+                            Text="GPS proximity does not confirm entry. Check the entrance and current center status."
+                            TextColor="#5D7377"
+                            FontSize="13.5"
+                            LineBreakMode="WordWrap"
+                            LineHeight="1.35"
+                            IsVisible="True" />
+                    </VerticalStackLayout>
+
+                    <!-- Route Progress & Time Taken Metric Cards -->
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Border Grid.Column="0" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="14,10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Route progress" TextColor="#5D7377" FontSize="11" />
+                                <Label x:Name="safeZoneDistanceTravelledLabel" Text="0 meters" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="14,10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Time taken" TextColor="#5D7377" FontSize="11" />
+                                <Label x:Name="safeZoneTimeTakenLabel" Text="0 minutes" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                            </VerticalStackLayout>
+                        </Border>
                     </Grid>
 
-                    <Label
-                        x:Name="safeZoneDetailsLabel"
-                        Text="Follow posted signs to the entrance and check local advisories."
-                        TextColor="White"
-                        FontSize="12"
-                        HorizontalTextAlignment="Center"
-                        IsVisible="True" />
+                    <!-- Primary & Secondary Figma Pill CTAs -->
+                    <VerticalStackLayout Spacing="10">
+                        <Button
+                            Text="Return to Home"
+                            HeightRequest="50"
+                            BackgroundColor="#00747D"
+                            TextColor="#FFFFFF"
+                            FontSize="15"
+                            FontFamily="OpenSansSemibold"
+                            CornerRadius="16"
+                            Clicked="OnFinishNavigationClicked" />
 
-                    <Label
-                        Text="Advisories remain active in surrounding areas."
-                        TextColor="White"
-                        FontSize="12"
-                        FontAttributes="Bold"
-                        HorizontalTextAlignment="Center"
-                        Margin="0,12,0,10" />
-
-                    <Button
-                        Text="Return to Home"
-                        ImageSource="lucide_chevron_right_green.png"
-                        ContentLayout="Right,8"
-                        HeightRequest="42"
-                        BackgroundColor="#CDEFD9"
-                        TextColor="#086A3C"
-                        FontSize="11"
-                        FontAttributes="Bold"
-                        CornerRadius="6"
-                        Clicked="OnFinishNavigationClicked" />
-
-                    <Button
-                        Text="View Guidance Session Details"
-                        HeightRequest="32"
-                        Padding="0"
-                        BackgroundColor="Transparent"
-                        TextColor="White"
-                        FontSize="13"
-                        FontAttributes="Bold"
-                        Clicked="OnViewGuidanceSessionDetailsClicked" />
+                        <Button
+                            Text="View guidance session details"
+                            HeightRequest="48"
+                            BackgroundColor="#FFFFFF"
+                            BorderColor="#DFEAE7"
+                            BorderWidth="1"
+                            TextColor="#00747D"
+                            FontSize="14"
+                            FontFamily="OpenSansSemibold"
+                            CornerRadius="16"
+                            Clicked="OnViewGuidanceSessionDetailsClicked" />
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </Grid>
         </Grid>

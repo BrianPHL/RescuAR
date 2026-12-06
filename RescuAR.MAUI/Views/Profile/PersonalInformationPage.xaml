@@ -6,160 +6,141 @@
     x:Class="RescuAR.App.Views.Profile.PersonalInformationPage"
     x:DataType="vm:PersonalInformationViewModel"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    Shell.TabBarIsVisible="False"
+    BackgroundColor="#F4F8F7">
 
-    <Grid RowDefinitions="Auto, *">
-        <!-- Top App Bar / Header (Uniform RescuAR Primary Teal Brand Palette) -->
-        <Border Grid.Row="0" BackgroundColor="#0A8491" HeightRequest="56" StrokeThickness="0" Padding="14,0" ZIndex="10" Shadow="{Shadow Brush=Black, Offset='0,2', Radius=6, Opacity=0.15}">
-            <Grid ColumnDefinitions="Auto, *, Auto" VerticalOptions="Center">
-                <Border Grid.Column="0"
-                        BackgroundColor="#065F69"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10"
-                        WidthRequest="36"
-                        HeightRequest="36"
-                        VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding BackCommand}" />
-                    </Border.GestureRecognizers>
-                    <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="16"
-                          HeightRequest="16"
-                          Aspect="Uniform"
-                          HorizontalOptions="Center"
-                          VerticalOptions="Center" />
-                </Border>
+    <Grid RowDefinitions="Auto,*,Auto">
 
-                <Label Grid.Column="1" Text="Personal Information" TextColor="#FFFFFF" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-
-                <BoxView Grid.Column="2" WidthRequest="36" HeightRequest="36" Color="Transparent" />
+        <!-- White Top App Bar (Figma 07 / Personal information) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding BackCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
+                    <Label Grid.Column="1" Text="Personal information" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
             </Grid>
         </Border>
 
         <!-- Main Form Body -->
-        <ScrollView Grid.Row="1" Padding="20">
-            <VerticalStackLayout Spacing="16">
-                <!-- Page Title Header -->
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Padding="20,16,20,24" Spacing="14">
+
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="Profile/" TextColor="#64748B" FontSize="13" FontAttributes="Bold" />
-                    <Label Text="Personal Info" TextColor="#0F172A" FontSize="26" FontAttributes="Bold" />
-                    <Label Text="Manage your identity and residency details for rapid emergency verification." TextColor="#64748B" FontSize="12" />
+                    <Label Text="Your emergency profile" TextColor="#17363D" FontSize="27" FontFamily="OpenSansSemibold" />
+                    <Label Text="Keep your identification and contact details current." TextColor="#5D7377" FontSize="15" />
+                    <Label Text="* Required information" TextColor="#5D7377" FontSize="12" Margin="0,2,0,0" />
                 </VerticalStackLayout>
 
-                <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="#64748B" />
-                <!-- Information Form Card -->
-                <Border BackgroundColor="White" StrokeThickness="0" Padding="18,16" Shadow="{Shadow Brush=Black, Offset='0,3', Radius=8, Opacity=0.08}">
-                    <Border.StrokeShape>
-                        <RoundRectangle CornerRadius="16" />
-                    </Border.StrokeShape>
-                    <VerticalStackLayout Spacing="14" IsEnabled="{Binding CanSave}">
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Username (Public Display Name)" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46" StrokeShape="RoundRectangle 10">
-                                <Entry Text="{Binding Username}" Placeholder="Optional display name" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-                        <!-- Name Row (First Name + Last Name) -->
-                        <Grid ColumnDefinitions="*, *" ColumnSpacing="12">
-                            <VerticalStackLayout Grid.Column="0" Spacing="4">
-                                <Label Text="First Name" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                                <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="10" />
-                                    </Border.StrokeShape>
-                                    <Entry Text="{Binding FirstName}" Placeholder="First name" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                                </Border>
-                            </VerticalStackLayout>
+                <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="#00747D" />
 
-                            <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                <Label Text="Last Name" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                                <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="10" />
-                                    </Border.StrokeShape>
-                                    <Entry Text="{Binding LastName}" Placeholder="Last name" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                                </Border>
-                            </VerticalStackLayout>
-                        </Grid>
+                <VerticalStackLayout Spacing="14" IsEnabled="{Binding CanSave}">
 
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Middle Name" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46" StrokeShape="RoundRectangle 10">
-                                <Entry Text="{Binding MiddleName}" Placeholder="Optional middle name" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-                        <!-- Contact Number -->
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Mobile Phone Number" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Entry Text="{Binding PhoneNumber}" Placeholder="09XXXXXXXXX" Keyboard="Telephone" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <!-- Email Address -->
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Email Address" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Entry IsReadOnly="True" Text="{Binding Email, Mode=OneWay}" Placeholder="email@example.com" Keyboard="Email" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <!-- Barangay Dropdown -->
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Barangay (Marikina City)" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="12,0" HeightRequest="48">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <Picker Grid.Column="0" ItemsSource="{Binding MarikinaBarangays}" SelectedItem="{Binding SelectedBarangay}" Title="Select Barangay" TextColor="#0F172A" TitleColor="#94A3B8" FontSize="13" VerticalOptions="Center" />
-                                    <Path Grid.Column="1" Data="M7 10l5 5 5-5z" Fill="#64748B" WidthRequest="18" HeightRequest="18" Aspect="Uniform" VerticalOptions="Center" InputTransparent="True"/>
-                                </Grid>
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <!-- Street Address -->
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Street / House No." TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F8FAFC" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Entry Text="{Binding StreetAddress}" Placeholder="e.g. 123 J.P. Rizal St." TextColor="#0F172A" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <!-- City -->
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="City / Municipality" TextColor="#334155" FontSize="12" FontAttributes="Bold" />
-                            <Border BackgroundColor="#F1F5F9" Stroke="#CBD5E1" StrokeThickness="1" Padding="10,0" HeightRequest="46">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="10" />
-                                </Border.StrokeShape>
-                                <Entry Text="{Binding City}" IsReadOnly="True" TextColor="#64748B" FontSize="13" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Username (public display name)" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Text="{Binding Username}" Placeholder="Optional display name" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
                     </VerticalStackLayout>
-                </Border>
 
-                <!-- Save Information Button -->
-                <Button Text="Save Information"
-                        Command="{Binding SaveInformationCommand}" IsEnabled="{Binding CanSave}"
-                        BackgroundColor="#0A8491"
-                        TextColor="White"
-                        FontSize="14"
-                        FontAttributes="Bold"
-                        CornerRadius="12"
-                        HeightRequest="48"
-                        Margin="0,6,0,24" />
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="First name *" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Text="{Binding FirstName}" Placeholder="First name" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Middle name (optional)" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Text="{Binding MiddleName}" Placeholder="Optional middle name" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Last name *" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Text="{Binding LastName}" Placeholder="Last name" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Mobile number *" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Text="{Binding PhoneNumber}" Placeholder="09XXXXXXXXX" Keyboard="Telephone" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Email address *" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#E3E9EC" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry IsReadOnly="True" Text="{Binding Email, Mode=OneWay}" Placeholder="email@example.com" Keyboard="Email" TextColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Barangay (Marikina City)" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Picker Grid.Column="0" ItemsSource="{Binding MarikinaBarangays}" SelectedItem="{Binding SelectedBarangay}" Title="Select Barangay" TextColor="#17363D" TitleColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                                <Path Grid.Column="1" Data="M7 10l5 5 5-5z" Fill="#5D7377" WidthRequest="18" HeightRequest="18" Aspect="Uniform" VerticalOptions="Center" InputTransparent="True"/>
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Street / House No." TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Text="{Binding StreetAddress}" Placeholder="e.g. 123 J.P. Rizal St." TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="City / Municipality" TextColor="#5D7377" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#E3E9EC" Stroke="#DFEAE7" StrokeThickness="1" Padding="14,0" HeightRequest="48" StrokeShape="RoundRectangle 12">
+                            <Entry Text="{Binding City}" IsReadOnly="True" TextColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                </VerticalStackLayout>
+
+                <Button Text="Cancel"
+                        Command="{Binding BackCommand}"
+                        BackgroundColor="#FFFFFF"
+                        TextColor="#00747D"
+                        BorderColor="#DFEAE7"
+                        BorderWidth="1"
+                        FontSize="15"
+                        FontFamily="OpenSansSemibold"
+                        CornerRadius="16"
+                        HeightRequest="50"
+                        Margin="0,4,0,0" />
+
             </VerticalStackLayout>
         </ScrollView>
+
+        <!-- Bottom Sticky Primary Save Tray -->
+        <Border Grid.Row="2" BackgroundColor="#FFFFFF" StrokeThickness="0" Padding="20,12,20,20">
+            <Grid RowDefinitions="1,Auto" RowSpacing="12">
+                <BoxView Grid.Row="0" HeightRequest="1" Color="#DFEAE7" Margin="-20,-12,-20,0" />
+                <Button Grid.Row="1"
+                        Text="Save changes"
+                        Command="{Binding SaveInformationCommand}"
+                        IsEnabled="{Binding CanSave}"
+                        BackgroundColor="#00747D"
+                        TextColor="#FFFFFF"
+                        FontSize="15"
+                        FontFamily="OpenSansSemibold"
+                        CornerRadius="16"
+                        HeightRequest="52" />
+            </Grid>
+        </Border>
+
     </Grid>
 </ContentPage>

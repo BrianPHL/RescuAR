@@ -1,9 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace RescuAR.App.Models
 {
+    public class HourlyForecastPoint
+    {
+        public string TimeLabel { get; set; } = string.Empty;
+        public string ShortCondition { get; set; } = string.Empty;
+        public double TemperatureCelsius { get; set; }
+        public int WeatherCode { get; set; }
+    }
+
     public class WeatherData
     {
         public string LocationName { get; set; } = string.Empty;
@@ -14,5 +21,7 @@ namespace RescuAR.App.Models
         public string ConditionDescription { get; set; } = string.Empty;
         public string ConditionSummary { get; set; } = string.Empty;
         public string IconPathData { get; set; } = string.Empty;
+        public DateTime FetchedAt { get; set; } = DateTime.Now;
+        public List<HourlyForecastPoint> HourlyForecast { get; set; } = new();
     }
 }

@@ -37,6 +37,18 @@ public partial class ChecklistViewModel : ObservableObject
     private string _preparedCountText = "6 of 10 items prepared";
 
     [ObservableProperty]
+    private string _essentialsSummaryTitle = "6 of 10 essentials ready";
+
+    [ObservableProperty]
+    private string _itemsLeftText = "4 items left to prepare";
+
+    [ObservableProperty]
+    private string _selectedStatusFilter = "All";
+
+    [ObservableProperty]
+    private string _pageHeading = "Prepare your essentials";
+
+    [ObservableProperty]
     private string _selectedCategory = "All";
 
     [ObservableProperty]
@@ -59,8 +71,13 @@ public partial class ChecklistViewModel : ObservableObject
         "Documents"
     };
 
+    private bool _isNavigating;
+    private readonly string _cachedUserId;
+
     public ChecklistViewModel()
     {
+        _cachedUserId = RescuAR.Services.SupabaseService.Instance.Client?.Auth.CurrentUser?.Id
+                        ?? Preferences.Get("CurrentUserId", "");
         InitializeItems();
         ApplyFilter();
         UpdateProgress();
@@ -69,16 +86,20 @@ public partial class ChecklistViewModel : ObservableObject
     [RelayCommand]
     private async Task BackAsync()
     {
-        if (Shell.Current != null)
+        if (_isNavigating || Shell.Current == null) return;
+        _isNavigating = true;
+        try
         {
-            try
-            {
-                await Shell.Current.GoToAsync("..");
-            }
-            catch
-            {
-                await Shell.Current.GoToAsync("//Home");
-            }
+            await Shell.Current.GoToAsync("..");
+        }
+        catch
+        {
+            try { await Shell.Current.GoToAsync("//Home"); } catch { }
+        }
+        finally
+        {
+            await Task.Delay(180);
+            _isNavigating = false;
         }
     }
 
@@ -106,12 +127,28 @@ public partial class ChecklistViewModel : ObservableObject
         ApplyFilter();
     }
 
+    [RelayCommand]
+    private void SelectStatusFilter(string filter)
+    {
+        SelectedStatusFilter = string.IsNullOrWhiteSpace(filter) ? "All" : filter;
+        PageHeading = SelectedStatusFilter == "Needed" ? "What's still needed" : "Prepare your essentials";
+        ApplyFilter();
+    }
+
     private void ApplyFilter()
     {
         FilteredItems.Clear();
-        var items = SelectedCategory == "All" 
-            ? _allMasterItems 
-            : _allMasterItems.Where(x => x.Category.Equals(SelectedCategory, StringComparison.OrdinalIgnoreCase));
+        IEnumerable<ChecklistItem> items = _allMasterItems;
+
+        if (SelectedStatusFilter == "Needed")
+        {
+            items = items.Where(x => !x.IsCompleted);
+        }
+
+        if (SelectedCategory != "All")
+        {
+            items = items.Where(x => x.Category.Equals(SelectedCategory, StringComparison.OrdinalIgnoreCase));
+        }
 
         foreach (var item in items)
         {
@@ -131,6 +168,12 @@ public partial class ChecklistViewModel : ObservableObject
             Preferences.Set($"item_{index + 1}", item.IsCompleted);
         }
 
+        if (SelectedStatusFilter == "Needed" && item.IsCompleted)
+        {
+            // Remove just this single row instead of tearing down and rebuilding the entire checklist
+            FilteredItems.Remove(item);
+        }
+
         UpdateProgress();
     }
 
@@ -143,18 +186,21 @@ public partial class ChecklistViewModel : ObservableObject
             ProgressValue = (double)completedCount / totalCount;
             PercentReady = (int)(ProgressValue * 100);
             PreparedCountText = $"{completedCount} of {totalCount} emergency kit items ready";
+            EssentialsSummaryTitle = $"{completedCount} of {totalCount} essentials ready";
+            int remaining = totalCount - completedCount;
+            ItemsLeftText = remaining == 0
+                ? "All essentials packed and ready"
+                : (remaining == 1 ? "1 item left to prepare" : $"{remaining} items left to prepare");
 
             Preferences.Set("PASS_ChecklistScore", PercentReady);
             Preferences.Set("PASS_ChecklistCompleted", completedCount);
             Preferences.Set("PASS_ChecklistTotal", totalCount);
 
-            string userId = RescuAR.Services.SupabaseService.Instance.Client?.Auth.CurrentUser?.Id 
-                            ?? Preferences.Get("CurrentUserId", "");
-            if (!string.IsNullOrWhiteSpace(userId))
+            if (!string.IsNullOrWhiteSpace(_cachedUserId))
             {
-                Preferences.Set($"PASS_ChecklistScore_{userId}", PercentReady);
-                Preferences.Set($"PASS_ChecklistCompleted_{userId}", completedCount);
-                Preferences.Set($"PASS_ChecklistTotal_{userId}", totalCount);
+                Preferences.Set($"PASS_ChecklistScore_{_cachedUserId}", PercentReady);
+                Preferences.Set($"PASS_ChecklistCompleted_{_cachedUserId}", completedCount);
+                Preferences.Set($"PASS_ChecklistTotal_{_cachedUserId}", totalCount);
             }
         }
     }
@@ -222,7 +268,7 @@ public partial class ChecklistViewModel : ObservableObject
     {
         if (Shell.Current != null)
         {
-            await Shell.Current.GoToAsync("Prepare/EvacuationCenterInfo");
+            await Shell.Current.GoToAsync("EvacuationCenterInfoPage");
         }
     }
 }

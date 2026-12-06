@@ -10,9 +10,9 @@
     x:Class="RescuAR.App.Views.Reports.ReportsPage"
     x:Name="ReportsPageRoot"
     x:DataType="vm:ReportsViewModel"
-    Title="Community Reports"
+    Title="Reports"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    BackgroundColor="#F4F8F7">
 
     <ContentPage.Resources>
         <ResourceDictionary>
@@ -21,1102 +21,659 @@
     </ContentPage.Resources>
 
     <Grid>
-        <!-- Main Fixed Page Layout: Fixed Custom Top Bar and Content Area -->
+        <!-- Main Layout: White Top App Bar + Scrollable Community Reports Feed -->
         <Grid RowDefinitions="Auto, *">
 
-            <!-- 1. TOP CUSTOM HEADER BAR (RescuAR Primary Teal Brand Palette) -->
-            <Border Grid.Row="0"
-                    BackgroundColor="#0A8491"
-                    StrokeThickness="0"
-                    Padding="16,11">
-                <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="12" VerticalOptions="Center">
-                    <!-- Back Button Pill with Professional Triangle Back Arrow -->
-                    <Border Grid.Column="0"
-                            BackgroundColor="#065F69"
-                            StrokeThickness="0"
-                            StrokeShape="RoundRectangle 10"
-                            WidthRequest="36"
-                            HeightRequest="36"
-                            VerticalOptions="Center">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Command="{Binding BackCommand}" />
-                        </Border.GestureRecognizers>
-                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                              Fill="#FFFFFF"
-                              WidthRequest="16"
-                              HeightRequest="16"
-                              Aspect="Uniform"
-                              HorizontalOptions="Center"
-                              VerticalOptions="Center" />
-                    </Border>
+            <!-- 1. WHITE TOP APP BAR (Figma 06 / Reports) -->
+            <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+                <Grid RowDefinitions="*,1">
+                    <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                        <BoxView Grid.Column="0" Color="Transparent" />
 
-                    <!-- Page Title (Left-aligned next to back button, ample room, never overlaps bell) -->
-                    <Label Grid.Column="1"
-                           Text="Community Reports"
-                           TextColor="#FFFFFF"
-                           FontSize="18"
-                           FontAttributes="Bold"
-                           VerticalOptions="Center"
-                           LineBreakMode="TailTruncation"
-                           MaxLines="1" />
+                        <Label Grid.Column="1"
+                               Text="Reports"
+                               TextColor="#17363D"
+                               FontSize="16"
+                               FontFamily="OpenSansSemibold"
+                               HorizontalOptions="Center"
+                               VerticalOptions="Center"
+                               LineBreakMode="TailTruncation"
+                               MaxLines="1" />
 
-                    <!-- Notification Bell Pill (Self-contained, NO shadow, badge inside, never overlaps) -->
-                    <Grid Grid.Column="2" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
-                        <Border BackgroundColor="#065F69"
-                                StrokeThickness="0"
-                                StrokeShape="RoundRectangle 10"
-                                WidthRequest="36"
-                                HeightRequest="36"
-                                VerticalOptions="Center">
-                            <Border.GestureRecognizers>
+                        <!-- Notification Bell with Unread Badge -->
+                        <Grid Grid.Column="2" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                            <Grid.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding OpenNotificationsCommand}" />
-                            </Border.GestureRecognizers>
+                            </Grid.GestureRecognizers>
                             <Path Data="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-                                  Fill="#FFFFFF"
-                                  WidthRequest="18"
-                                  HeightRequest="18"
-                                  Aspect="Uniform"
-                                  HorizontalOptions="Center"
-                                  VerticalOptions="Center" />
-                        </Border>
+                                  Fill="#17363D" WidthRequest="20" HeightRequest="20" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
 
-                        <!-- Notification Badge (positioned cleanly inside top-right corner of 36x36 grid) -->
-                        <Border BackgroundColor="#EF4444"
-                                StrokeThickness="0"
-                                StrokeShape="RoundRectangle 7"
-                                WidthRequest="15"
-                                HeightRequest="15"
-                                HorizontalOptions="End"
-                                VerticalOptions="Start"
-                                Margin="0,1,1,0"
-                                InputTransparent="True">
-                            <Border.Triggers>
-                                <DataTrigger TargetType="Border" Binding="{Binding UnreadNotificationsCount}" Value="0">
-                                    <Setter Property="IsVisible" Value="False" />
-                                </DataTrigger>
-                            </Border.Triggers>
-                            <Label Text="{Binding UnreadNotificationsCount}"
-                                   TextColor="#FFFFFF"
-                                   FontSize="8"
-                                   FontAttributes="Bold"
-                                   HorizontalOptions="Center"
-                                   VerticalOptions="Center" />
-                        </Border>
+                            <Border BackgroundColor="#A32830"
+                                    StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 8"
+                                    WidthRequest="16"
+                                    HeightRequest="16"
+                                    HorizontalOptions="End"
+                                    VerticalOptions="Start"
+                                    Margin="0,6,6,0"
+                                    InputTransparent="True">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding UnreadNotificationsCount}" Value="0">
+                                        <Setter Property="IsVisible" Value="False" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Label Text="{Binding UnreadNotificationsCount}"
+                                       TextColor="#FFFFFF"
+                                       FontSize="9"
+                                       FontFamily="OpenSansSemibold"
+                                       HorizontalOptions="Center"
+                                       VerticalOptions="Center" />
+                            </Border>
+                        </Grid>
                     </Grid>
+                    <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
                 </Grid>
             </Border>
 
-            <!-- 2. SCROLLABLE FEED CONTENT -->
+            <!-- 2. VIRTUALIZED SCROLLABLE FEED CONTENT -->
             <RefreshView Grid.Row="1"
                          IsRefreshing="{Binding IsRefreshing}"
-                         Command="{Binding LoadReportsCommand}">
-                <ScrollView VerticalScrollBarVisibility="Never">
-                    <VerticalStackLayout Spacing="16" Padding="16,14,16,88">
+                         Command="{Binding LoadReportsCommand}"
+                         RefreshColor="#00747D">
+                <CollectionView ItemsSource="{Binding Reports}"
+                                SelectionMode="None"
+                                VerticalScrollBarVisibility="Never">
+                    <CollectionView.Header>
+                        <VerticalStackLayout Spacing="14" Padding="20,14,20,14">
 
-                        <!-- Internet availability for the community report feed. -->
-                        <Border BackgroundColor="{Binding ConnectivityStatus.BackgroundColor}"
-                                StrokeThickness="0"
-                                StrokeShape="RoundRectangle 12"
-                                Padding="12,10">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <Path Data="M1,9L3,11C7.97,6.03 16.03,6.03 21,11L23,9C16.93,2.93 7.08,2.93 1,9M9,17L12,20L15,17C13.35,15.34 10.66,15.34 9,17M5,13L7,15C9.76,12.24 14.24,12.24 17,15L19,13C15.14,9.14 8.87,9.14 5,13Z"
-                                      Fill="{Binding ConnectivityStatus.ForegroundColor}"
-                                      WidthRequest="20"
-                                      HeightRequest="20"
-                                      Aspect="Uniform"
-                                      VerticalOptions="Start"
-                                      Margin="0,2,0,0" />
-                                <VerticalStackLayout Grid.Column="1" Spacing="3">
-                                    <Label Text="{Binding ConnectivityStatus.Title}"
-                                           TextColor="{Binding ConnectivityStatus.ForegroundColor}"
-                                           FontSize="13"
-                                           FontAttributes="Bold" />
-                                    <Label Text="{Binding ConnectivityStatus.Message}"
-                                           TextColor="{Binding ConnectivityStatus.ForegroundColor}"
-                                           FontSize="11"
-                                           LineBreakMode="WordWrap" />
-                                </VerticalStackLayout>
-                            </Grid>
-                        </Border>
+                            <!-- Segmented Switcher: Community | Official advisories (Figma 06 / Reports) -->
+                            <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="4">
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                                    <Border Grid.Column="0" BackgroundColor="#00747D" StrokeThickness="0" StrokeShape="RoundRectangle 10" HeightRequest="38">
+                                        <Label Text="Community" TextColor="#FFFFFF" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
 
-                        <!-- HERO VICINITY MONITORING BANNER (No Shadow, Clean Inset Track) -->
-                        <Border BackgroundColor="#0A8491"
-                                StrokeThickness="0"
-                                StrokeShape="RoundRectangle 18"
-                                Padding="16,14"
-                                IsVisible="{Binding HasVicinityAlerts}">
-                            <VerticalStackLayout Spacing="12">
-                                <!-- Top Row: Status Title on Left, Badge on Right -->
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalOptions="Center">
-                                    <!-- Title & Subtitle Stack -->
-                                    <VerticalStackLayout Grid.Column="0" Spacing="4" VerticalOptions="Center">
-                                        <Label Text="{Binding VicinityStatusTitle}"
-                                               TextColor="#FFFFFF"
-                                               FontSize="16"
-                                               FontAttributes="Bold"
-                                               LineBreakMode="TailTruncation"
-                                               MaxLines="1" />
-                                        <Label Text="{Binding VicinityStatusSubtitle}"
-                                               TextColor="#E0F2FE"
-                                               FontSize="11"
-                                               LineBreakMode="TailTruncation"
-                                               MaxLines="2" />
-                                    </VerticalStackLayout>
-
-                                    <!-- Pill Badge (Right Column) -->
-                                    <Border Grid.Column="1"
-                                            BackgroundColor="#065F69"
-                                            StrokeThickness="0"
-                                            StrokeShape="RoundRectangle 12"
-                                            Padding="10,6"
-                                            VerticalOptions="Center">
-                                        <VerticalStackLayout Spacing="1" HorizontalOptions="Center" VerticalOptions="Center">
-                                            <Label Text="{Binding VicinityActiveCountText}"
-                                                   TextColor="#4ADE80"
-                                                   FontSize="12"
-                                                   FontAttributes="Bold"
-                                                   HorizontalOptions="Center" />
-                                            <Label Text="MONITOR"
-                                                   TextColor="#FFFFFF"
-                                                   FontSize="8"
-                                                   FontAttributes="Bold"
-                                                   HorizontalOptions="Center" />
-                                        </VerticalStackLayout>
+                                    <Border Grid.Column="1" BackgroundColor="Transparent" StrokeThickness="0" StrokeShape="RoundRectangle 10" HeightRequest="38">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding GoToAdvisoriesFeedCommand}" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="Official advisories" TextColor="#5D7377" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Border>
                                 </Grid>
+                            </Border>
 
-                                <!-- Inset Track Card: Affected Areas & Sync Button -->
-                                <Border BackgroundColor="#065F69"
-                                        StrokeThickness="0"
-                                        StrokeShape="RoundRectangle 12"
-                                        Padding="10,8">
+                            <!-- Connectivity Banner -->
+                            <Border BackgroundColor="{Binding ConnectivityStatus.BackgroundColor}"
+                                    StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 12"
+                                    Padding="12,10">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <Path Data="M1,9L3,11C7.97,6.03 16.03,6.03 21,11L23,9C16.93,2.93 7.08,2.93 1,9M9,17L12,20L15,17C13.35,15.34 10.66,15.34 9,17M5,13L7,15C9.76,12.24 14.24,12.24 17,15L19,13C15.14,9.14 8.87,9.14 5,13Z"
+                                          Fill="{Binding ConnectivityStatus.ForegroundColor}"
+                                          WidthRequest="18"
+                                          HeightRequest="18"
+                                          Aspect="Uniform"
+                                          VerticalOptions="Start"
+                                          Margin="0,2,0,0" />
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                        <Label Text="{Binding ConnectivityStatus.Title}"
+                                               TextColor="{Binding ConnectivityStatus.ForegroundColor}"
+                                               FontSize="12"
+                                               FontFamily="OpenSansSemibold" />
+                                        <Label Text="{Binding ConnectivityStatus.Message}"
+                                               TextColor="{Binding ConnectivityStatus.ForegroundColor}"
+                                               FontSize="11"
+                                               LineBreakMode="WordWrap" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+
+                            <!-- Search Input (Figma Search verified reports) -->
+                            <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="14,0" HeightRequest="46">
+                                <Grid ColumnDefinitions="Auto, *" ColumnSpacing="10" VerticalOptions="Center">
+                                    <Path Grid.Column="0"
+                                          Data="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
+                                          Fill="#5D7377" WidthRequest="17" HeightRequest="17" Aspect="Uniform" VerticalOptions="Center" />
+                                    <Entry Grid.Column="1"
+                                           Text="{Binding SearchQuery, Mode=TwoWay}"
+                                           Placeholder="Search verified reports"
+                                           PlaceholderColor="#8DA2A6"
+                                           TextColor="#17363D"
+                                           FontSize="14"
+                                           VerticalOptions="Center"
+                                           BackgroundColor="Transparent"
+                                           ClearButtonVisibility="WhileEditing" />
+                                </Grid>
+                            </Border>
+
+                            <!-- Vicinity Alert Banner (Deep Teal Figma Card, visible when nearby alerts exist) -->
+                            <Border StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="16,14" IsVisible="{Binding HasVicinityAlerts}">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#084B52" Offset="0.0" />
+                                        <GradientStop Color="#173B43" Offset="1.0" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <VerticalStackLayout Spacing="10">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                                        <VerticalStackLayout Grid.Column="0" Spacing="3">
+                                            <Label Text="{Binding VicinityStatusTitle}" TextColor="#FFFFFF" FontSize="15" FontFamily="OpenSansSemibold" LineBreakMode="TailTruncation" MaxLines="1" />
+                                            <Label Text="{Binding VicinityStatusSubtitle}" TextColor="#D7ECE9" FontSize="12" LineBreakMode="TailTruncation" MaxLines="2" />
+                                        </VerticalStackLayout>
+
+                                        <Border Grid.Column="1" BackgroundColor="#26FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,5" VerticalOptions="Center">
+                                            <Label Text="{Binding VicinityActiveCountText}" TextColor="#FFFFFF" FontSize="12" FontFamily="OpenSansSemibold" />
+                                        </Border>
+                                    </Grid>
+
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
                                         <Path Grid.Column="0"
                                               Data="M12,2A7,7 0 0,0 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9A7,7 0 0,0 12,2M12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5Z"
-                                              Fill="#4ADE80"
-                                              WidthRequest="14"
-                                              HeightRequest="14"
-                                              Aspect="Uniform"
-                                              VerticalOptions="Center" />
-                                        <Label Grid.Column="1"
-                                               Text="{Binding VicinityAffectedAreas}"
-                                               TextColor="#FFFFFF"
-                                               FontSize="11"
-                                               FontAttributes="Bold"
-                                               LineBreakMode="TailTruncation"
-                                               MaxLines="1"
-                                               VerticalOptions="Center" />
-                                        <!-- Fixed Sync Button to avoid overlapping text -->
-                                        <Border Grid.Column="2"
-                                                BackgroundColor="#0A8491"
-                                                StrokeThickness="0"
-                                                StrokeShape="RoundRectangle 6"
-                                                Padding="8,4"
-                                                VerticalOptions="Center">
+                                              Fill="#A7E3DC" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding VicinityAffectedAreas}" TextColor="#D7ECE9" FontSize="12" LineBreakMode="TailTruncation" MaxLines="1" VerticalOptions="Center" />
+                                        <Border Grid.Column="2" BackgroundColor="#FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,5" VerticalOptions="Center">
                                             <Border.GestureRecognizers>
                                                 <TapGestureRecognizer Command="{Binding RefreshVicinityLocationCommand}" />
                                             </Border.GestureRecognizers>
-                                            <Label Text="Sync GPS ↗"
-                                                   TextColor="#FFFFFF"
-                                                   FontSize="10"
-                                                   FontAttributes="Bold"
-                                                   VerticalOptions="Center" />
+                                            <Label Text="Sync GPS" TextColor="#084B52" FontSize="11" FontFamily="OpenSansSemibold" />
                                         </Border>
                                     </Grid>
-                                </Border>
-                            </VerticalStackLayout>
-                        </Border>
+                                </VerticalStackLayout>
+                            </Border>
 
-                        <!-- SECTION HEADER -->
-                        <VerticalStackLayout Spacing="10">
-                            <Label Text="COMMUNITY INCIDENT FEED"
-                                   TextColor="#64748B"
-                                   FontSize="11"
-                                   FontAttributes="Bold"
-                                   CharacterSpacing="0.8"
-                                   Margin="2,0,0,0" />
+                            <!-- Section Header Row: Verified reports nearby | Filter Picker -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalOptions="Center" Margin="0,2,0,0">
+                                <Label Grid.Column="0" Text="Verified reports nearby" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
 
-                            <!-- Search & Filter Controls Bar (Clean 2-column structure) -->
-                            <Grid ColumnDefinitions="*, 130" ColumnSpacing="8">
-                                <!-- Search Input -->
-                                <Border Grid.Column="0"
-                                        BackgroundColor="#FFFFFF"
-                                        Stroke="#E2E8F0"
-                                        StrokeThickness="1"
-                                        StrokeShape="RoundRectangle 12"
-                                        Padding="10,0"
-                                        HeightRequest="44">
-                                    <Grid ColumnDefinitions="Auto, *" ColumnSpacing="8" VerticalOptions="Center">
-                                        <Path Grid.Column="0"
-                                              Data="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
-                                              Fill="#64748B"
-                                              WidthRequest="15"
-                                              HeightRequest="15"
-                                              Aspect="Uniform"
-                                              VerticalOptions="Center" />
-                                        <Entry Grid.Column="1"
-                                               Text="{Binding SearchQuery, Mode=TwoWay}"
-                                               Placeholder="Search reports..."
-                                               PlaceholderColor="#94A3B8"
-                                               TextColor="#0F172A"
-                                               FontSize="13"
-                                               VerticalOptions="Center" />
-                                    </Grid>
-                                </Border>
-
-                                <!-- Filter Dropdown (Fixed 130dp width, won't overlap) -->
-                                <Border Grid.Column="1"
-                                        BackgroundColor="#FFFFFF"
-                                        Stroke="#E2E8F0"
-                                        StrokeThickness="1"
-                                        StrokeShape="RoundRectangle 12"
-                                        Padding="8,0"
-                                        HeightRequest="44">
-                                    <Grid ColumnDefinitions="Auto, *" ColumnSpacing="4" VerticalOptions="Center">
-                                        <Path Grid.Column="0"
-                                              Data="M10,18h4v-2h-4v2zM3,6v2h18V6H3zm3,7h12v-2H6v2z"
-                                              Fill="#64748B"
-                                              WidthRequest="13"
-                                              HeightRequest="13"
-                                              Aspect="Uniform"
-                                              VerticalOptions="Center"
-                                              InputTransparent="True" />
-                                        <Picker Grid.Column="1"
+                                <Border Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="10,0" HeightRequest="34">
+                                    <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="4" VerticalOptions="Center">
+                                        <Picker Grid.Column="0"
                                                 ItemsSource="{Binding FilterOptions}"
                                                 SelectedItem="{Binding SelectedFilter, Mode=TwoWay}"
-                                                TextColor="#0F172A"
-                                                TitleColor="#94A3B8"
-                                                FontSize="11"
-                                                FontAttributes="Bold"
+                                                TextColor="#17363D"
+                                                TitleColor="#5D7377"
+                                                FontSize="12"
+                                                FontFamily="OpenSansSemibold"
                                                 VerticalOptions="Center" />
+                                        <Path Grid.Column="1" Data="M7,10L12,15L17,10H7Z" Fill="#5D7377" WidthRequest="12" HeightRequest="12" Aspect="Uniform" VerticalOptions="Center" InputTransparent="True" />
                                     </Grid>
                                 </Border>
                             </Grid>
                         </VerticalStackLayout>
+                    </CollectionView.Header>
 
-                        <!-- REPORTS COLLECTION (Improved Report Boxes with Elevated Shadow Effect) -->
-                        <CollectionView ItemsSource="{Binding Reports}">
-                            <CollectionView.EmptyView>
-                                <VerticalStackLayout Spacing="8" HorizontalOptions="Center" VerticalOptions="Center" Padding="40">
-                                    <Label Text="No reports found" TextColor="#94A3B8" FontSize="16" FontAttributes="Bold" HorizontalOptions="Center">
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label" Binding="{Binding ConnectivityStatus.IsInternetAvailable}" Value="False">
-                                                <Setter Property="Text" Value="Reports unavailable offline" />
-                                            </DataTrigger>
-                                        </Label.Triggers>
-                                    </Label>
-                                    <Label Text="Be the first to post a community report." TextColor="#64748B" FontSize="13" HorizontalOptions="Center" HorizontalTextAlignment="Center">
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label" Binding="{Binding ConnectivityStatus.IsInternetAvailable}" Value="False">
-                                                <Setter Property="Text" Value="Connect to the internet to load community reports." />
-                                            </DataTrigger>
-                                        </Label.Triggers>
-                                    </Label>
-                                </VerticalStackLayout>
-                            </CollectionView.EmptyView>
-
-                            <CollectionView.ItemTemplate>
-                                <DataTemplate x:DataType="models:CommunityReport">
-                                    <!-- Elevated Report Card Box -->
-                                    <Border BackgroundColor="#FFFFFF"
-                                            Margin="0,0,0,16"
-                                            Padding="16"
-                                            Stroke="#E2E8F0"
-                                            StrokeThickness="1"
-                                            StrokeShape="RoundRectangle 20">
-                                        <Border.Shadow>
-                                            <Shadow Brush="#0F172A" Offset="0,4" Radius="12" Opacity="0.08" />
-                                        </Border.Shadow>
-
-                                        <VerticalStackLayout Spacing="12">
-
-                                            <!-- CARD HEADER: 44dp Avatar + Stacked Name/Date + Stacked Badges -->
-                                            <Grid ColumnDefinitions="44, *, Auto" ColumnSpacing="12" VerticalOptions="Center">
-                                                <!-- Author Avatar (Fixed 44x44) -->
-                                                <Border Grid.Column="0"
-                                                        WidthRequest="44"
-                                                        HeightRequest="44"
-                                                        StrokeShape="RoundRectangle 14"
-                                                        BackgroundColor="#0A8491"
-                                                        StrokeThickness="0"
-                                                        VerticalOptions="Center">
-                                                    <Label Text="{Binding AuthorInitials}"
-                                                           TextColor="#FFFFFF"
-                                                           FontSize="15"
-                                                           FontAttributes="Bold"
-                                                           HorizontalOptions="Center"
-                                                           VerticalOptions="Center" />
-                                                </Border>
-
-                                                <!-- Author Name & Posted Timestamp (Stacked vertically, never horizontally colliding) -->
-                                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                                    <Label Text="{Binding PostedBy}"
-                                                           TextColor="#0F172A"
-                                                           FontSize="15"
-                                                           FontAttributes="Bold"
-                                                           LineBreakMode="TailTruncation"
-                                                           MaxLines="1" />
-                                                    <Label Text="{Binding PostedAtText}"
-                                                           TextColor="#64748B"
-                                                           FontSize="11"
-                                                           LineBreakMode="TailTruncation"
-                                                           MaxLines="1" />
-                                                </VerticalStackLayout>
-
-                                                <!-- Category Badge (Status badge removed: only approved reports appear on feed) -->
-                                                <Border Grid.Column="2"
-                                                        BackgroundColor="{Binding CategoryBadgeColor}"
-                                                        StrokeThickness="0"
-                                                        StrokeShape="RoundRectangle 8"
-                                                        Padding="10,4"
-                                                        HorizontalOptions="End"
-                                                        VerticalOptions="Center">
-                                                    <Label Text="{Binding Category}"
-                                                           TextColor="{Binding CategoryTextColor}"
-                                                           FontSize="10"
-                                                           FontAttributes="Bold"
-                                                           HorizontalOptions="Center" />
-                                                </Border>
-                                            </Grid>
-
-                                            <!-- Media Preview (Image or Video) -->
-                                            <Border StrokeShape="RoundRectangle 14"
-                                                    StrokeThickness="0"
-                                                    HeightRequest="190"
-                                                    HorizontalOptions="FillAndExpand"
-                                                    IsVisible="{Binding HasMedia}">
-                                                <Image Source="{Binding MediaUrl}"
-                                                       Aspect="AspectFill"
-                                                       HorizontalOptions="FillAndExpand"
-                                                       VerticalOptions="FillAndExpand" />
-                                            </Border>
-
-                                            <!-- Report Title -->
-                                            <Label Text="{Binding Title}"
-                                                   TextColor="#0F172A"
-                                                   FontSize="17"
-                                                   FontAttributes="Bold"
-                                                   LineBreakMode="WordWrap" />
-
-                                            <!-- Report Description (Clean standard line height to prevent Android vertical overlap) -->
-                                            <Label Text="{Binding Description}"
-                                                   TextColor="#475569"
-                                                   FontSize="13"
-                                                   LineBreakMode="WordWrap" />
-
-                                            <!-- Location Bar with Integrated Distance Tag -->
-                                            <Border BackgroundColor="#F8FAFC"
-                                                    Stroke="#E2E8F0"
-                                                    StrokeThickness="1"
-                                                    StrokeShape="RoundRectangle 10"
-                                                    Padding="10,8">
-                                                <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="8" VerticalOptions="Center">
-                                                    <!-- Location Pin -->
-                                                    <Path Grid.Column="0"
-                                                          Data="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"
-                                                          Fill="#0A8491"
-                                                          WidthRequest="14"
-                                                          HeightRequest="14"
-                                                          Aspect="Uniform"
-                                                          VerticalOptions="Center" />
-
-                                                    <!-- Address -->
-                                                    <Label Grid.Column="1"
-                                                           Text="{Binding Address}"
-                                                           TextColor="#0F172A"
-                                                           FontSize="12"
-                                                           FontAttributes="Bold"
-                                                           VerticalOptions="Center"
-                                                           LineBreakMode="TailTruncation"
-                                                           MaxLines="1" />
-
-                                                    <!-- Distance Pill -->
-                                                    <Border Grid.Column="2"
-                                                            BackgroundColor="#E0F2FE"
-                                                            StrokeThickness="0"
-                                                            StrokeShape="RoundRectangle 6"
-                                                            Padding="6,2"
-                                                            VerticalOptions="Center">
-                                                        <Label Text="{Binding DistanceText}"
-                                                               TextColor="#0369A1"
-                                                               FontSize="10"
-                                                               FontAttributes="Bold"
-                                                               HorizontalOptions="Center"
-                                                               VerticalOptions="Center" />
-                                                    </Border>
-                                                </Grid>
-                                            </Border>
-
-                                            <!-- Bottom Action Bar (Non-overlapping tap elements) -->
-                                            <Grid ColumnDefinitions="*, Auto, Auto" ColumnSpacing="10" VerticalOptions="Center" Margin="0,2,0,0">
-                                                <!-- View Details Link (Tap gesture on label stack to avoid Android button insets) -->
-                                                <HorizontalStackLayout Grid.Column="0" Spacing="4" VerticalOptions="Center">
-                                                    <HorizontalStackLayout.GestureRecognizers>
-                                                        <TapGestureRecognizer Command="{Binding Source={x:Reference ReportsPageRoot}, Path=ViewModel.ViewReportDetailsCommand, x:DataType=local:ReportsPage}"
-                                                                              CommandParameter="{Binding .}" />
-                                                    </HorizontalStackLayout.GestureRecognizers>
-                                                    <Label Text="View details"
-                                                           TextColor="#0A8491"
-                                                           FontSize="13"
-                                                           FontAttributes="Bold"
-                                                           VerticalOptions="Center" />
-                                                    <Label Text="➔"
-                                                           TextColor="#0A8491"
-                                                           FontSize="13"
-                                                           FontAttributes="Bold"
-                                                           VerticalOptions="Center" />
-                                                </HorizontalStackLayout>
-
-                                                <!-- Comment Count Pill -->
-                                                <Border Grid.Column="1"
-                                                        BackgroundColor="#F1F5F9"
-                                                        StrokeThickness="0"
-                                                        StrokeShape="RoundRectangle 12"
-                                                        Padding="10,4"
-                                                        VerticalOptions="Center"
-                                                        IsVisible="{Binding AllowComments}">
-                                                    <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
-                                                        <Path Data="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"
-                                                              Fill="#64748B"
-                                                              WidthRequest="13"
-                                                              HeightRequest="13"
-                                                              Aspect="Uniform"
-                                                              VerticalOptions="Center" />
-                                                        <Label Text="{Binding CommentCount}"
-                                                               TextColor="#475569"
-                                                               FontSize="12"
-                                                               FontAttributes="Bold"
-                                                               VerticalOptions="Center" />
-                                                    </HorizontalStackLayout>
-                                                </Border>
-
-                                                <!-- Like Button Pill (Border + TapGesture to guarantee compact touch target without overflow) -->
-                                                <Border Grid.Column="2"
-                                                        BackgroundColor="#F1F5F9"
-                                                        Stroke="#E2E8F0"
-                                                        StrokeThickness="1"
-                                                        StrokeShape="RoundRectangle 14"
-                                                        HeightRequest="30"
-                                                        Padding="10,0"
-                                                        VerticalOptions="Center">
-                                                    <Border.GestureRecognizers>
-                                                        <TapGestureRecognizer Command="{Binding Source={x:Reference ReportsPageRoot}, Path=ViewModel.ToggleLikeCommand, x:DataType=local:ReportsPage}"
-                                                                              CommandParameter="{Binding .}" />
-                                                    </Border.GestureRecognizers>
-                                                    <Border.Triggers>
-                                                        <DataTrigger TargetType="Border" Binding="{Binding IsLikedByCurrentUser}" Value="True">
-                                                            <Setter Property="BackgroundColor" Value="#FEF2F2" />
-                                                            <Setter Property="Stroke" Value="#EF4444" />
-                                                        </DataTrigger>
-                                                    </Border.Triggers>
-                                                    <HorizontalStackLayout Spacing="5" VerticalOptions="Center" HorizontalOptions="Center">
-                                                        <Label Text="♥"
-                                                               TextColor="#64748B"
-                                                               FontSize="11"
-                                                               FontAttributes="Bold"
-                                                               VerticalOptions="Center">
-                                                            <Label.Triggers>
-                                                                <DataTrigger TargetType="Label" Binding="{Binding IsLikedByCurrentUser}" Value="True">
-                                                                    <Setter Property="TextColor" Value="#EF4444" />
-                                                                </DataTrigger>
-                                                            </Label.Triggers>
-                                                        </Label>
-                                                        <Label Text="{Binding LikeCount}"
-                                                               TextColor="#64748B"
-                                                               FontSize="11"
-                                                               FontAttributes="Bold"
-                                                               VerticalOptions="Center">
-                                                            <Label.Triggers>
-                                                                <DataTrigger TargetType="Label" Binding="{Binding IsLikedByCurrentUser}" Value="True">
-                                                                    <Setter Property="TextColor" Value="#EF4444" />
-                                                                </DataTrigger>
-                                                            </Label.Triggers>
-                                                        </Label>
-                                                    </HorizontalStackLayout>
-                                                </Border>
-                                            </Grid>
-
-                                        </VerticalStackLayout>
-                                    </Border>
-                                </DataTemplate>
-                            </CollectionView.ItemTemplate>
-                        </CollectionView>
-
-                    </VerticalStackLayout>
-                </ScrollView>
-            </RefreshView>
-
-            <!-- 3. FLOATING ACTION BUTTON (+) in Prepare Teal -->
-            <Border Grid.Row="1"
-                    WidthRequest="56"
-                    HeightRequest="56"
-                    StrokeShape="RoundRectangle 28"
-                    StrokeThickness="0"
-                    BackgroundColor="#0A8491"
-                    HorizontalOptions="End"
-                    VerticalOptions="End"
-                    Margin="0,0,20,24">
-                <Border.Shadow>
-                    <Shadow Brush="#0A8491" Offset="0,6" Radius="12" Opacity="0.38" />
-                </Border.Shadow>
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Command="{Binding OpenCreateModalCommand}" />
-                </Border.GestureRecognizers>
-
-                <!-- Plus (+) Icon -->
-                <Path Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"
-                      Fill="#FFFFFF"
-                      WidthRequest="24"
-                      HeightRequest="24"
-                      Aspect="Uniform"
-                      HorizontalOptions="Center"
-                      VerticalOptions="Center" />
-            </Border>
-        </Grid>
-
-        <!-- ============================================================== -->
-        <!-- MODAL OVERLAY 1: CREATE COMMUNITY REPORT MODAL -->
-        <!-- ============================================================== -->
-        <Grid BackgroundColor="#80000000"
-              IsVisible="{Binding IsCreateModalVisible}"
-              VerticalOptions="FillAndExpand"
-              HorizontalOptions="FillAndExpand">
-
-            <Border BackgroundColor="#FFFFFF"
-                    Margin="16,24,16,16"
-                    Padding="20"
-                    StrokeThickness="0"
-                    StrokeShape="RoundRectangle 20"
-                    VerticalOptions="Center"
-                    MaximumHeightRequest="640">
-                <Border.Shadow>
-                    <Shadow Brush="#000000" Offset="0,8" Radius="16" Opacity="0.3" />
-                </Border.Shadow>
-
-                <Grid RowDefinitions="Auto, *, Auto" RowSpacing="14">
-
-                    <!-- Enhanced Modal Header -->
-                    <Grid Grid.Row="0" ColumnDefinitions="Auto, *, Auto" ColumnSpacing="10" VerticalOptions="Center">
-                        <!-- Icon Pill -->
-                        <Border Grid.Column="0"
-                                BackgroundColor="#E0F2FE"
-                                WidthRequest="38"
-                                HeightRequest="38"
-                                StrokeShape="RoundRectangle 12"
-                                StrokeThickness="0"
-                                VerticalOptions="Center">
-                            <Path Data="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2z"
-                                  Fill="#0A8491"
-                                  WidthRequest="20"
-                                  HeightRequest="20"
-                                  Aspect="Uniform"
-                                  HorizontalOptions="Center"
-                                  VerticalOptions="Center" />
-                        </Border>
-
-                        <!-- Title & Moderation Subtitle -->
-                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                            <Label Text="Create Incident Report"
-                                   TextColor="#0F172A"
-                                   FontSize="17"
-                                   FontAttributes="Bold"
-                                   LineBreakMode="TailTruncation"
-                                   MaxLines="1" />
-                            <Label Text="Reports are reviewed by admin before posting"
-                                   TextColor="#64748B"
-                                   FontSize="11"
-                                   LineBreakMode="TailTruncation"
-                                   MaxLines="1" />
+                    <CollectionView.EmptyView>
+                        <VerticalStackLayout Spacing="8" HorizontalOptions="Center" Padding="24,36">
+                            <Label Text="No verified reports yet" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" HorizontalOptions="Center">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding ConnectivityStatus.IsInternetAvailable}" Value="False">
+                                        <Setter Property="Text" Value="Reports unavailable offline" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                            <Label Text="Tap + to submit an incident report for MCDRRMO verification." TextColor="#5D7377" FontSize="13" HorizontalOptions="Center" HorizontalTextAlignment="Center">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding ConnectivityStatus.IsInternetAvailable}" Value="False">
+                                        <Setter Property="Text" Value="Connect to the internet to load community reports." />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
                         </VerticalStackLayout>
+                    </CollectionView.EmptyView>
 
-                        <!-- Close (X) Button Pill -->
-                        <Border Grid.Column="2"
-                                BackgroundColor="#F1F5F9"
-                                StrokeThickness="0"
-                                StrokeShape="RoundRectangle 16"
-                                WidthRequest="32"
-                                HeightRequest="32"
-                                VerticalOptions="Center">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding CloseCreateModalCommand}" />
-                            </Border.GestureRecognizers>
-                            <Label Text="✕"
-                                   TextColor="#64748B"
-                                   FontSize="14"
-                                   FontAttributes="Bold"
-                                   HorizontalOptions="Center"
-                                   VerticalOptions="Center" />
-                        </Border>
-                    </Grid>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="models:CommunityReport">
+                            <Border BackgroundColor="#FFFFFF"
+                                    Margin="20,0,20,14"
+                                    Padding="16"
+                                    Stroke="#DFEAE7"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 18">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding Source={x:Reference ReportsPageRoot}, Path=ViewModel.ViewReportDetailsCommand, x:DataType=local:ReportsPage}"
+                                                          CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
 
-                    <!-- Form Body -->
-                    <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
-                        <VerticalStackLayout Spacing="14">
+                                <VerticalStackLayout Spacing="12">
+                                    <!-- Author Header + Category Tag -->
+                                    <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="10" VerticalOptions="Center">
+                                        <Border Grid.Column="0" WidthRequest="38" HeightRequest="38" StrokeShape="RoundRectangle 12" BackgroundColor="#E5F3F0" StrokeThickness="0" VerticalOptions="Center">
+                                            <Label Text="{Binding AuthorInitials}" TextColor="#00747D" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
 
-                            <!-- Category Selection Dropdown -->
-                            <VerticalStackLayout Spacing="6">
-                                <Label Text="CATEGORY" TextColor="#64748B" FontSize="11" FontAttributes="Bold" CharacterSpacing="0.6" />
-                                <Border BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="12,0" HeightRequest="44">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <Picker Grid.Column="0"
-                                                ItemsSource="{Binding CategoryOptions}"
-                                                SelectedItem="{Binding NewReportCategory, Mode=TwoWay}"
-                                                TextColor="#0F172A"
-                                                FontSize="14"
-                                                VerticalOptions="Center" />
-                                        <Path Grid.Column="1"
-                                              Data="M7,10L12,15L17,10H7Z"
-                                              Fill="#64748B"
-                                              WidthRequest="12"
-                                              HeightRequest="12"
-                                              Aspect="Uniform"
-                                              HorizontalOptions="End"
-                                              VerticalOptions="Center"
-                                              InputTransparent="True" />
+                                        <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                            <Label Text="{Binding PostedBy}" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" LineBreakMode="TailTruncation" MaxLines="1" />
+                                            <Label Text="{Binding PostedAtText, StringFormat='Verified · {0}'}" TextColor="#5D7377" FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" />
+                                        </VerticalStackLayout>
+
+                                        <Border Grid.Column="2" BackgroundColor="{Binding CategoryBadgeColor}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="9,4" VerticalOptions="Center">
+                                            <Label Text="{Binding Category}" TextColor="{Binding CategoryTextColor}" FontSize="10" FontFamily="OpenSansSemibold" />
+                                        </Border>
                                     </Grid>
-                                </Border>
-                            </VerticalStackLayout>
 
-                            <!-- Title Input -->
-                            <VerticalStackLayout Spacing="6">
-                                <Label Text="TITLE" TextColor="#64748B" FontSize="11" FontAttributes="Bold" CharacterSpacing="0.6" />
-                                <Border BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="12,0" HeightRequest="44">
-                                    <Entry Text="{Binding NewReportTitle}"
-                                           Placeholder="Incident title..."
-                                           PlaceholderColor="#94A3B8"
-                                           TextColor="#0F172A"
-                                           FontSize="14"
-                                           VerticalOptions="Center" />
-                                </Border>
-                            </VerticalStackLayout>
+                                    <!-- Title & Description -->
+                                    <VerticalStackLayout Spacing="4">
+                                        <Label Text="{Binding Title}" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" />
+                                        <Label Text="{Binding Description}" TextColor="#5D7377" FontSize="13" LineHeight="1.35" LineBreakMode="WordWrap" MaxLines="3" />
+                                    </VerticalStackLayout>
 
-                            <!-- Description Input -->
-                            <VerticalStackLayout Spacing="6">
-                                <Label Text="DESCRIPTION" TextColor="#64748B" FontSize="11" FontAttributes="Bold" CharacterSpacing="0.6" />
-                                <Border BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="12,8" HeightRequest="80">
-                                    <Editor Text="{Binding NewReportDescription}"
-                                            Placeholder="Describe the situation..."
-                                            PlaceholderColor="#94A3B8"
-                                            TextColor="#0F172A"
-                                            FontSize="14"
-                                            AutoSize="Disabled" />
-                                </Border>
-                            </VerticalStackLayout>
+                                    <!-- Media Image Preview -->
+                                    <Border StrokeShape="RoundRectangle 14" StrokeThickness="0" HeightRequest="184" BackgroundColor="#E5F3F0" IsVisible="{Binding HasMedia}">
+                                        <Image Source="{Binding MediaUrl}" Aspect="AspectFill" HeightRequest="184" HorizontalOptions="Fill" VerticalOptions="Fill" />
+                                    </Border>
 
-                            <!-- Location Input with INTERACTIVE OSM CHANGE BUTTON -->
-                            <VerticalStackLayout Spacing="6">
-                                <Grid ColumnDefinitions="*, Auto">
-                                    <Label Grid.Column="0" Text="INCIDENT LOCATION" TextColor="#64748B" FontSize="11" FontAttributes="Bold" CharacterSpacing="0.6" VerticalOptions="Center" />
-                                    <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsFetchingLocation}" IsVisible="{Binding IsFetchingLocation}" WidthRequest="16" HeightRequest="16" Color="#0A8491" />
-                                </Grid>
+                                    <!-- Location & Footer Actions Row -->
+                                    <Grid ColumnDefinitions="*, Auto, Auto" ColumnSpacing="8" VerticalOptions="Center">
+                                        <HorizontalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
+                                            <Path Data="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"
+                                                  Fill="#00848E" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center" />
+                                            <Label Text="{Binding DistanceText}" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                        </HorizontalStackLayout>
 
-                                <Border BackgroundColor="#F8FAFC" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="12,0" HeightRequest="48">
-                                    <Grid ColumnDefinitions="*, Auto" VerticalOptions="Center">
-                                        <Label Grid.Column="0"
-                                               Text="{Binding NewReportAddress}"
-                                               TextColor="#0F172A"
-                                               FontSize="13"
-                                               VerticalOptions="Center"
-                                               LineBreakMode="TailTruncation" />
+                                        <!-- Comments Pill -->
+                                        <Border Grid.Column="1" BackgroundColor="#F4F8F7" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="10,5" VerticalOptions="Center" IsVisible="{Binding AllowComments}">
+                                            <HorizontalStackLayout Spacing="5" VerticalOptions="Center">
+                                                <Path Data="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"
+                                                      Fill="#00747D" WidthRequest="12" HeightRequest="12" Aspect="Uniform" VerticalOptions="Center" />
+                                                <Label Text="{Binding CommentCount, StringFormat='{0} comments'}" TextColor="#00747D" FontSize="11" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                                            </HorizontalStackLayout>
+                                        </Border>
 
-                                        <!-- Interactive Change Button -->
-                                        <Border Grid.Column="1"
-                                                BackgroundColor="#E0F2FE"
-                                                StrokeThickness="0"
-                                                StrokeShape="RoundRectangle 6"
-                                                HeightRequest="32"
-                                                Padding="10,0"
-                                                VerticalOptions="Center">
+                                        <!-- Like Pill -->
+                                        <Border Grid.Column="2" BackgroundColor="#F4F8F7" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 10" HeightRequest="28" Padding="9,0" VerticalOptions="Center">
                                             <Border.GestureRecognizers>
-                                                <TapGestureRecognizer Command="{Binding OpenMapPickerCommand}" />
+                                                <TapGestureRecognizer Command="{Binding Source={x:Reference ReportsPageRoot}, Path=ViewModel.ToggleLikeCommand, x:DataType=local:ReportsPage}"
+                                                                      CommandParameter="{Binding .}" />
                                             </Border.GestureRecognizers>
-                                            <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                                                <Path Data="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"
-                                                      Fill="#0A8491"
-                                                      WidthRequest="12"
-                                                      HeightRequest="12"
-                                                      Aspect="Uniform"
-                                                      VerticalOptions="Center" />
-                                                <Label Text="Change"
-                                                       TextColor="#0A8491"
-                                                       FontSize="12"
-                                                       FontAttributes="Bold"
-                                                       VerticalOptions="Center" />
+                                            <Border.Triggers>
+                                                <DataTrigger TargetType="Border" Binding="{Binding IsLikedByCurrentUser}" Value="True">
+                                                    <Setter Property="BackgroundColor" Value="#FEECEE" />
+                                                    <Setter Property="Stroke" Value="#A32830" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <HorizontalStackLayout Spacing="4" VerticalOptions="Center" HorizontalOptions="Center">
+                                                <Label Text="♥" TextColor="#5D7377" FontSize="11" VerticalOptions="Center">
+                                                    <Label.Triggers>
+                                                        <DataTrigger TargetType="Label" Binding="{Binding IsLikedByCurrentUser}" Value="True">
+                                                            <Setter Property="TextColor" Value="#A32830" />
+                                                        </DataTrigger>
+                                                    </Label.Triggers>
+                                                </Label>
+                                                <Label Text="{Binding LikeCount}" TextColor="#5D7377" FontSize="11" FontFamily="OpenSansSemibold" VerticalOptions="Center">
+                                                    <Label.Triggers>
+                                                        <DataTrigger TargetType="Label" Binding="{Binding IsLikedByCurrentUser}" Value="True">
+                                                            <Setter Property="TextColor" Value="#A32830" />
+                                                        </DataTrigger>
+                                                    </Label.Triggers>
+                                                </Label>
                                             </HorizontalStackLayout>
                                         </Border>
                                     </Grid>
-                                </Border>
-                            </VerticalStackLayout>
-
-                            <!-- Live Incident Media Section (Camera Only: Photo or Video) -->
-                            <VerticalStackLayout Spacing="6">
-                                <Grid ColumnDefinitions="*, Auto">
-                                    <Label Grid.Column="0" Text="LIVE INCIDENT MEDIA" TextColor="#64748B" FontSize="11" FontAttributes="Bold" CharacterSpacing="0.6" VerticalOptions="Center" />
-                                    <Border Grid.Column="1" BackgroundColor="#E0F2FE" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="6,2">
-                                        <Label Text="Camera Only" TextColor="#0369A1" FontSize="9" FontAttributes="Bold" />
-                                    </Border>
-                                </Grid>
-
-                                <Border BackgroundColor="#F8FAFC"
-                                        Stroke="#0A8491"
-                                        StrokeThickness="1.5"
-                                        StrokeShape="RoundRectangle 14"
-                                        HeightRequest="130"
-                                        Padding="12">
-                                    <Border.StrokeDashArray>
-                                        <x:Array Type="{x:Type x:Double}">
-                                            <x:Double>4</x:Double>
-                                            <x:Double>4</x:Double>
-                                        </x:Array>
-                                    </Border.StrokeDashArray>
-
-                                    <Grid>
-                                        <!-- No Media Captured State (Camera Only Action) -->
-                                        <VerticalStackLayout Spacing="6"
-                                                             HorizontalOptions="Center"
-                                                             VerticalOptions="Center"
-                                                             IsVisible="{Binding NewReportHasMedia, Converter={StaticResource InverseBoolConverter}}">
-                                            <Border BackgroundColor="#E0F2FE"
-                                                    WidthRequest="42"
-                                                    HeightRequest="42"
-                                                    StrokeShape="RoundRectangle 21"
-                                                    StrokeThickness="0"
-                                                    HorizontalOptions="Center">
-                                                <!-- Camera Icon -->
-                                                <Path Data="M4 4h3l2-2h6l2 2h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm8 3a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"
-                                                      Fill="#0A8491"
-                                                      WidthRequest="22"
-                                                      HeightRequest="22"
-                                                      Aspect="Uniform"
-                                                      HorizontalOptions="Center"
-                                                      VerticalOptions="Center" />
-                                            </Border>
-
-                                            <Label Text="Capture Photo or Video"
-                                                   TextColor="#0A8491"
-                                                   FontSize="13"
-                                                   FontAttributes="Bold"
-                                                   HorizontalOptions="Center" />
-
-                                            <HorizontalStackLayout Spacing="8" HorizontalOptions="Center">
-                                                <Border BackgroundColor="#F1F5F9" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="6,2">
-                                                    <Label Text="📷 Capture Photo" TextColor="#475569" FontSize="10" FontAttributes="Bold" />
-                                                </Border>
-                                                <Border BackgroundColor="#F1F5F9" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="6,2">
-                                                    <Label Text="📹 Capture Video" TextColor="#475569" FontSize="10" FontAttributes="Bold" />
-                                                </Border>
-                                            </HorizontalStackLayout>
-                                        </VerticalStackLayout>
-
-                                        <!-- Captured Media Preview State -->
-                                        <Grid IsVisible="{Binding NewReportHasMedia}">
-                                            <Border StrokeShape="RoundRectangle 10" StrokeThickness="0" HorizontalOptions="FillAndExpand" VerticalOptions="FillAndExpand">
-                                                <Image Source="{Binding NewReportMediaUrl}" Aspect="AspectFill" HorizontalOptions="FillAndExpand" VerticalOptions="FillAndExpand" />
-                                            </Border>
-
-                                            <!-- Media Type Badge on top left -->
-                                            <Border BackgroundColor="#0A8491"
-                                                    StrokeThickness="0"
-                                                    StrokeShape="RoundRectangle 6"
-                                                    Padding="6,3"
-                                                    HorizontalOptions="Start"
-                                                    VerticalOptions="Start"
-                                                    Margin="8">
-                                                <Label Text="{Binding NewReportMediaType, StringFormat='Captured {0}'}"
-                                                       TextColor="#FFFFFF"
-                                                       FontSize="10"
-                                                       FontAttributes="Bold" />
-                                            </Border>
-
-                                            <!-- Retake Button on top right -->
-                                            <Border BackgroundColor="#FEE2E2"
-                                                    StrokeThickness="0"
-                                                    StrokeShape="RoundRectangle 6"
-                                                    Padding="8,4"
-                                                    HorizontalOptions="End"
-                                                    VerticalOptions="Start"
-                                                    Margin="8">
-                                                <Border.GestureRecognizers>
-                                                    <TapGestureRecognizer Command="{Binding RemoveMediaCommand}" />
-                                                </Border.GestureRecognizers>
-                                                <Label Text="✕ Retake" TextColor="#EF4444" FontSize="11" FontAttributes="Bold" />
-                                            </Border>
-                                        </Grid>
-                                    </Grid>
-
-                                    <Border.GestureRecognizers>
-                                        <TapGestureRecognizer Command="{Binding PickMediaCommand}" />
-                                    </Border.GestureRecognizers>
-                                </Border>
-                            </VerticalStackLayout>
-
-                            <!-- Allow Comments Checkbox -->
-                            <HorizontalStackLayout Spacing="8" VerticalOptions="Center" Margin="0,2,0,0">
-                                <CheckBox IsChecked="{Binding NewReportAllowComments}" Color="#0A8491" VerticalOptions="Center" />
-                                <Label Text="Allow community comments" TextColor="#475569" FontSize="13" VerticalOptions="Center" />
-                            </HorizontalStackLayout>
-
-                            <!-- Admin Moderation Notice Callout -->
-                            <Border BackgroundColor="#F0FDFA"
-                                    Stroke="#99F6E4"
-                                    StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 10"
-                                    Padding="10,8">
-                                <Grid ColumnDefinitions="Auto, *" ColumnSpacing="8" VerticalOptions="Center">
-                                    <Path Grid.Column="0"
-                                          Data="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"
-                                          Fill="#0D9488"
-                                          WidthRequest="16"
-                                          HeightRequest="16"
-                                          Aspect="Uniform"
-                                          VerticalOptions="Center" />
-                                    <Label Grid.Column="1"
-                                           Text="Your report will be reviewed and approved by administrators before appearing on the public feed."
-                                           TextColor="#0F766E"
-                                           FontSize="11"
-                                           VerticalOptions="Center" />
-                                </Grid>
+                                </VerticalStackLayout>
                             </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
 
-                        </VerticalStackLayout>
-                    </ScrollView>
+                    <CollectionView.Footer>
+                        <Label Text="Only MCDRRMO verified reports are shown."
+                               TextColor="#5D7377"
+                               FontSize="12"
+                               HorizontalTextAlignment="Center"
+                               Padding="20,4,20,96" />
+                    </CollectionView.Footer>
+                </CollectionView>
+            </RefreshView>
 
-                    <!-- Modal Submit Button -->
-                    <Button Grid.Row="2"
-                            Text="Submit Report for Approval"
-                            TextColor="#FFFFFF"
-                            BackgroundColor="#0A8491"
-                            FontSize="15"
-                            FontAttributes="Bold"
-                            CornerRadius="12"
-                            HeightRequest="48"
-                            Command="{Binding SubmitReportCommand}" />
+            <!-- 3. FLOATING ACTION BUTTON (+) -->
+            <Border Grid.Row="1"
+                    WidthRequest="54"
+                    HeightRequest="54"
+                    StrokeShape="RoundRectangle 27"
+                    Stroke="#084B52"
+                    StrokeThickness="1"
+                    BackgroundColor="#00747D"
+                    HorizontalOptions="End"
+                    VerticalOptions="End"
+                    Margin="0,0,20,22">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenCreateModalCommand}" />
+                </Border.GestureRecognizers>
+                <Path Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"
+                      Fill="#FFFFFF" WidthRequest="24" HeightRequest="24" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+            </Border>
+        </Grid>
+
+        <!-- ============================================================== -->
+        <!-- FULL-SCREEN OVERLAY 1: REPORT AN INCIDENT (Figma 06)           -->
+        <!-- ============================================================== -->
+        <Grid BackgroundColor="#F4F8F7" IsVisible="{Binding IsCreateModalVisible}" RowDefinitions="Auto,*,Auto">
+            <!-- White Top App Bar -->
+            <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+                <Grid RowDefinitions="*,1">
+                    <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                        <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                            <ContentView.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding CloseCreateModalCommand}" />
+                            </ContentView.GestureRecognizers>
+                            <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                                  Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </ContentView>
+                        <Label Grid.Column="1" Text="Report an incident" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Grid>
+                    <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
                 </Grid>
             </Border>
-        </Grid>
 
-        <!-- ============================================================== -->
-        <!-- MODAL OVERLAY 2: SUCCESS MODAL -->
-        <!-- ============================================================== -->
-        <Grid BackgroundColor="#80000000"
-              IsVisible="{Binding IsSuccessModalVisible}"
-              VerticalOptions="FillAndExpand"
-              HorizontalOptions="FillAndExpand">
+            <!-- Scrollable Form -->
+            <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+                <VerticalStackLayout Padding="20,16,20,24" Spacing="16">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Help others stay aware" TextColor="#17363D" FontSize="26" FontFamily="OpenSansSemibold" />
+                        <Label Text="Share what you can safely observe." TextColor="#5D7377" FontSize="14" />
+                    </VerticalStackLayout>
 
-            <Border BackgroundColor="#FFFFFF"
-                    Margin="32"
-                    Padding="32"
-                    StrokeThickness="0"
-                    StrokeShape="RoundRectangle 20"
-                    HorizontalOptions="Center"
-                    VerticalOptions="Center"
-                    WidthRequest="300">
-                <Border.Shadow>
-                    <Shadow Brush="#000000" Offset="0,8" Radius="16" Opacity="0.3" />
-                </Border.Shadow>
+                    <!-- Incident Type -->
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Incident type *" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14,0" HeightRequest="48">
+                            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                                <Picker Grid.Column="0"
+                                        ItemsSource="{Binding CategoryOptions}"
+                                        SelectedItem="{Binding NewReportCategory, Mode=TwoWay}"
+                                        TextColor="#17363D"
+                                        FontSize="14"
+                                        VerticalOptions="Center" />
+                                <Path Grid.Column="1" Data="M7,10L12,15L17,10H7Z" Fill="#5D7377" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center" InputTransparent="True" />
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
 
-                <VerticalStackLayout Spacing="16" HorizontalOptions="Center" VerticalOptions="Center">
-                    <Border WidthRequest="72"
-                            HeightRequest="72"
-                            StrokeShape="RoundRectangle 36"
-                            Stroke="#15803D"
-                            StrokeThickness="3"
-                            BackgroundColor="#DCFCE7"
-                            HorizontalOptions="Center">
-                        <Path Data="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"
-                              Fill="#15803D"
-                              WidthRequest="36"
-                              HeightRequest="36"
-                              Aspect="Uniform"
-                              HorizontalOptions="Center"
-                              VerticalOptions="Center" />
+                    <!-- Title -->
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Title *" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14,0" HeightRequest="48">
+                            <Entry Text="{Binding NewReportTitle}"
+                                   Placeholder="e.g., Blocked road near the intersection"
+                                   PlaceholderColor="#8DA2A6"
+                                   TextColor="#17363D"
+                                   FontSize="14"
+                                   VerticalOptions="Center"
+                                   BackgroundColor="Transparent" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Photo or Video Capture -->
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <Label Grid.Column="0" Text="Add photo or video" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                            <Border Grid.Column="1" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="8,2">
+                                <Label Text="Live camera" TextColor="#00747D" FontSize="10" FontFamily="OpenSansSemibold" />
+                            </Border>
+                        </Grid>
+
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" HeightRequest="124" Padding="12">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding PickMediaCommand}" />
+                            </Border.GestureRecognizers>
+                            <Grid>
+                                <HorizontalStackLayout Spacing="12" VerticalOptions="Center" HorizontalOptions="Center"
+                                                       IsVisible="{Binding NewReportHasMedia, Converter={StaticResource InverseBoolConverter}}">
+                                    <Border BackgroundColor="#E5F3F0" WidthRequest="42" HeightRequest="42" StrokeShape="RoundRectangle 12" StrokeThickness="0" VerticalOptions="Center">
+                                        <Path Data="M4 4h3l2-2h6l2 2h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm8 3a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"
+                                              Fill="#00848E" WidthRequest="20" HeightRequest="20" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                        <Label Text="Add photo or video" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" />
+                                        <Label Text="Capture live photo or video when safe" TextColor="#5D7377" FontSize="12" />
+                                    </VerticalStackLayout>
+                                </HorizontalStackLayout>
+
+                                <Grid IsVisible="{Binding NewReportHasMedia}">
+                                    <Border StrokeShape="RoundRectangle 10" StrokeThickness="0">
+                                        <Image Source="{Binding NewReportMediaUrl}" Aspect="AspectFill" HeightRequest="100" HorizontalOptions="Fill" VerticalOptions="Fill" />
+                                    </Border>
+                                    <Border BackgroundColor="#084B52" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="8,3" HorizontalOptions="Start" VerticalOptions="Start" Margin="6">
+                                        <Label Text="{Binding NewReportMediaType, StringFormat='Captured {0}'}" TextColor="#FFFFFF" FontSize="10" FontFamily="OpenSansSemibold" />
+                                    </Border>
+                                    <Border BackgroundColor="#FEECEE" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,4" HorizontalOptions="End" VerticalOptions="Start" Margin="6">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding RemoveMediaCommand}" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="Retake" TextColor="#A32830" FontSize="11" FontFamily="OpenSansSemibold" />
+                                    </Border>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Description -->
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Description *" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14,10" HeightRequest="96">
+                            <Editor Text="{Binding NewReportDescription}"
+                                    Placeholder="Describe what is happening..."
+                                    PlaceholderColor="#8DA2A6"
+                                    TextColor="#17363D"
+                                    FontSize="14"
+                                    AutoSize="Disabled"
+                                    BackgroundColor="Transparent" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Incident Location -->
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <Label Grid.Column="0" Text="Incident location *" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                            <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsFetchingLocation}" IsVisible="{Binding IsFetchingLocation}" WidthRequest="16" HeightRequest="16" Color="#00747D" />
+                        </Grid>
+
+                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14,0" HeightRequest="48">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                                <Label Grid.Column="0" Text="{Binding NewReportAddress}" TextColor="#17363D" FontSize="13" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                <Border Grid.Column="1" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="10,5" VerticalOptions="Center">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding OpenMapPickerCommand}" />
+                                    </Border.GestureRecognizers>
+                                    <Label Text="Change" TextColor="#00747D" FontSize="12" FontFamily="OpenSansSemibold" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Allow Comments Toggle -->
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <CheckBox IsChecked="{Binding NewReportAllowComments}" Color="#00747D" VerticalOptions="Center" />
+                        <Label Text="Allow community comments" TextColor="#17363D" FontSize="14" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+
+                    <!-- Verification Info Notice (Figma #EBF4FF / #245B87) -->
+                    <Border BackgroundColor="#EBF4FF" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="14,12">
+                        <Label Text="Published only after MCDRRMO verification so community updates stay accurate and helpful."
+                               TextColor="#245B87" FontSize="12" LineHeight="1.35" />
                     </Border>
-
-                    <Label Text="Report Submitted!"
-                           TextColor="#0F172A"
-                           FontSize="20"
-                           FontAttributes="Bold"
-                           HorizontalOptions="Center" />
-
-                    <Label Text="Your report has been submitted to the admin team for review. It will be published to the community feed once approved."
-                           TextColor="#64748B"
-                           FontSize="12"
-                           HorizontalTextAlignment="Center"
-                           HorizontalOptions="Center" />
                 </VerticalStackLayout>
+            </ScrollView>
+
+            <!-- Fixed Bottom CTA -->
+            <Border Grid.Row="2" BackgroundColor="#FFFFFF" StrokeThickness="0" Padding="20,12,20,20">
+                <Button Text="Submit for verification"
+                        Command="{Binding SubmitReportCommand}"
+                        BackgroundColor="#00747D"
+                        TextColor="#FFFFFF"
+                        FontSize="15"
+                        FontFamily="OpenSansSemibold"
+                        CornerRadius="16"
+                        HeightRequest="52" />
             </Border>
         </Grid>
 
         <!-- ============================================================== -->
-        <!-- MODAL OVERLAY 3: INTERACTIVE OPENSTREETMAP (OSM) LOCATION PICKER -->
+        <!-- OVERLAY 2: SUBMITTED TO MCDRRMO (Figma Report submitted)       -->
         <!-- ============================================================== -->
-        <Grid BackgroundColor="#80000000"
-              IsVisible="{Binding IsMapPickerVisible}"
-              VerticalOptions="FillAndExpand"
-              HorizontalOptions="FillAndExpand">
+        <Grid BackgroundColor="#F4F8F7" IsVisible="{Binding IsSuccessModalVisible}" Padding="24">
+            <VerticalStackLayout Spacing="18" VerticalOptions="Center">
+                <Border BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 20" HeightRequest="180">
+                    <Path Data="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"
+                          Fill="#00747D" WidthRequest="44" HeightRequest="44" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Border>
 
-            <Border BackgroundColor="#FFFFFF"
-                    Margin="16,32,16,16"
-                    Padding="20"
-                    StrokeThickness="0"
-                    StrokeShape="RoundRectangle 20"
-                    VerticalOptions="Center"
-                    MaximumHeightRequest="600">
-                <Border.Shadow>
-                    <Shadow Brush="#000000" Offset="0,8" Radius="16" Opacity="0.3" />
-                </Border.Shadow>
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Submitted to MCDRRMO" TextColor="#17363D" FontSize="24" FontFamily="OpenSansSemibold" />
+                    <Label Text="Your report will appear publicly after MCDRRMO verification." TextColor="#5D7377" FontSize="14" LineHeight="1.35" />
+                </VerticalStackLayout>
 
-                <Grid RowDefinitions="Auto, Auto, *, Auto" RowSpacing="12">
-                    <!-- Header -->
-                    <Grid Grid.Row="0" ColumnDefinitions="*, Auto">
-                        <VerticalStackLayout Grid.Column="0" Spacing="2">
-                            <Label Text="Select Incident Location" TextColor="#0F172A" FontSize="17" FontAttributes="Bold" />
-                            <Label Text="Search via OpenStreetMap (OSM) Nominatim" TextColor="#64748B" FontSize="12" />
-                        </VerticalStackLayout>
+                <Border BackgroundColor="#EBF4FF" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="14,12">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="Submitted for verification" TextColor="#245B87" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Label Text="Only MCDRRMO verified reports appear in the public feed." TextColor="#245B87" FontSize="12" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </Grid>
 
-                        <Button Grid.Column="1" Text="✕" TextColor="#64748B" BackgroundColor="Transparent" FontSize="18" Padding="0" Command="{Binding CloseMapPickerCommand}" />
+        <!-- ============================================================== -->
+        <!-- OVERLAY 3: INCIDENT LOCATION PICKER (Figma Incident location)  -->
+        <!-- ============================================================== -->
+        <Grid BackgroundColor="#F4F8F7" IsVisible="{Binding IsMapPickerVisible}" RowDefinitions="Auto,*,Auto">
+            <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+                <Grid RowDefinitions="*,1">
+                    <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                        <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                            <ContentView.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding CloseMapPickerCommand}" />
+                            </ContentView.GestureRecognizers>
+                            <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                                  Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </ContentView>
+                        <Label Grid.Column="1" Text="Incident location" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
                     </Grid>
+                    <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
+                </Grid>
+            </Border>
 
-                    <!-- Interactive OSM Search Input -->
-                    <Border Grid.Row="1" BackgroundColor="#FFFFFF" Stroke="#0A8491" StrokeThickness="1.5" StrokeShape="RoundRectangle 12" Padding="12,0" HeightRequest="46">
-                        <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="8" VerticalOptions="Center">
-                            <Path Grid.Column="0" Data="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" Fill="#0A8491" WidthRequest="18" HeightRequest="18" Aspect="Uniform" VerticalOptions="Center" />
-                            <Entry Grid.Column="1" Text="{Binding MapSearchQuery, Mode=TwoWay}" Placeholder="Search any street, barangay or city in OSM..." PlaceholderColor="#94A3B8" TextColor="#0F172A" FontSize="14" VerticalOptions="Center" />
-                            <ActivityIndicator Grid.Column="2" IsRunning="{Binding IsSearchingOsm}" IsVisible="{Binding IsSearchingOsm}" WidthRequest="18" HeightRequest="18" Color="#0A8491" VerticalOptions="Center" />
+            <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+                <VerticalStackLayout Padding="20,16,20,24" Spacing="14">
+                    <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="14,0" HeightRequest="48">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                            <Path Grid.Column="0" Data="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
+                                  Fill="#5D7377" WidthRequest="18" HeightRequest="18" Aspect="Uniform" VerticalOptions="Center" />
+                            <Entry Grid.Column="1" Text="{Binding MapSearchQuery, Mode=TwoWay}" Placeholder="Search a street or landmark" PlaceholderColor="#8DA2A6" TextColor="#17363D" FontSize="14" VerticalOptions="Center" BackgroundColor="Transparent" />
+                            <ActivityIndicator Grid.Column="2" IsRunning="{Binding IsSearchingOsm}" IsVisible="{Binding IsSearchingOsm}" WidthRequest="18" HeightRequest="18" Color="#00747D" VerticalOptions="Center" />
                         </Grid>
                     </Border>
 
-                    <!-- Locations Search Results List -->
-                    <ScrollView Grid.Row="2" VerticalScrollBarVisibility="Never">
-                        <VerticalStackLayout Spacing="10">
-
-                            <!-- OSM Live Search Results Section -->
-                            <VerticalStackLayout Spacing="6" IsVisible="{Binding OsmSearchResults.Count, Converter={StaticResource InverseBoolConverter}, ConverterParameter='Inverse'}">
-                                <Label Text="OPENSTREETMAP RESULTS" TextColor="#0A8491" FontSize="11" FontAttributes="Bold" CharacterSpacing="0.6" />
-
-                                <CollectionView ItemsSource="{Binding OsmSearchResults}">
-                                    <CollectionView.ItemTemplate>
-                                        <DataTemplate x:DataType="services:OsmSearchResult">
-                                            <Border BackgroundColor="#F0FDFA" Stroke="#CCFBF1" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="12" Margin="0,3">
-                                                <Border.GestureRecognizers>
-                                                    <TapGestureRecognizer Command="{Binding Source={x:Reference ReportsPageRoot}, Path=ViewModel.SelectOsmLocationCommand, x:DataType=local:ReportsPage}" CommandParameter="{Binding .}" />
-                                                </Border.GestureRecognizers>
-                                                <Grid ColumnDefinitions="Auto, *" ColumnSpacing="10" VerticalOptions="Center">
-                                                    <Path Grid.Column="0" Data="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" Fill="#0A8491" WidthRequest="18" HeightRequest="18" Aspect="Uniform" VerticalOptions="Center" />
-                                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                                        <Label Text="{Binding Name}" TextColor="#0F172A" FontSize="14" FontAttributes="Bold" LineBreakMode="WordWrap" />
-                                                        <Label Text="{Binding DisplayName}" TextColor="#0F766E" FontSize="12" LineBreakMode="WordWrap" />
-                                                    </VerticalStackLayout>
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </CollectionView.ItemTemplate>
-                                </CollectionView>
-                            </VerticalStackLayout>
-
-                            <!-- Preset Locations Section -->
-                            <VerticalStackLayout Spacing="6" Margin="0,4,0,0">
-                                <Label Text="POPULAR LOCATIONS IN MARIKINA" TextColor="#64748B" FontSize="11" FontAttributes="Bold" CharacterSpacing="0.6" />
-
-                                <CollectionView ItemsSource="{Binding PresetLocations}">
-                                    <CollectionView.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <Border BackgroundColor="#F8FAFC" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="12" Margin="0,3">
-                                                <Border.GestureRecognizers>
-                                                    <TapGestureRecognizer Command="{Binding Source={x:Reference ReportsPageRoot}, Path=ViewModel.SelectPresetLocationCommand, x:DataType=local:ReportsPage}" CommandParameter="{Binding .}" />
-                                                </Border.GestureRecognizers>
-                                                <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
-                                                    <Path Data="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" Fill="#0A8491" WidthRequest="16" HeightRequest="16" Aspect="Uniform" VerticalOptions="Center" />
-                                                    <Label Text="{Binding .}" TextColor="#0F172A" FontSize="13" VerticalOptions="Center" LineBreakMode="WordWrap" />
-                                                </HorizontalStackLayout>
-                                            </Border>
-                                        </DataTemplate>
-                                    </CollectionView.ItemTemplate>
-                                </CollectionView>
-                            </VerticalStackLayout>
-
+                    <!-- OSM Live Results -->
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding OsmSearchResults.Count, Converter={StaticResource InverseBoolConverter}, ConverterParameter='Inverse'}">
+                        <Label Text="Search results" TextColor="#00747D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding OsmSearchResults}" Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="services:OsmSearchResult">
+                                    <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="14,12">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding Source={x:Reference ReportsPageRoot}, Path=ViewModel.SelectOsmLocationCommand, x:DataType=local:ReportsPage}" CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
+                                            <Path Grid.Column="0" Data="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"
+                                                  Fill="#00848E" WidthRequest="18" HeightRequest="18" Aspect="Uniform" VerticalOptions="Center" />
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                                <Label Text="{Binding Name}" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" />
+                                                <Label Text="{Binding DisplayName}" TextColor="#5D7377" FontSize="12" LineBreakMode="WordWrap" />
+                                            </VerticalStackLayout>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
-                    </ScrollView>
+                    </VerticalStackLayout>
 
-                    <!-- Confirm Custom Button -->
-                    <Button Grid.Row="3" Text="Use Typed Custom Address" TextColor="#FFFFFF" BackgroundColor="#0A8491" FontSize="14" FontAttributes="Bold" CornerRadius="12" HeightRequest="44" Command="{Binding ConfirmCustomMapLocationCommand}" />
-                </Grid>
+                    <!-- Popular Marikina Locations -->
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Popular locations in Marikina" TextColor="#5D7377" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding PresetLocations}" Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="14,12">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding Source={x:Reference ReportsPageRoot}, Path=ViewModel.SelectPresetLocationCommand, x:DataType=local:ReportsPage}" CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                                            <Path Data="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"
+                                                  Fill="#00848E" WidthRequest="16" HeightRequest="16" Aspect="Uniform" VerticalOptions="Center" />
+                                            <Label Text="{Binding .}" TextColor="#17363D" FontSize="14" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                        </HorizontalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <Border Grid.Row="2" BackgroundColor="#FFFFFF" StrokeThickness="0" Padding="20,12,20,20">
+                <Button Text="Use this location"
+                        Command="{Binding ConfirmCustomMapLocationCommand}"
+                        BackgroundColor="#00747D"
+                        TextColor="#FFFFFF"
+                        FontSize="15"
+                        FontFamily="OpenSansSemibold"
+                        CornerRadius="16"
+                        HeightRequest="52" />
             </Border>
         </Grid>
 
         <!-- ============================================================== -->
-        <!-- MODAL OVERLAY 4: REALTIME ADVISORY POPUP -->
+        <!-- OVERLAY 4: REALTIME ADVISORY POPUP                             -->
         <!-- ============================================================== -->
-        <Grid BackgroundColor="#99000000"
-              IsVisible="{Binding IsPopupVisible}"
-              VerticalOptions="FillAndExpand"
-              HorizontalOptions="FillAndExpand">
-
-            <Border BackgroundColor="#FFFFFF"
-                    Margin="20"
-                    StrokeThickness="0"
-                    StrokeShape="RoundRectangle 24"
-                    VerticalOptions="Center"
-                    MaximumHeightRequest="600">
-                <Border.Shadow>
-                    <Shadow Brush="#000000" Offset="0,12" Radius="24" Opacity="0.4" />
-                </Border.Shadow>
-
+        <Grid BackgroundColor="#7317363D" IsVisible="{Binding IsPopupVisible}" Padding="20">
+            <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 20" VerticalOptions="Center" MaximumHeightRequest="580" Padding="0">
                 <VerticalStackLayout Spacing="0">
-                    <!-- Advisory Header Bar -->
-                    <Border BackgroundColor="{Binding SelectedAdvisory.AlertBadgeBg}"
-                            StrokeThickness="0"
-                            StrokeShape="RoundRectangle 24,24,0,0"
-                            Padding="16,14">
-                        <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="10" VerticalOptions="Center">
-                            <Path Grid.Column="0" Data="{Binding SelectedAdvisory.CategoryGeometry}" Fill="{Binding SelectedAdvisory.AlertBadgeText}" WidthRequest="22" HeightRequest="22" Aspect="Uniform" VerticalOptions="Center" />
-                            <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                                <Label Text="DISASTER ADVISORY" TextColor="{Binding SelectedAdvisory.AlertBadgeText}" FontSize="10" FontAttributes="Bold" CharacterSpacing="0.8" />
-                                <Label Text="{Binding SelectedAdvisory.DisplayAlertLevelText}" TextColor="{Binding SelectedAdvisory.AlertBadgeText}" FontSize="15" FontAttributes="Bold" />
+                    <Border BackgroundColor="{Binding SelectedAdvisory.AlertBadgeBg, FallbackValue='#084B52', TargetNullValue='#084B52'}" StrokeThickness="0" StrokeShape="RoundRectangle 20,20,0,0" Padding="18,14">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                            <Path Grid.Column="0" Data="{Binding SelectedAdvisory.CategoryGeometry}" Fill="{Binding SelectedAdvisory.AlertBadgeText, FallbackValue='#FFFFFF', TargetNullValue='#FFFFFF'}" WidthRequest="20" HeightRequest="20" Aspect="Uniform" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="1">
+                                <Label Text="OFFICIAL ADVISORY" TextColor="{Binding SelectedAdvisory.AlertBadgeText, FallbackValue='#FFFFFF', TargetNullValue='#FFFFFF'}" FontSize="10" FontFamily="OpenSansSemibold" CharacterSpacing="0.8" />
+                                <Label Text="{Binding SelectedAdvisory.DisplayAlertLevelText}" TextColor="{Binding SelectedAdvisory.AlertBadgeText, FallbackValue='#FFFFFF', TargetNullValue='#FFFFFF'}" FontSize="15" FontFamily="OpenSansSemibold" />
                             </VerticalStackLayout>
-
-                            <Border Grid.Column="2" BackgroundColor="#FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 14" WidthRequest="32" HeightRequest="32" VerticalOptions="Center">
+                            <Border Grid.Column="2" BackgroundColor="#FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 15" WidthRequest="30" HeightRequest="30" VerticalOptions="Center">
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer Command="{Binding ClosePopupCommand}" />
                                 </Border.GestureRecognizers>
-                                <Label Text="✕" TextColor="#64748B" FontSize="14" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                <Label Text="✕" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                         </Grid>
                     </Border>
 
-                    <!-- Advisory Content -->
-                    <ScrollView MaximumHeightRequest="380" Padding="20">
-                        <VerticalStackLayout Spacing="14">
-                            <Label Text="{Binding SelectedAdvisory.DisplayTitleText}" TextColor="#0F172A" FontSize="18" FontAttributes="Bold" />
-                            <Label Text="{Binding SelectedAdvisory.DisplayMessageText}" TextColor="#334155" FontSize="13" LineBreakMode="WordWrap" />
+                    <ScrollView MaximumHeightRequest="360" Padding="20">
+                        <VerticalStackLayout Spacing="12">
+                            <Label Text="{Binding SelectedAdvisory.DisplayTitleText}" TextColor="#17363D" FontSize="18" FontFamily="OpenSansSemibold" />
+                            <Label Text="{Binding SelectedAdvisory.DisplayMessageText}" TextColor="#5D7377" FontSize="13" LineHeight="1.35" LineBreakMode="WordWrap" />
 
-                            <Border IsVisible="{Binding SelectedAdvisory.HasActionPlan}" BackgroundColor="#FFFBEB" Stroke="#FDE68A" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14,10">
+                            <Border IsVisible="{Binding SelectedAdvisory.HasActionPlan}" BackgroundColor="#FFF1D3" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="14,10">
                                 <VerticalStackLayout Spacing="4">
-                                    <Label Text="{Binding SelectedAdvisory.ActionPlanHeaderTagText}" TextColor="#B45309" FontSize="10" FontAttributes="Bold" />
-                                    <Label Text="{Binding SelectedAdvisory.DisplayActionPlanText}" TextColor="#92400E" FontSize="12" LineBreakMode="WordWrap" />
+                                    <Label Text="{Binding SelectedAdvisory.ActionPlanHeaderTagText}" TextColor="#7A4A00" FontSize="11" FontFamily="OpenSansSemibold" />
+                                    <Label Text="{Binding SelectedAdvisory.DisplayActionPlanText}" TextColor="#7A4A00" FontSize="12" LineBreakMode="WordWrap" />
                                 </VerticalStackLayout>
                             </Border>
 
-                            <Border BackgroundColor="#F8FAFC" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="12,10">
+                            <Border BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="14,10">
                                 <VerticalStackLayout Spacing="2">
-                                    <Label Text="{Binding SelectedAdvisory.AffectedAreaHeaderTagText}" TextColor="#64748B" FontSize="10" FontAttributes="Bold" />
-                                    <Label Text="{Binding SelectedAdvisory.DisplayAffectedAreaText}" TextColor="#0F172A" FontSize="12" FontAttributes="Bold" LineBreakMode="WordWrap" />
+                                    <Label Text="{Binding SelectedAdvisory.AffectedAreaHeaderTagText}" TextColor="#00747D" FontSize="11" FontFamily="OpenSansSemibold" />
+                                    <Label Text="{Binding SelectedAdvisory.DisplayAffectedAreaText}" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" />
                                 </VerticalStackLayout>
                             </Border>
 
                             <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                                <Label Text="{Binding SelectedAdvisory.CreatedAtText}" TextColor="#94A3B8" FontSize="11" VerticalOptions="Center" />
-                                <Border Grid.Column="1" IsVisible="{Binding SelectedAdvisory.ShowWaterLevel}" BackgroundColor="#E0F2FE" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4">
-                                    <Label Text="{Binding SelectedAdvisory.WaterLevelText}" TextColor="#0284C7" FontSize="11" FontAttributes="Bold" />
+                                <Label Text="{Binding SelectedAdvisory.CreatedAtText}" TextColor="#5D7377" FontSize="11" VerticalOptions="Center" />
+                                <Border Grid.Column="1" IsVisible="{Binding SelectedAdvisory.ShowWaterLevel}" BackgroundColor="#EBF4FF" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4">
+                                    <Label Text="{Binding SelectedAdvisory.WaterLevelText}" TextColor="#245B87" FontSize="11" FontFamily="OpenSansSemibold" />
                                 </Border>
                             </Grid>
                         </VerticalStackLayout>
                     </ScrollView>
 
-                    <!-- Advisory Footer Actions -->
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Padding="20,16" BackgroundColor="#F8FAFC">
-                        <Button Grid.Column="0" Text="{Binding SelectedAdvisory.CloseButtonText}" TextColor="#475569" BackgroundColor="#E2E8F0" CornerRadius="12" HeightRequest="44" FontSize="13" FontAttributes="Bold" Command="{Binding ClosePopupCommand}" />
-                        <Button Grid.Column="1" Text="{Binding SelectedAdvisory.DetailsButtonText}" TextColor="#FFFFFF" BackgroundColor="#0A8491" CornerRadius="12" HeightRequest="44" FontSize="13" FontAttributes="Bold" Command="{Binding GoToAdvisoriesFeedCommand}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Padding="20,14" BackgroundColor="#F4F8F7">
+                        <Button Grid.Column="0" Text="{Binding SelectedAdvisory.CloseButtonText}" TextColor="#5D7377" BackgroundColor="#FFFFFF" BorderColor="#DFEAE7" BorderWidth="1" CornerRadius="14" HeightRequest="44" FontSize="13" FontFamily="OpenSansSemibold" Command="{Binding ClosePopupCommand}" />
+                        <Button Grid.Column="1" Text="{Binding SelectedAdvisory.DetailsButtonText}" TextColor="#FFFFFF" BackgroundColor="#00747D" CornerRadius="14" HeightRequest="44" FontSize="13" FontFamily="OpenSansSemibold" Command="{Binding GoToAdvisoriesFeedCommand}" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>

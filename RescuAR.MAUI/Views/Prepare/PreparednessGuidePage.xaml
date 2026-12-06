@@ -2,229 +2,413 @@
 <ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:local="clr-namespace:RescuAR.App.Views.Prepare"
     xmlns:vm="clr-namespace:RescuAR.App.ViewModels.Prepare"
     x:Class="RescuAR.App.Views.Prepare.PreparednessGuidePage"
     x:Name="PageRoot"
     x:DataType="vm:PreparednessGuideViewModel"
-    Title="Disaster Safety Guide"
+    Title="Preparedness guides"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    BackgroundColor="#F4F8F7">
 
     <Grid RowDefinitions="Auto,*">
 
-        <!-- Top Custom Header Bar with Back Button and Title Banner (RescuAR Teal Brand Palette) -->
-        <Border Grid.Row="0"
-                BackgroundColor="#0A8491"
-                StrokeThickness="0"
-                Padding="16,11">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
-                <!-- Back Button Pill with Professional Triangle Back Arrow (same as Community Reports) -->
-                <Border Grid.Column="0"
-                        BackgroundColor="#065F69"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10"
-                        WidthRequest="36"
-                        HeightRequest="36"
-                        VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding BackCommand}" />
-                    </Border.GestureRecognizers>
-                    <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="16"
-                          HeightRequest="16"
-                          Aspect="Uniform"
-                          HorizontalOptions="Center"
-                          VerticalOptions="Center" />
-                </Border>
+        <!-- White Top App Bar (Figma 05 / Preparedness guides) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding BackCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
 
-                <!-- Title Banner -->
-                <Label Grid.Column="1"
-                       Text="Disaster Safety Guide"
-                       TextColor="#FFFFFF"
-                       FontSize="18"
-                       FontAttributes="Bold"
-                       HorizontalOptions="Center"
-                       VerticalOptions="Center"
-                       LineBreakMode="TailTruncation"
-                       MaxLines="1" />
-
-                <!-- Spacer to ensure title remains perfectly centered -->
-                <BoxView Grid.Column="2" WidthRequest="36" HeightRequest="36" Color="Transparent" />
+                    <Label Grid.Column="1"
+                           Text="{Binding TopBarTitle}"
+                           TextColor="#17363D"
+                           FontSize="16"
+                           FontFamily="OpenSansSemibold"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
             </Grid>
         </Border>
 
-        <!-- 2. MAIN SCROLLABLE CLEAN DISASTER PROTOCOL GUIDE -->
-        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never" Padding="16,16,16,24">
-            <VerticalStackLayout Spacing="20">
+        <!-- MAIN SCROLLABLE BODY -->
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
 
-                <!-- Official DRRMO Protocol Hero Card -->
-                <Border BackgroundColor="#0A8491"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 16"
-                        Padding="20,18">
-                    <VerticalStackLayout Spacing="14">
-                        <VerticalStackLayout Spacing="2">
-                            <Label Text="OFFICIAL DRRMO PROTOCOL" TextColor="#E0F2FE" FontSize="11" FontAttributes="Bold" CharacterSpacing="1" />
-                            <Label Text="{Binding Title}" TextColor="#FFFFFF" FontSize="20" FontAttributes="Bold" />
-                            <Label Text="{Binding Subtitle}" TextColor="#E0F2FE" FontSize="13" />
-                        </VerticalStackLayout>
-
-                        <!-- Clean Action Buttons (No Eye Emoji) -->
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                            <Button Grid.Column="0"
-                                    Text="Download PDF"
-                                    Command="{Binding DownloadPdfDocumentCommand}"
-                                    BackgroundColor="#FFFFFF"
-                                    TextColor="#0A8491"
-                                    FontAttributes="Bold"
-                                    FontSize="13"
-                                    CornerRadius="12"
-                                    HeightRequest="44" />
-
-                            <Button Grid.Column="1"
-                                    Text="View PDF"
-                                    Command="{Binding ViewPdfCommand}"
-                                    BackgroundColor="#065F69"
-                                    TextColor="#FFFFFF"
-                                    FontAttributes="Bold"
-                                    FontSize="13"
-                                    CornerRadius="12"
-                                    HeightRequest="44" />
-                        </Grid>
+                <!-- ========================================================= -->
+                <!-- MODE 1: PREPAREDNESS GUIDES HUB (Figma 05 / Guides Hub)   -->
+                <!-- ========================================================= -->
+                <VerticalStackLayout IsVisible="{Binding IsHubMode}" Spacing="16">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Know your next step"
+                               TextColor="#17363D"
+                               FontSize="27"
+                               FontFamily="OpenSansSemibold" />
+                        <Label Text="Practical guidance for before, during and after a disaster."
+                               TextColor="#5D7377"
+                               FontSize="15"
+                               LineHeight="1.35" />
                     </VerticalStackLayout>
-                </Border>
 
-                <!-- Protocol Cards List (No AI Images, No Page Tabs) -->
-                <VerticalStackLayout BindableLayout.ItemsSource="{Binding ProtocolPages}" Spacing="16">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ProtocolPageItem">
-                            <Border BackgroundColor="#FFFFFF"
-                                    Stroke="#E2E8F0"
-                                    StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 16"
-                                    Padding="16">
-                                <VerticalStackLayout Spacing="14">
+                    <!-- 2-Column Hazard Cards: Floods & Earthquakes -->
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <!-- Floods Tile -->
+                        <Border Grid.Column="0" BackgroundColor="#E5F3F0" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenFloodGuideCommand}" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="8">
+                                <Path Data="M12,20C15.87,20 19,16.87 19,13C19,8.5 12,2.5 12,2.5C12,2.5 5,8.5 5,13C5,16.87 8.13,20 12,20Z"
+                                      Fill="#00848E" WidthRequest="24" HeightRequest="24" Aspect="Uniform" HorizontalOptions="Start" />
+                                <VerticalStackLayout Spacing="2" Margin="0,4,0,0">
+                                    <Label Text="Floods" TextColor="#17363D" FontSize="17" FontFamily="OpenSansSemibold" />
+                                    <Label Text="Before, during and after" TextColor="#5D7377" FontSize="12" />
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
 
-                                    <!-- Section Header Banner -->
-                                    <Border BackgroundColor="{Binding HeaderBgColor}"
-                                            StrokeThickness="0"
-                                            StrokeShape="RoundRectangle 12"
-                                            Padding="14,12">
+                        <!-- Earthquakes Tile -->
+                        <Border Grid.Column="1" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding OpenEarthquakeGuideCommand}" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="8">
+                                <Path Data="M1,21H23L12,2L1,21M13,18H11V16H13V18M13,14H11V10H13V14Z"
+                                      Fill="#00848E" WidthRequest="24" HeightRequest="24" Aspect="Uniform" HorizontalOptions="Start" />
+                                <VerticalStackLayout Spacing="2" Margin="0,4,0,0">
+                                    <Label Text="Earthquakes" TextColor="#17363D" FontSize="17" FontFamily="OpenSansSemibold" />
+                                    <Label Text="Before, during and after" TextColor="#5D7377" FontSize="12" />
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+
+                    <!-- Grouped Action Card (Figma Marikina emergency protocol + Build your emergency kit) -->
+                    <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="0">
+                        <VerticalStackLayout Spacing="0">
+                            <!-- Row 1: Marikina emergency protocol -->
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,15">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenOfficialSourceCommand}" />
+                                </Grid.GestureRecognizers>
+                                <Border Grid.Column="0" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="38" HeightRequest="38" VerticalOptions="Center">
+                                    <Path Data="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M16,18H8V16H16V18M16,14H8V12H16V14M13,9V3.5L18.5,9H13Z"
+                                          Fill="#00848E" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Marikina emergency protocol" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                    <Label Text="Read the official source document" TextColor="#5D7377" FontSize="13" />
+                                </VerticalStackLayout>
+                                <Path Grid.Column="2" Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                      Fill="#5D7377" WidthRequest="16" HeightRequest="16" Aspect="Uniform" VerticalOptions="Center" />
+                            </Grid>
+
+                            <BoxView HeightRequest="1" Color="#DFEAE7" Margin="68,0,0,0" />
+
+                            <!-- Row 2: Build your emergency kit -->
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,15">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenChecklistCommand}" />
+                                </Grid.GestureRecognizers>
+                                <Border Grid.Column="0" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="38" HeightRequest="38" VerticalOptions="Center">
+                                    <Path Data="M19,3H14.82C14.4,1.84 13.3,1 12,1C10.7,1 9.6,1.84 9.18,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M12,3A1,1 0 0,1 13,4A1,1 0 0,1 12,5A1,1 0 0,1 11,4A1,1 0 0,1 12,3M14,17H7V15H14V17M17,13H7V11H17V13M17,9H7V7H17V9Z"
+                                          Fill="#00848E" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Build your emergency kit" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                    <Label Text="Prepare your essential supplies" TextColor="#5D7377" FontSize="13" />
+                                </VerticalStackLayout>
+                                <Path Grid.Column="2" Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                      Fill="#5D7377" WidthRequest="16" HeightRequest="16" Aspect="Uniform" VerticalOptions="Center" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Offline Availability Pill (Figma Saved guides are available offline) -->
+                    <Border BackgroundColor="#E5F3F0" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14,10">
+                        <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                            <Path Data="M9,16.17L4.83,12L3.41,13.41L9,19L21,7L19.59,5.59L9,16.17Z"
+                                  Fill="#00747D" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center" />
+                            <Label Text="Saved guides are available offline" TextColor="#00747D" FontSize="13" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- ========================================================= -->
+                <!-- MODE 2: FLOOD / EARTHQUAKE PHASED GUIDE (Before/During/After) -->
+                <!-- ========================================================= -->
+                <VerticalStackLayout IsVisible="{Binding IsHazardGuideMode}" Spacing="16">
+                    <!-- 3-Segment Phase Tabs (Before | During | After) -->
+                    <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="4">
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                            <Border Grid.Column="0" BackgroundColor="Transparent" StrokeThickness="0" StrokeShape="RoundRectangle 10" HeightRequest="38">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding ActivePhase}" Value="Before">
+                                        <Setter Property="BackgroundColor" Value="#00747D" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectPhaseCommand}" CommandParameter="Before" />
+                                </Border.GestureRecognizers>
+                                <Label Text="Before" TextColor="#5D7377" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding ActivePhase}" Value="Before">
+                                            <Setter Property="TextColor" Value="#FFFFFF" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                            </Border>
+
+                            <Border Grid.Column="1" BackgroundColor="Transparent" StrokeThickness="0" StrokeShape="RoundRectangle 10" HeightRequest="38">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding ActivePhase}" Value="During">
+                                        <Setter Property="BackgroundColor" Value="#00747D" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectPhaseCommand}" CommandParameter="During" />
+                                </Border.GestureRecognizers>
+                                <Label Text="During" TextColor="#5D7377" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding ActivePhase}" Value="During">
+                                            <Setter Property="TextColor" Value="#FFFFFF" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                            </Border>
+
+                            <Border Grid.Column="2" BackgroundColor="Transparent" StrokeThickness="0" StrokeShape="RoundRectangle 10" HeightRequest="38">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding ActivePhase}" Value="After">
+                                        <Setter Property="BackgroundColor" Value="#00747D" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectPhaseCommand}" CommandParameter="After" />
+                                </Border.GestureRecognizers>
+                                <Label Text="After" TextColor="#5D7377" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding ActivePhase}" Value="After">
+                                            <Setter Property="TextColor" Value="#FFFFFF" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <!-- Phase Heading & Subtitle -->
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="{Binding PhaseHeading}" TextColor="#17363D" FontSize="26" FontFamily="OpenSansSemibold" />
+                        <Label Text="{Binding PhaseSubtitle}" TextColor="#5D7377" FontSize="14" LineHeight="1.35" />
+                    </VerticalStackLayout>
+
+                    <!-- Warning Callout Banner (Visible during active event: Figma #FFF1D3 / #7A4A00) -->
+                    <Border IsVisible="{Binding HasPhaseAlert}" BackgroundColor="#FFF1D3" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="16,14">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="{Binding PhaseAlertTitle}" TextColor="#7A4A00" FontSize="15" FontFamily="OpenSansSemibold" />
+                            <Label Text="{Binding PhaseAlertBody}" TextColor="#7A4A00" FontSize="13" LineHeight="1.35" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Actionable Steps List -->
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding ActivePhaseSteps}" Spacing="10">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GuideStepItem">
+                                <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16,15">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer
+                                            Command="{Binding ViewModel.HandleGuideStepCommand, Source={x:Reference PageRoot}, x:DataType=local:PreparednessGuidePage}"
+                                            CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" VerticalOptions="Center">
+                                        <VerticalStackLayout Grid.Column="0" Spacing="3">
+                                            <Label Text="{Binding Title}" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                            <Label Text="{Binding Subtitle}" TextColor="#5D7377" FontSize="13" LineBreakMode="WordWrap" />
+                                        </VerticalStackLayout>
+                                        <Path Grid.Column="1" Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                              Fill="#5D7377" WidthRequest="16" HeightRequest="16" Aspect="Uniform" VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <Label Text="{Binding SourceAttributionText}" TextColor="#5D7377" FontSize="12" Margin="2,0" />
+
+                    <!-- Read official protocol button -->
+                    <Button Text="Read official protocol"
+                            Command="{Binding OpenOfficialSourceCommand}"
+                            BackgroundColor="#FFFFFF"
+                            BorderColor="#DFEAE7"
+                            BorderWidth="1"
+                            TextColor="#00747D"
+                            FontSize="15"
+                            FontFamily="OpenSansSemibold"
+                            CornerRadius="16"
+                            HeightRequest="50" />
+                </VerticalStackLayout>
+
+                <!-- ========================================================= -->
+                <!-- MODE 3: OFFICIAL SOURCE GUIDE (Figma Marikina Protocol)   -->
+                <!-- ========================================================= -->
+                <VerticalStackLayout IsVisible="{Binding IsOfficialSourceMode}" Spacing="16">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Marikina disaster protocol"
+                               TextColor="#17363D"
+                               FontSize="26"
+                               FontFamily="OpenSansSemibold" />
+                        <Label Text="{Binding Subtitle}"
+                               TextColor="#5D7377"
+                               FontSize="14"
+                               LineHeight="1.35" />
+                    </VerticalStackLayout>
+
+                    <!-- Official Source Info Banner (Figma #EBF4FF / #245B87) -->
+                    <Border BackgroundColor="#EBF4FF" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="16,14">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Official source" TextColor="#245B87" FontSize="14" FontFamily="OpenSansSemibold" />
+                            <Label Text="Review the official Rescue 161 Marikina City DRRMO standard operating protocol and save a copy for offline reference."
+                                   TextColor="#245B87" FontSize="13" LineHeight="1.35" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- PDF Action Buttons -->
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button Grid.Column="0"
+                                Text="View PDF"
+                                Command="{Binding ViewPdfCommand}"
+                                BackgroundColor="#00747D"
+                                TextColor="#FFFFFF"
+                                FontFamily="OpenSansSemibold"
+                                FontSize="14"
+                                CornerRadius="14"
+                                HeightRequest="48" />
+
+                        <Button Grid.Column="1"
+                                Text="Download PDF"
+                                Command="{Binding DownloadPdfDocumentCommand}"
+                                BackgroundColor="#FFFFFF"
+                                BorderColor="#DFEAE7"
+                                BorderWidth="1"
+                                TextColor="#00747D"
+                                FontFamily="OpenSansSemibold"
+                                FontSize="14"
+                                CornerRadius="14"
+                                HeightRequest="48" />
+                    </Grid>
+
+                    <!-- All 8 Official DRRMO Protocol Sections -->
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding ProtocolPages}" Spacing="12">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProtocolPageItem">
+                                <Border BackgroundColor="#FFFFFF"
+                                        Stroke="#DFEAE7"
+                                        StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 16"
+                                        Padding="16">
+                                    <VerticalStackLayout Spacing="12">
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalOptions="Center">
-                                            <Border Grid.Column="0" BackgroundColor="#FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" WidthRequest="36" HeightRequest="36">
-                                                <Path Data="{Binding IconData}" Fill="{Binding HeaderBgColor}" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                                            <Border Grid.Column="0" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="40" HeightRequest="40" VerticalOptions="Center">
+                                                <Path Data="{Binding IconData}" Fill="#00848E" WidthRequest="19" HeightRequest="19" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
                                             </Border>
 
                                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                                <HorizontalStackLayout Spacing="8">
-                                                    <Label Text="MARIKINA CITY PROTOCOL" TextColor="#E0F2FE" FontSize="10" FontAttributes="Bold" CharacterSpacing="1" />
-                                                    <Border BackgroundColor="#FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="6,1">
-                                                        <Label Text="{Binding SectionLetter, StringFormat='SECTION {0}'}" TextColor="{Binding HeaderBgColor}" FontSize="9" FontAttributes="Bold" />
-                                                    </Border>
-                                                </HorizontalStackLayout>
-                                                <Label Text="{Binding Title}" TextColor="#FFFFFF" FontSize="16" FontAttributes="Bold" />
-                                                <Label Text="{Binding Subtitle}" TextColor="#E0F2FE" FontSize="11" />
+                                                <Label Text="{Binding SectionLetter, StringFormat='SECTION {0} · MARIKINA DRRMO'}"
+                                                       TextColor="#00747D"
+                                                       FontSize="10"
+                                                       FontFamily="OpenSansSemibold"
+                                                       CharacterSpacing="0.6" />
+                                                <Label Text="{Binding Title}" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                                <Label Text="{Binding Subtitle}" TextColor="#5D7377" FontSize="12" LineBreakMode="WordWrap" />
                                             </VerticalStackLayout>
                                         </Grid>
-                                    </Border>
 
-                                    <!-- Protocol Key Steps & Guidelines -->
-                                    <VerticalStackLayout Spacing="8">
-                                        <Label Text="KEY STEPS &amp; GUIDELINES" TextColor="#64748B" FontSize="11" FontAttributes="Bold" CharacterSpacing="0.8" />
-                                        
+                                        <BoxView HeightRequest="1" Color="#DFEAE7" />
+
                                         <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding Highlights}">
                                             <BindableLayout.ItemTemplate>
                                                 <DataTemplate x:DataType="x:String">
-                                                    <Border BackgroundColor="#F8FAFC" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="12,10">
-                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
-                                                            <Label Grid.Column="0" Text="•" TextColor="#0A8491" FontSize="16" FontAttributes="Bold" VerticalOptions="Start" />
-                                                            <Label Grid.Column="1" Text="{Binding .}" TextColor="#1E293B" FontSize="13" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                                                    <Border BackgroundColor="#F8FBFA" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="12,10">
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Start">
+                                                            <Ellipse Grid.Column="0" WidthRequest="6" HeightRequest="6" Fill="#00747D" Margin="0,6,0,0" VerticalOptions="Start" />
+                                                            <Label Grid.Column="1" Text="{Binding .}" TextColor="#17363D" FontSize="13" LineHeight="1.35" LineBreakMode="WordWrap" />
                                                         </Grid>
                                                     </Border>
                                                 </DataTemplate>
                                             </BindableLayout.ItemTemplate>
                                         </VerticalStackLayout>
                                     </VerticalStackLayout>
-
-                                </VerticalStackLayout>
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
-
-                <!-- Official DRRMO Footer & Action Card -->
-                <Border BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
-                    <VerticalStackLayout Spacing="12">
-                        <Label Text="OFFICIAL DISASTER DIRECTORY" TextColor="#0F172A" FontSize="14" FontAttributes="Bold" />
-                        
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="RESCUE 161 – DRRMO MARIKINA CITY" TextColor="#0F172A" FontSize="12" FontAttributes="Bold" />
-                            <Label Text="DRRMO BLDG. Fortune Ave., Brgy. Fortune, Marikina City" TextColor="#64748B" FontSize="11" />
-                            <Label Text="Hotline: Dial 161 | Tel: 7116 5532 | Email: drrmo.marikinacity@gmail.com" TextColor="#0A8491" FontSize="11" FontAttributes="Bold" />
-                        </VerticalStackLayout>
-
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,4,0,0">
-                            <Button Grid.Column="0"
-                                    Text="Download PDF"
-                                    Command="{Binding DownloadPdfDocumentCommand}"
-                                    BackgroundColor="#0A8491"
-                                    TextColor="#FFFFFF"
-                                    FontSize="12"
-                                    FontAttributes="Bold"
-                                    CornerRadius="10"
-                                    HeightRequest="42" />
-
-                            <Button Grid.Column="1"
-                                    Text="View PDF"
-                                    Command="{Binding ViewPdfCommand}"
-                                    BackgroundColor="#F1F5F9"
-                                    TextColor="#0F172A"
-                                    FontSize="12"
-                                    FontAttributes="Bold"
-                                    CornerRadius="10"
-                                    HeightRequest="42" />
-                        </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
-                </Border>
+
+                    <!-- Official Disaster Directory Footer Card -->
+                    <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="RESCUE 161 · DRRMO MARIKINA CITY" TextColor="#00747D" FontSize="11" FontFamily="OpenSansSemibold" CharacterSpacing="0.6" />
+                            <Label Text="DRRMO Bldg., Fortune Ave., Brgy. Fortune, Marikina City" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" />
+                            <Label Text="Hotline: Dial 161 · Tel: 7116 5532 · drrmo.marikinacity@gmail.com" TextColor="#5D7377" FontSize="12" LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Button Text="Back to guides"
+                            Command="{Binding ReturnToGuidesHubCommand}"
+                            BackgroundColor="#FFFFFF"
+                            BorderColor="#DFEAE7"
+                            BorderWidth="1"
+                            TextColor="#00747D"
+                            FontSize="15"
+                            FontFamily="OpenSansSemibold"
+                            CornerRadius="16"
+                            HeightRequest="50" />
+                </VerticalStackLayout>
 
             </VerticalStackLayout>
         </ScrollView>
 
-        <!-- 3. IN-APP NATIVE PDF POPUP MODAL OVERLAY WITH PINCH-TO-ZOOM -->
+        <!-- IN-APP NATIVE PDF POPUP MODAL OVERLAY WITH PINCH-TO-ZOOM -->
         <Grid Grid.RowSpan="2"
-              BackgroundColor="#CC000000"
+              BackgroundColor="#CC17363D"
               IsVisible="{Binding IsPdfModalVisible}">
-            
+
             <Border Margin="12,24,12,16"
-                    BackgroundColor="#0F172A"
-                    Stroke="#334155"
+                    BackgroundColor="#17363D"
+                    Stroke="#2A4E56"
                     StrokeThickness="1"
                     StrokeShape="RoundRectangle 20"
                     Padding="0">
                 <Grid RowDefinitions="Auto,*,Auto">
-                    
+
                     <!-- Modal Header Bar -->
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="14,12" BackgroundColor="#1E293B">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="16,14" BackgroundColor="#084B52">
                         <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                            <Label Text="Marikina DRRMO Protocol PDF" TextColor="#FFFFFF" FontSize="14" FontAttributes="Bold" />
-                            <Label Text="Official Emergency Guidelines Document" TextColor="#94A3B8" FontSize="10" />
+                            <Label Text="Marikina DRRMO Protocol PDF" TextColor="#FFFFFF" FontSize="15" FontFamily="OpenSansSemibold" />
+                            <Label Text="Official Emergency Guidelines Document" TextColor="#D7ECE9" FontSize="11" />
                         </VerticalStackLayout>
 
-                        <!-- Close Button [ X ] -->
-                        <Border Grid.Column="1" WidthRequest="32" HeightRequest="32" StrokeShape="RoundRectangle 16" BackgroundColor="#334155" StrokeThickness="0" HorizontalOptions="Center" VerticalOptions="Center">
+                        <Border Grid.Column="1" WidthRequest="34" HeightRequest="34" StrokeShape="RoundRectangle 17" BackgroundColor="#26FFFFFF" StrokeThickness="0" HorizontalOptions="Center" VerticalOptions="Center">
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding ClosePdfModalCommand}" />
                             </Border.GestureRecognizers>
-                            <Label Text="✕" TextColor="#FFFFFF" FontSize="14" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                            <Label Text="✕" TextColor="#FFFFFF" FontSize="14" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
                         </Border>
                     </Grid>
 
-                    <!-- Modal Body: Rendered PDF Pages List (Supports Pinch-to-Zoom & 2D Pan/Scroll) -->
-                    <Grid Grid.Row="1" BackgroundColor="#0F172A">
+                    <!-- Modal Body: Rendered PDF Pages List (Preserves PdfScrollView & Zoom/Pan handlers) -->
+                    <Grid Grid.Row="1" BackgroundColor="#10292F">
                         <ActivityIndicator IsRunning="{Binding IsLoadingPdfPages}"
                                            IsVisible="{Binding IsLoadingPdfPages}"
-                                           Color="#0A8491"
+                                           Color="#00848E"
                                            WidthRequest="40"
                                            HeightRequest="40"
                                            HorizontalOptions="Center"
@@ -234,7 +418,7 @@
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding PdfPageImages}" Spacing="16" HorizontalOptions="FillAndExpand">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="ImageSource">
-                                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 8" BackgroundColor="#FFFFFF" HorizontalOptions="FillAndExpand">
+                                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 10" BackgroundColor="#FFFFFF" HorizontalOptions="FillAndExpand">
                                             <Border.GestureRecognizers>
                                                 <TapGestureRecognizer NumberOfTapsRequired="2" Tapped="OnDoubleTapToggleZoom" />
                                                 <PanGestureRecognizer PanUpdated="OnPanUpdated" />
@@ -248,18 +432,19 @@
                     </Grid>
 
                     <!-- Modal Footer Bar -->
-                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Padding="14,10" BackgroundColor="#1E293B">
-                        <Label Text="Double-tap to zoom in/out • Drag/move page when zoomed" TextColor="#94A3B8" FontSize="11" VerticalOptions="Center" />
-                        
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Padding="16,12" BackgroundColor="#084B52">
+                        <Label Text="Double-tap to zoom · Drag when zoomed" TextColor="#D7ECE9" FontSize="11" VerticalOptions="Center" />
+
                         <Button Grid.Column="1"
-                                Text="Close Viewer"
+                                Text="Close"
                                 Command="{Binding ClosePdfModalCommand}"
-                                BackgroundColor="#0A8491"
-                                TextColor="#FFFFFF"
-                                FontSize="12"
-                                FontAttributes="Bold"
-                                CornerRadius="8"
-                                Padding="14,6" />
+                                BackgroundColor="#FFFFFF"
+                                TextColor="#084B52"
+                                FontSize="13"
+                                FontFamily="OpenSansSemibold"
+                                CornerRadius="10"
+                                HeightRequest="36"
+                                Padding="16,0" />
                     </Grid>
 
                 </Grid>

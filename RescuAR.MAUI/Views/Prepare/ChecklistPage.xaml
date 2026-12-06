@@ -7,182 +7,214 @@
     x:Class="RescuAR.App.Views.Prepare.ChecklistPage"
     x:DataType="vm:ChecklistViewModel"
     x:Name="thisPage"
-    Title="Emergency Kit Checklist"
+    Title="Emergency kit"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    BackgroundColor="#F4F8F7">
 
     <Grid RowDefinitions="Auto,*">
-        <!-- Top Custom Header Bar with Back Button and Title Banner (RescuAR Teal Brand Palette) -->
-        <Border Grid.Row="0"
-                BackgroundColor="#0A8491"
-                StrokeThickness="0"
-                Padding="16,11">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
-                <!-- Back Button Pill with Professional Triangle Back Arrow (same as Community Reports) -->
-                <Border Grid.Column="0"
-                        BackgroundColor="#065F69"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10"
-                        WidthRequest="36"
-                        HeightRequest="36"
-                        VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding BackCommand}" />
-                    </Border.GestureRecognizers>
-                    <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="16"
-                          HeightRequest="16"
-                          Aspect="Uniform"
-                          HorizontalOptions="Center"
-                          VerticalOptions="Center" />
-                </Border>
+        <!-- White Top App Bar (Figma 05 / Emergency kit) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding BackCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
 
-                <!-- Title Banner -->
-                <Label Grid.Column="1"
-                       Text="Emergency Kit Checklist"
-                       TextColor="#FFFFFF"
-                       FontSize="18"
-                       FontAttributes="Bold"
-                       HorizontalOptions="Center"
-                       VerticalOptions="Center"
-                       LineBreakMode="TailTruncation"
-                       MaxLines="1" />
-
-                <!-- Spacer to ensure title remains perfectly centered -->
-                <BoxView Grid.Column="2" WidthRequest="36" HeightRequest="36" Color="Transparent" />
+                    <Label Grid.Column="1"
+                           Text="Emergency kit"
+                           TextColor="#17363D"
+                           FontSize="16"
+                           FontFamily="OpenSansSemibold"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
             </Grid>
         </Border>
 
         <!-- Main Scrollable Area -->
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Padding="20" Spacing="24">
-                
-                <!-- 1. Large Title -->
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
+
+                <!-- 1. Page Heading -->
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="Emergency Kit Checklist" TextColor="#0F172A" FontSize="28" FontAttributes="Bold" />
-                    <Label Text="Build and inspect your 72-hour survival supplies." TextColor="#64748B" FontSize="14" />
+                    <Label Text="{Binding PageHeading}"
+                           TextColor="#17363D"
+                           FontSize="27"
+                           FontFamily="OpenSansSemibold" />
+                    <Label Text="Check items once they are packed and ready."
+                           TextColor="#5D7377"
+                           FontSize="15"
+                           LineHeight="1.35" />
                 </VerticalStackLayout>
 
-                <!-- 2. Preparedness Readiness Status Banner Card -->
-                <Border BackgroundColor="#FFFFFF" StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16" Padding="20">
-                    <VerticalStackLayout Spacing="16">
-                        <Border HorizontalOptions="Start" BackgroundColor="#DCFCE7" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="12,4">
-                            <Label Text="On Track" TextColor="#16A34A" FontSize="12" FontAttributes="Bold" />
-                        </Border>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" VerticalOptions="Center">
-                            <Label Grid.Column="0" Text="{Binding PercentReady, StringFormat='{0}%'}" TextColor="#0A8491" FontSize="36" FontAttributes="Bold" VerticalOptions="Center" />
-                            <VerticalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
-                                <ProgressBar Progress="{Binding ProgressValue}" ProgressColor="#0A8491" HeightRequest="6" />
-                                <Label Text="{Binding PreparedCountText}" TextColor="#94A3B8" FontSize="12" />
-                            </VerticalStackLayout>
+                <!-- 2. Progress Card (Figma 6 of 10 essentials ready) -->
+                <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="18,16">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <Label Grid.Column="0"
+                                   Text="{Binding EssentialsSummaryTitle}"
+                                   TextColor="#17363D"
+                                   FontSize="15"
+                                   FontFamily="OpenSansSemibold" />
+                            <Label Grid.Column="1"
+                                   Text="{Binding PercentReady, StringFormat='{0}%'}"
+                                   TextColor="#00747D"
+                                   FontSize="14"
+                                   FontFamily="OpenSansSemibold" />
                         </Grid>
+
+                        <ProgressBar Progress="{Binding ProgressValue}"
+                                     ProgressColor="#00747D"
+                                     BackgroundColor="#E5F3F0"
+                                     HeightRequest="6" />
+
+                        <Label Text="{Binding ItemsLeftText}"
+                               TextColor="#5D7377"
+                               FontSize="13" />
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- 3. Supply Categories Filters and Add Button -->
-                <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                    <Label Grid.Column="0" Text="Supply Categories" TextColor="#0F172A" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" />
-                    <Button Grid.Column="1" Text="+ Add Item" BackgroundColor="#0A8491" TextColor="#FFFFFF" CornerRadius="8" HeightRequest="36" Padding="12,0" FontSize="12" FontAttributes="Bold" Command="{Binding OpenAddModalCommand}" />
-                </Grid>
+                <!-- 3. Segmented Toggle: All items | Still needed (Figma 05 / Checklist) -->
+                <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="4">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                        <Border Grid.Column="0" BackgroundColor="Transparent" StrokeThickness="0" StrokeShape="RoundRectangle 10" HeightRequest="38">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding SelectedStatusFilter}" Value="All">
+                                    <Setter Property="BackgroundColor" Value="#00747D" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding SelectStatusFilterCommand}" CommandParameter="All" />
+                            </Border.GestureRecognizers>
+                            <Label Text="All items" TextColor="#5D7377" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding SelectedStatusFilter}" Value="All">
+                                        <Setter Property="TextColor" Value="#FFFFFF" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                        </Border>
 
-                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Margin="0,-8,0,0">
+                        <Border Grid.Column="1" BackgroundColor="Transparent" StrokeThickness="0" StrokeShape="RoundRectangle 10" HeightRequest="38">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding SelectedStatusFilter}" Value="Needed">
+                                    <Setter Property="BackgroundColor" Value="#00747D" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding SelectStatusFilterCommand}" CommandParameter="Needed" />
+                            </Border.GestureRecognizers>
+                            <Label Text="Still needed" TextColor="#5D7377" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding SelectedStatusFilter}" Value="Needed">
+                                        <Setter Property="TextColor" Value="#FFFFFF" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- 4. Category Pills (Compact horizontal filter preserving all supply categories) -->
+                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Margin="0,-4,0,0">
                     <HorizontalStackLayout Spacing="8">
-                        <!-- Category: All -->
-                        <Border StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="16,8">
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14,7">
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border" Binding="{Binding SelectedCategory}" Value="All">
-                                    <Setter Property="BackgroundColor" Value="#0A8491" />
-                                    <Setter Property="Stroke" Value="#0A8491" />
+                                    <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                                    <Setter Property="Stroke" Value="#00747D" />
                                 </DataTrigger>
                             </Border.Triggers>
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding SelectCategoryCommand}" CommandParameter="All" />
                             </Border.GestureRecognizers>
-                            <Label Text="All Items" TextColor="#0F172A" FontSize="13" FontAttributes="Bold">
+                            <Label Text="All categories" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold">
                                 <Label.Triggers>
                                     <DataTrigger TargetType="Label" Binding="{Binding SelectedCategory}" Value="All">
-                                        <Setter Property="TextColor" Value="#FFFFFF" />
+                                        <Setter Property="TextColor" Value="#00747D" />
                                     </DataTrigger>
                                 </Label.Triggers>
                             </Label>
                         </Border>
-                        
-                        <!-- Category: Food & Water -->
-                        <Border StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="16,8">
+
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14,7">
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border" Binding="{Binding SelectedCategory}" Value="Food &amp; Water">
-                                    <Setter Property="BackgroundColor" Value="#0A8491" />
-                                    <Setter Property="Stroke" Value="#0A8491" />
+                                    <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                                    <Setter Property="Stroke" Value="#00747D" />
                                 </DataTrigger>
                             </Border.Triggers>
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding SelectCategoryCommand}" CommandParameter="Food &amp; Water" />
                             </Border.GestureRecognizers>
-                            <Label Text="Food &amp; Water" TextColor="#0F172A" FontSize="13" FontAttributes="Bold">
+                            <Label Text="Food &amp; Water" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold">
                                 <Label.Triggers>
                                     <DataTrigger TargetType="Label" Binding="{Binding SelectedCategory}" Value="Food &amp; Water">
-                                        <Setter Property="TextColor" Value="#FFFFFF" />
+                                        <Setter Property="TextColor" Value="#00747D" />
                                     </DataTrigger>
                                 </Label.Triggers>
                             </Label>
                         </Border>
-                        
-                        <!-- Category: Medical & Safety -->
-                        <Border StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="16,8">
+
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14,7">
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border" Binding="{Binding SelectedCategory}" Value="Medical &amp; Safety">
-                                    <Setter Property="BackgroundColor" Value="#0A8491" />
-                                    <Setter Property="Stroke" Value="#0A8491" />
+                                    <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                                    <Setter Property="Stroke" Value="#00747D" />
                                 </DataTrigger>
                             </Border.Triggers>
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding SelectCategoryCommand}" CommandParameter="Medical &amp; Safety" />
                             </Border.GestureRecognizers>
-                            <Label Text="Medical &amp; Safety" TextColor="#0F172A" FontSize="13" FontAttributes="Bold">
+                            <Label Text="Medical &amp; Safety" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold">
                                 <Label.Triggers>
                                     <DataTrigger TargetType="Label" Binding="{Binding SelectedCategory}" Value="Medical &amp; Safety">
-                                        <Setter Property="TextColor" Value="#FFFFFF" />
+                                        <Setter Property="TextColor" Value="#00747D" />
                                     </DataTrigger>
                                 </Label.Triggers>
                             </Label>
                         </Border>
-                        
-                        <!-- Category: Tools & Power -->
-                        <Border StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="16,8">
+
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14,7">
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border" Binding="{Binding SelectedCategory}" Value="Tools &amp; Power">
-                                    <Setter Property="BackgroundColor" Value="#0A8491" />
-                                    <Setter Property="Stroke" Value="#0A8491" />
+                                    <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                                    <Setter Property="Stroke" Value="#00747D" />
                                 </DataTrigger>
                             </Border.Triggers>
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding SelectCategoryCommand}" CommandParameter="Tools &amp; Power" />
                             </Border.GestureRecognizers>
-                            <Label Text="Tools &amp; Power" TextColor="#0F172A" FontSize="13" FontAttributes="Bold">
+                            <Label Text="Tools &amp; Power" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold">
                                 <Label.Triggers>
                                     <DataTrigger TargetType="Label" Binding="{Binding SelectedCategory}" Value="Tools &amp; Power">
-                                        <Setter Property="TextColor" Value="#FFFFFF" />
+                                        <Setter Property="TextColor" Value="#00747D" />
                                     </DataTrigger>
                                 </Label.Triggers>
                             </Label>
                         </Border>
-                        
-                        <!-- Category: Documents -->
-                        <Border StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="16,8">
+
+                        <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14,7">
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border" Binding="{Binding SelectedCategory}" Value="Documents">
-                                    <Setter Property="BackgroundColor" Value="#0A8491" />
-                                    <Setter Property="Stroke" Value="#0A8491" />
+                                    <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                                    <Setter Property="Stroke" Value="#00747D" />
                                 </DataTrigger>
                             </Border.Triggers>
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding SelectCategoryCommand}" CommandParameter="Documents" />
                             </Border.GestureRecognizers>
-                            <Label Text="Documents" TextColor="#0F172A" FontSize="13" FontAttributes="Bold">
+                            <Label Text="Documents" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold">
                                 <Label.Triggers>
                                     <DataTrigger TargetType="Label" Binding="{Binding SelectedCategory}" Value="Documents">
-                                        <Setter Property="TextColor" Value="#FFFFFF" />
+                                        <Setter Property="TextColor" Value="#00747D" />
                                     </DataTrigger>
                                 </Label.Triggers>
                             </Label>
@@ -190,42 +222,39 @@
                     </HorizontalStackLayout>
                 </ScrollView>
 
-                <!-- 4. Checklist Items List with Swipe to Delete -->
-                <VerticalStackLayout BindableLayout.ItemsSource="{Binding FilteredItems}" Spacing="12">
+                <!-- 5. Checklist Items List with Swipe to Delete -->
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding FilteredItems}" Spacing="10">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="vm:ChecklistItem">
                             <SwipeView>
-                                <!-- Right Swipe Action: Delete Option -->
                                 <SwipeView.RightItems>
                                     <SwipeItems Mode="Reveal">
                                         <SwipeItem Text="Delete"
-                                                   BackgroundColor="#EF4444"
+                                                   BackgroundColor="#A32830"
                                                    IconImageSource="trash.png"
                                                    Command="{Binding ViewModel.DeleteItemCommand, Source={x:Reference thisPage}, x:DataType=local:ChecklistPage}"
                                                    CommandParameter="{Binding .}" />
                                     </SwipeItems>
                                 </SwipeView.RightItems>
 
-                                <!-- Card Content -->
-                                <Border StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="16,16">
+                                <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 14" BackgroundColor="#FFFFFF" Padding="16,14">
                                     <Border.GestureRecognizers>
-                                        <TapGestureRecognizer 
+                                        <TapGestureRecognizer
                                             Command="{Binding ViewModel.ToggleItemCommand, Source={x:Reference thisPage}, x:DataType=local:ChecklistPage}"
                                             CommandParameter="{Binding .}" />
                                     </Border.GestureRecognizers>
-                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" VerticalOptions="Center">
-                                        
-                                        <!-- Checkmark Circle (Left) -->
-                                        <Border Grid.Column="0" WidthRequest="26" HeightRequest="26" StrokeShape="RoundRectangle 13" StrokeThickness="1.5" Stroke="#CBD5E1" BackgroundColor="Transparent" VerticalOptions="Start" Margin="0,2,0,0">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" VerticalOptions="Center">
+                                        <!-- Circular Checkbox (Figma soft teal tint check) -->
+                                        <Border Grid.Column="0" WidthRequest="24" HeightRequest="24" StrokeShape="RoundRectangle 12" StrokeThickness="1.5" Stroke="#C5D4D1" BackgroundColor="Transparent" VerticalOptions="Start" Margin="0,2,0,0">
                                             <Border.Triggers>
                                                 <DataTrigger TargetType="Border" Binding="{Binding IsCompleted}" Value="True">
-                                                    <Setter Property="BackgroundColor" Value="#16A34A" />
-                                                    <Setter Property="Stroke" Value="#16A34A" />
+                                                    <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                                                    <Setter Property="Stroke" Value="#00747D" />
                                                 </DataTrigger>
                                             </Border.Triggers>
                                             <Path Data="M20 6L9 17l-5-5"
-                                                  Stroke="#FFFFFF"
-                                                  StrokeThickness="2.5"
+                                                  Stroke="#00747D"
+                                                  StrokeThickness="2.2"
                                                   StrokeLineCap="Round"
                                                   StrokeLineJoin="Round"
                                                   WidthRequest="12" HeightRequest="12"
@@ -234,22 +263,22 @@
                                                   IsVisible="{Binding IsCompleted}" />
                                         </Border>
 
-                                        <!-- Title and Description (Middle) -->
-                                        <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
-                                            <Label Text="{Binding Title}" TextColor="#0F172A" FontSize="15" FontAttributes="Bold">
+                                        <!-- Item Title & Description -->
+                                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Title}" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold">
                                                 <Label.Triggers>
                                                     <DataTrigger TargetType="Label" Binding="{Binding IsCompleted}" Value="True">
-                                                        <Setter Property="TextDecorations" Value="Strikethrough" />
-                                                        <Setter Property="TextColor" Value="#94A3B8" />
+                                                        <Setter Property="TextColor" Value="#5D7377" />
                                                     </DataTrigger>
                                                 </Label.Triggers>
                                             </Label>
-                                            
-                                            <Label Text="{Binding Description}" TextColor="#64748B" FontSize="13" LineBreakMode="WordWrap" />
+                                            <Label Text="{Binding Description}" TextColor="#5D7377" FontSize="12" LineBreakMode="WordWrap" />
                                         </VerticalStackLayout>
 
-                                        <!-- Category Tag (Right) -->
-                                        <Label Grid.Column="2" Text="{Binding Category}" TextColor="#94A3B8" FontSize="11" VerticalOptions="Start" Margin="0,4,0,0" />
+                                        <!-- Subtle Category Tag -->
+                                        <Border Grid.Column="2" BackgroundColor="#F4F8F7" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,3" VerticalOptions="Start" Margin="0,2,0,0">
+                                            <Label Text="{Binding Category}" TextColor="#5D7377" FontSize="10" FontFamily="OpenSansSemibold" />
+                                        </Border>
                                     </Grid>
                                 </Border>
                             </SwipeView>
@@ -257,33 +286,92 @@
                     </BindableLayout.ItemTemplate>
                 </VerticalStackLayout>
 
+                <!-- 6. Secondary CTA Button: Add a personal item (Figma 05 / Checklist) -->
+                <Button Text="Add a personal item"
+                        Command="{Binding OpenAddModalCommand}"
+                        BackgroundColor="#FFFFFF"
+                        BorderColor="#DFEAE7"
+                        BorderWidth="1"
+                        TextColor="#00747D"
+                        FontSize="15"
+                        FontFamily="OpenSansSemibold"
+                        CornerRadius="16"
+                        HeightRequest="50"
+                        Margin="0,4,0,0" />
+
             </VerticalStackLayout>
         </ScrollView>
 
-        <!-- Add Custom Item Modal Overlay -->
-        <Grid Grid.RowSpan="2" BackgroundColor="#80000000" IsVisible="{Binding IsAddModalVisible}">
-            <Border BackgroundColor="#FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 16" Margin="24" Padding="24" VerticalOptions="Center">
-                <VerticalStackLayout Spacing="14">
-                    <Label Text="Add Custom Kit Item" TextColor="#0F172A" FontSize="18" FontAttributes="Bold" Margin="0,0,0,4" />
-                    
-                    <!-- 1. Category Selection Dropdown (Positioned ABOVE Item Title) -->
+        <!-- Add a kit item Full-Screen Overlay (Figma 05 / Add a kit item) -->
+        <Grid Grid.RowSpan="2" BackgroundColor="#F4F8F7" IsVisible="{Binding IsAddModalVisible}" RowDefinitions="Auto,*">
+            <!-- Modal White Top App Bar -->
+            <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+                <Grid RowDefinitions="*,1">
+                    <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                        <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                            <ContentView.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding CloseAddModalCommand}" />
+                            </ContentView.GestureRecognizers>
+                            <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                                  Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </ContentView>
+
+                        <Label Grid.Column="1"
+                               Text="Add a kit item"
+                               TextColor="#17363D"
+                               FontSize="16"
+                               FontFamily="OpenSansSemibold"
+                               HorizontalOptions="Center"
+                               VerticalOptions="Center" />
+                    </Grid>
+                    <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
+                </Grid>
+            </Border>
+
+            <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+                <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="Category" TextColor="#64748B" FontSize="12" FontAttributes="Bold" />
-                        <Border Stroke="#CBD5E1" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="12,2" BackgroundColor="#F8FAFC">
-                            <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Make your kit fit your needs"
+                               TextColor="#17363D"
+                               FontSize="26"
+                               FontFamily="OpenSansSemibold" />
+                        <Label Text="Add an item to your household essentials."
+                               TextColor="#5D7377"
+                               FontSize="14" />
+                    </VerticalStackLayout>
+
+                    <!-- Field 1: Item name * -->
+                    <VerticalStackLayout Spacing="6" Margin="0,4,0,0">
+                        <Label Text="Item name *" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14,0" BackgroundColor="#FFFFFF" HeightRequest="48">
+                            <Entry Placeholder="e.g., Spare glasses"
+                                   Text="{Binding NewItemTitle}"
+                                   TextColor="#17363D"
+                                   PlaceholderColor="#8DA2A6"
+                                   FontSize="14"
+                                   VerticalOptions="Center"
+                                   BackgroundColor="Transparent" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Field 2: Category -->
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Category" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14,0" BackgroundColor="#FFFFFF" HeightRequest="48">
+                            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
                                 <Picker Grid.Column="0"
-                                        Title="Select Category"
-                                        TitleColor="#94A3B8"
-                                        TextColor="#0F172A"
+                                        Title="Select category"
+                                        TitleColor="#8DA2A6"
+                                        TextColor="#17363D"
                                         FontSize="14"
                                         ItemsSource="{Binding AvailableCategories}"
                                         SelectedItem="{Binding NewItemCategory}"
                                         VerticalOptions="Center" />
                                 <Path Grid.Column="1"
                                       Data="M7,10L12,15L17,10H7Z"
-                                      Fill="#64748B"
-                                      WidthRequest="12"
-                                      HeightRequest="12"
+                                      Fill="#5D7377"
+                                      WidthRequest="14"
+                                      HeightRequest="14"
                                       Aspect="Uniform"
                                       HorizontalOptions="End"
                                       VerticalOptions="Center"
@@ -292,42 +380,44 @@
                         </Border>
                     </VerticalStackLayout>
 
-                    <!-- 2. Item Title with Outline Box -->
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="Item Title" TextColor="#64748B" FontSize="12" FontAttributes="Bold" />
-                        <Border Stroke="#CBD5E1" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="12,4" BackgroundColor="#F8FAFC">
-                            <Entry Placeholder="e.g., Heavy Duty Gloves"
-                                   Text="{Binding NewItemTitle}"
-                                   TextColor="#0F172A"
-                                   PlaceholderColor="#94A3B8"
-                                   FontSize="14"
-                                   HeightRequest="40"
-                                   BackgroundColor="Transparent" />
-                        </Border>
-                    </VerticalStackLayout>
-
-                    <!-- 3. Item Description with Outline Box -->
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="Item Description" TextColor="#64748B" FontSize="12" FontAttributes="Bold" />
-                        <Border Stroke="#CBD5E1" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="12,4" BackgroundColor="#F8FAFC">
-                            <Entry Placeholder="e.g., Protection from sharp debris"
+                    <!-- Field 3: Notes (optional) -->
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Notes (optional)" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Border Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" Padding="14,0" BackgroundColor="#FFFFFF" HeightRequest="48">
+                            <Entry Placeholder="e.g., For a family member"
                                    Text="{Binding NewItemDescription}"
-                                   TextColor="#0F172A"
-                                   PlaceholderColor="#94A3B8"
+                                   TextColor="#17363D"
+                                   PlaceholderColor="#8DA2A6"
                                    FontSize="14"
-                                   HeightRequest="40"
+                                   VerticalOptions="Center"
                                    BackgroundColor="Transparent" />
                         </Border>
                     </VerticalStackLayout>
 
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,12,0,0">
-                        <Button Grid.Column="0" Text="Cancel" TextColor="#64748B" BackgroundColor="#F1F5F9" CornerRadius="8" HeightRequest="44" FontSize="14" FontAttributes="Bold"
-                                Command="{Binding CloseAddModalCommand}" />
-                        <Button Grid.Column="1" Text="Save Item" TextColor="#FFFFFF" BackgroundColor="#0A8491" CornerRadius="8" HeightRequest="44" FontSize="14" FontAttributes="Bold"
-                                Command="{Binding SaveNewItemCommand}" />
-                    </Grid>
+                    <!-- Primary + Secondary Action Buttons -->
+                    <VerticalStackLayout Spacing="10" Margin="0,10,0,0">
+                        <Button Text="Save item"
+                                Command="{Binding SaveNewItemCommand}"
+                                BackgroundColor="#00747D"
+                                TextColor="#FFFFFF"
+                                FontSize="15"
+                                FontFamily="OpenSansSemibold"
+                                CornerRadius="16"
+                                HeightRequest="52" />
+
+                        <Button Text="Cancel"
+                                Command="{Binding CloseAddModalCommand}"
+                                BackgroundColor="#FFFFFF"
+                                BorderColor="#DFEAE7"
+                                BorderWidth="1"
+                                TextColor="#00747D"
+                                FontSize="15"
+                                FontFamily="OpenSansSemibold"
+                                CornerRadius="16"
+                                HeightRequest="50" />
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
-            </Border>
+            </ScrollView>
         </Grid>
     </Grid>
 </ContentPage>

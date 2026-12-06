@@ -46,7 +46,7 @@ public partial class HelpCenterViewModel : ObservableObject
     private async Task OpenHotlines()
     {
         if (Shell.Current is not { } shell) return;
-        try { await shell.GoToAsync("Prepare/HotlineDirectory"); }
+        try { await shell.GoToAsync("HotlineDirectoryPage"); }
         catch { StatusMessage = "The Hotlines directory could not be opened. Use its existing entry from Prepare or the dashboard."; }
     }
     [RelayCommand] private async Task Back() { if (Shell.Current != null) await Shell.Current.GoToAsync(".."); }

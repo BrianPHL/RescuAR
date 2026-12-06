@@ -33,8 +33,28 @@ namespace RescuAR.App.Views.Reports
             ViewModel.ResumeReportWork();
             if (BindingContext is ReportsViewModel vm)
             {
-                _ = vm.LoadReportsAsync();
+                _ = vm.LoadReportsIfStaleAsync();
             }
+        }
+
+        protected override bool OnBackButtonPressed()
+        {
+            if (ViewModel.IsMapPickerVisible)
+            {
+                ViewModel.CloseMapPickerCommand.Execute(null);
+                return true;
+            }
+            if (ViewModel.IsCreateModalVisible)
+            {
+                ViewModel.CloseCreateModalCommand.Execute(null);
+                return true;
+            }
+            if (ViewModel.IsPopupVisible)
+            {
+                ViewModel.ClosePopupCommand.Execute(null);
+                return true;
+            }
+            return base.OnBackButtonPressed();
         }
     }
 }

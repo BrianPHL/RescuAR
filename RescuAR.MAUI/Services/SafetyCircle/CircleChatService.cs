@@ -172,8 +172,9 @@ public sealed class CircleChatService(CircleMembershipService memberships, ICirc
             }
         }
         catch (OperationCanceledException) { throw; }
-        catch
+        catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine($"CircleChat Deliver error: {ex.Message}");
             Require(scope, token);
             item = item with { Delivery = ChatDelivery.Failed, Error = "Delivery was not confirmed. Connect, check membership and tap Retry." };
             return Save(scope, Replace(state, item), false, "Failed — the message/draft is retained for explicit Retry. Nothing is labelled Sent without confirmation.", false);

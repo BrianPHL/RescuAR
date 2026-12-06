@@ -702,6 +702,12 @@ namespace RescuAR.App.Views.Camera
                 CancelRoadDiagnosticWork();
 #endif
             if (mode != CameraModuleViewMode.ArCamera) ARRoadApproachBridge.Clear();
+            if (mode == CameraModuleViewMode.ArCamera && Is2DMapFallbackRoute(activeRoute))
+            {
+                activeRoute = null;
+                MldGuidanceBridge.SetRouteOwner(null, 0);
+                ARRouteBridge.Clear();
+            }
             currentCameraModuleView =
                 mode;
             RefreshForegroundLocationOwnership();
@@ -4141,6 +4147,18 @@ namespace RescuAR.App.Views.Camera
                     startupWork.Cancel();
                     try { await headingWork; } catch (OperationCanceledException) { }
                     return false;
+                }
+
+                if ((route is null || route.Points.Count < 2) &&
+                    currentCameraModuleView == CameraModuleViewMode.Map2D &&
+                    !RouteHazardGeometry.IsDestinationExcluded(destination.Coordinate, currentHazards))
+                {
+                    route = await TryBuild2DMapOfflineRouteAsync(
+                        origin,
+                        destination.Coordinate,
+                        currentHazards,
+                        cancellationToken);
+                    if (!CanApplyRouteRequest(destination.Version, cancellationToken)) return false;
                 }
 
                 if (route is null || route.Points.Count < 2)
@@ -8004,13 +8022,7 @@ namespace RescuAR.App.Views.Camera
             turnDistanceLabel.Text =
                 $"{Math.Max(0.0, guidance.RemainingRouteMeters):F0} m to {activeDestinationName ?? "selected evacuation center"}";
 
-            if (!_isVoiceMuted &&
-                !string.IsNullOrWhiteSpace(turnInstructionLabel.Text) &&
-                !string.Equals(turnInstructionLabel.Text, _lastSpokenInstruction, StringComparison.OrdinalIgnoreCase))
-            {
-                _lastSpokenInstruction = turnInstructionLabel.Text;
-                _ = SpeakTurnInstructionAsync(turnInstructionLabel.Text);
-            }
+            TrySpeakGuidanceCue(guidance, turnInstructionLabel.Text);
         }
 
         private static bool IsDirectionalTurnInstruction(
@@ -12233,6 +12245,115 @@ namespace RescuAR.App.Views.Camera
 
 
 
+        private PedestrianTurnGuidanceService.TurnInstruction? _lastSpokenTurnType;
+        private int _lastSpokenTenMeterBucket = -1;
+        private double _lastSpokenDistanceMeters = double.NaN;
+        private DateTimeOffset _lastSpokenAtUtc = DateTimeOffset.MinValue;
+
+        private void ResetVoiceGuidanceTracker()
+        {
+            _lastSpokenInstruction = string.Empty;
+            _lastSpokenTurnType = null;
+            _lastSpokenTenMeterBucket = -1;
+            _lastSpokenDistanceMeters = double.NaN;
+            _lastSpokenAtUtc = DateTimeOffset.MinValue;
+        }
+
+        private void TrySpeakGuidanceCue(
+            PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance,
+            string fallbackDisplayText)
+        {
+            if (_isVoiceMuted || !guidance.IsAvailable || !CanSpeakCurrentRoute()) return;
+
+            var now = DateTimeOffset.UtcNow;
+            double rawDistance = double.IsFinite(guidance.DistanceToTurnMeters) && guidance.DistanceToTurnMeters > 0
+                ? guidance.DistanceToTurnMeters
+                : (double.IsFinite(guidance.RemainingRouteMeters) ? guidance.RemainingRouteMeters : double.NaN);
+
+            int bucket = double.IsFinite(rawDistance)
+                ? (int)Math.Floor(Math.Max(0.0, rawDistance) / 10.0) * 10
+                : -1;
+
+            bool instructionChanged = !_lastSpokenTurnType.HasValue || _lastSpokenTurnType.Value != guidance.Instruction;
+
+            if (!instructionChanged)
+            {
+                // Arrival / follow-route without distance change should not repeat continuously.
+                if (guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.Arrive || bucket < 0)
+                    return;
+
+                // Only speak at each new 10-meter milestone, with 8m hysteresis to ignore GPS jitter
+                // and a 3.5s minimum spacing so TTS never cuts itself off mid-sentence.
+                if (bucket == _lastSpokenTenMeterBucket)
+                    return;
+
+                if (double.IsFinite(_lastSpokenDistanceMeters) &&
+                    Math.Abs(_lastSpokenDistanceMeters - rawDistance) < 8.0)
+                    return;
+
+                if (now - _lastSpokenAtUtc < TimeSpan.FromSeconds(3.5))
+                    return;
+            }
+            else if (_lastSpokenTurnType.HasValue &&
+                     now - _lastSpokenAtUtc < TimeSpan.FromSeconds(2.0) &&
+                     guidance.Instruction != PedestrianTurnGuidanceService.TurnInstruction.Arrive)
+            {
+                // Avoid rapid flip-flop spam when GPS/heading fluctuates between two cues.
+                return;
+            }
+
+            string spokenText = BuildSpokenGuidanceText(guidance, bucket, fallbackDisplayText);
+            if (string.IsNullOrWhiteSpace(spokenText)) return;
+
+            _lastSpokenTurnType = guidance.Instruction;
+            _lastSpokenTenMeterBucket = bucket;
+            _lastSpokenDistanceMeters = rawDistance;
+            _lastSpokenAtUtc = now;
+            _lastSpokenInstruction = spokenText;
+
+            _ = SpeakTurnInstructionAsync(spokenText);
+        }
+
+        private static string BuildSpokenGuidanceText(
+            PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance,
+            int tenMeterBucket,
+            string fallbackDisplayText)
+        {
+            if (guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.Arrive)
+                return "Safe zone is just ahead";
+
+            if (guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.FollowRoute)
+                return string.IsNullOrWhiteSpace(guidance.DisplayText)
+                    ? (string.IsNullOrWhiteSpace(fallbackDisplayText) ? "Follow the route" : fallbackDisplayText)
+                    : guidance.DisplayText;
+
+            string action = guidance.Instruction switch
+            {
+                PedestrianTurnGuidanceService.TurnInstruction.SlightLeft => "Bear left",
+                PedestrianTurnGuidanceService.TurnInstruction.Left or
+                PedestrianTurnGuidanceService.TurnInstruction.SharpLeft => "Turn left",
+                PedestrianTurnGuidanceService.TurnInstruction.SlightRight => "Bear right",
+                PedestrianTurnGuidanceService.TurnInstruction.Right or
+                PedestrianTurnGuidanceService.TurnInstruction.SharpRight => "Turn right",
+                PedestrianTurnGuidanceService.TurnInstruction.UTurn => "Turn around",
+                _ => "Proceed straight"
+            };
+
+            bool isTurnOrUTurn = RouteDirectionsService.IsTurn(guidance.Instruction) ||
+                guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.UTurn;
+
+            if (tenMeterBucket >= 10)
+            {
+                return isTurnOrUTurn
+                    ? $"{action} in {tenMeterBucket} meters"
+                    : $"{action} for {tenMeterBucket} meters";
+            }
+
+            return isTurnOrUTurn
+                ? $"{action} ahead"
+                : "Proceed straight ahead";
+        }
+
         private async Task SpeakTurnInstructionAsync(string text)
         {
             if (_isVoiceMuted || string.IsNullOrWhiteSpace(text) || !CanSpeakCurrentRoute()) return;
@@ -12264,7 +12385,7 @@ namespace RescuAR.App.Views.Camera
             }
             else
             {
-                _lastSpokenInstruction = string.Empty;
+                ResetVoiceGuidanceTracker();
                 RefreshTurnGuidancePanelForCurrentState();
                 RefreshCameraMapNavigation();
             }

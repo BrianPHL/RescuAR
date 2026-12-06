@@ -197,14 +197,32 @@ public partial class PASSViewModel : ObservableObject
         IsModalVisible = !IsModalVisible;
     }
 
+    private bool _isNavigating;
+
+    private async Task SafeNavigateAsync(string route)
+    {
+        if (_isNavigating || Shell.Current == null) return;
+        _isNavigating = true;
+        try
+        {
+            await Shell.Current.GoToAsync(route);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"PASS navigation error ({route}): {ex.Message}");
+        }
+        finally
+        {
+            await Task.Delay(180);
+            _isNavigating = false;
+        }
+    }
+
     [RelayCommand]
     private async Task StartAssessmentAsync()
     {
         IsModalVisible = false;
-        if (Shell.Current != null)
-        {
-            await Shell.Current.GoToAsync("Prepare/Assessment");
-        }
+        await SafeNavigateAsync("AssessmentPage");
     }
 
     [RelayCommand]
@@ -234,34 +252,32 @@ public partial class PASSViewModel : ObservableObject
     [RelayCommand]
     private async Task NavigateToChecklistAsync()
     {
-        if (Shell.Current != null)
-        {
-            await Shell.Current.GoToAsync("Prepare/Checklist");
-        }
+        await SafeNavigateAsync("ChecklistPage");
     }
 
     [RelayCommand]
     private async Task NavigateToEvacuationAsync()
     {
-        if (Shell.Current != null)
-        {
-            await Shell.Current.GoToAsync("Prepare/EvacuationCenterInfo");
-        }
+        await SafeNavigateAsync("EvacuationCenterInfoPage");
     }
 
     [RelayCommand]
     private async Task BackAsync()
     {
-        if (Shell.Current != null)
+        if (_isNavigating || Shell.Current == null) return;
+        _isNavigating = true;
+        try
         {
-            try
-            {
-                await Shell.Current.GoToAsync("..");
-            }
-            catch
-            {
-                await Shell.Current.GoToAsync("//Home");
-            }
+            await Shell.Current.GoToAsync("..");
+        }
+        catch
+        {
+            try { await Shell.Current.GoToAsync("//Home"); } catch { }
+        }
+        finally
+        {
+            await Task.Delay(180);
+            _isNavigating = false;
         }
     }
 }

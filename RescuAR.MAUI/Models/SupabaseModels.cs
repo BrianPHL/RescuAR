@@ -80,22 +80,22 @@ namespace RescuAR.App.Models
         [Column("circle_id")]
         public string CircleId { get; set; } = string.Empty;
 
-        [Column("user_id")]
+        [Column("sender_id")]
         public string UserId { get; set; } = string.Empty;
 
         [Column("sender_name")]
         public string SenderName { get; set; } = string.Empty;
 
-        [Column("sender_avatar_url")]
+        [Column("sender_avatar")]
         public string SenderAvatarUrl { get; set; } = string.Empty;
 
-        [Column("message_text")]
+        [Column("message")]
         public string MessageText { get; set; } = string.Empty;
 
-        [Column("media_url")]
+        [Newtonsoft.Json.JsonIgnore]
         public string MediaUrl { get; set; } = string.Empty;
 
-        [Column("media_type")]
+        [Newtonsoft.Json.JsonIgnore]
         public string MediaType { get; set; } = "Text"; // Text, Image, Video
 
         [Column("created_at")]

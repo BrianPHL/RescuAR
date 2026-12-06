@@ -4,9 +4,40 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <Color x:Key="Primary">#0A8491</Color>
-    <Color x:Key="Secondary">#CCFBF1</Color>
-    <Color x:Key="Tertiary">#065F69</Color>
+    <!-- Core Brand Palette (RescuAR Redesign Semantic Tokens) -->
+    <Color x:Key="Primary">#00747D</Color>
+    <Color x:Key="Secondary">#E5F3F0</Color>
+    <Color x:Key="Tertiary">#084B52</Color>
+
+    <!-- Surfaces & Borders -->
+    <Color x:Key="PageBg">#F4F8F7</Color>
+    <Color x:Key="SurfaceBg">#FFFFFF</Color>
+    <Color x:Key="SoftBg">#F8FBFA</Color>
+    <Color x:Key="TintBg">#E5F3F0</Color>
+    <Color x:Key="LineBorder">#DFEAE7</Color>
+    <Color x:Key="CameraSurface">#173B43</Color>
+
+    <!-- Text & Disabled -->
+    <Color x:Key="InkText">#17363D</Color>
+    <Color x:Key="MutedText">#5D7377</Color>
+    <Color x:Key="DisabledBg">#E3E9EC</Color>
+    <Color x:Key="DisabledText">#647780</Color>
+
+    <!-- Brand Actions -->
+    <Color x:Key="BrandTeal">#00848E</Color>
+    <Color x:Key="ActionTeal">#00747D</Color>
+    <Color x:Key="PressedTeal">#005B62</Color>
+    <Color x:Key="DeepTeal">#084B52</Color>
+
+    <!-- Semantic Status -->
+    <Color x:Key="SuccessBg">#E1F2E9</Color>
+    <Color x:Key="SuccessText">#17683F</Color>
+    <Color x:Key="WarningBg">#FFF1D3</Color>
+    <Color x:Key="WarningText">#7A4A00</Color>
+    <Color x:Key="DangerBg">#FEECEE</Color>
+    <Color x:Key="DangerText">#A32830</Color>
+    <Color x:Key="InfoBg">#EBF4FF</Color>
+    <Color x:Key="InfoText">#245B87</Color>
 
     <Color x:Key="White">White</Color>
     <Color x:Key="Black">Black</Color>
@@ -20,57 +51,19 @@
     <Color x:Key="Gray900">#212121</Color>
     <Color x:Key="Gray950">#141414</Color>
 
-    <SolidColorBrush
-        x:Key="PrimaryBrush"
-        Color="{StaticResource Primary}" />
-
-    <SolidColorBrush
-        x:Key="SecondaryBrush"
-        Color="{StaticResource Secondary}" />
-
-    <SolidColorBrush
-        x:Key="TertiaryBrush"
-        Color="{StaticResource Tertiary}" />
-
-    <SolidColorBrush
-        x:Key="WhiteBrush"
-        Color="{StaticResource White}" />
-
-    <SolidColorBrush
-        x:Key="BlackBrush"
-        Color="{StaticResource Black}" />
-
-    <SolidColorBrush
-        x:Key="Gray100Brush"
-        Color="{StaticResource Gray100}" />
-
-    <SolidColorBrush
-        x:Key="Gray200Brush"
-        Color="{StaticResource Gray200}" />
-
-    <SolidColorBrush
-        x:Key="Gray300Brush"
-        Color="{StaticResource Gray300}" />
-
-    <SolidColorBrush
-        x:Key="Gray400Brush"
-        Color="{StaticResource Gray400}" />
-
-    <SolidColorBrush
-        x:Key="Gray500Brush"
-        Color="{StaticResource Gray500}" />
-
-    <SolidColorBrush
-        x:Key="Gray600Brush"
-        Color="{StaticResource Gray600}" />
-
-    <SolidColorBrush
-        x:Key="Gray900Brush"
-        Color="{StaticResource Gray900}" />
-
-    <SolidColorBrush
-        x:Key="Gray950Brush"
-        Color="{StaticResource Gray950}" />
+    <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource Primary}" />
+    <SolidColorBrush x:Key="SecondaryBrush" Color="{StaticResource Secondary}" />
+    <SolidColorBrush x:Key="TertiaryBrush" Color="{StaticResource Tertiary}" />
+    <SolidColorBrush x:Key="WhiteBrush" Color="{StaticResource White}" />
+    <SolidColorBrush x:Key="BlackBrush" Color="{StaticResource Black}" />
+    <SolidColorBrush x:Key="Gray100Brush" Color="{StaticResource Gray100}" />
+    <SolidColorBrush x:Key="Gray200Brush" Color="{StaticResource Gray200}" />
+    <SolidColorBrush x:Key="Gray300Brush" Color="{StaticResource Gray300}" />
+    <SolidColorBrush x:Key="Gray400Brush" Color="{StaticResource Gray400}" />
+    <SolidColorBrush x:Key="Gray500Brush" Color="{StaticResource Gray500}" />
+    <SolidColorBrush x:Key="Gray600Brush" Color="{StaticResource Gray600}" />
+    <SolidColorBrush x:Key="Gray900Brush" Color="{StaticResource Gray900}" />
+    <SolidColorBrush x:Key="Gray950Brush" Color="{StaticResource Gray950}" />
 
     <Color x:Key="Yellow100Accent">#F7B548</Color>
     <Color x:Key="Yellow200Accent">#FFD590</Color>

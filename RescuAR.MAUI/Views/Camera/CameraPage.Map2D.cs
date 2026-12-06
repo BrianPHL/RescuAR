@@ -21,7 +21,11 @@ public partial class CameraPage
             return;
         }
         if (CameraMapControl?.Map is not { } map) return;
-        cameraBasemap ??= new(message => cameraMapStatusLabel.Text = message);
+        cameraBasemap ??= new(message => Dispatcher.Dispatch(() =>
+        {
+            if (cameraMapStatusLabel is not null)
+                cameraMapStatusLabel.Text = message;
+        }));
         _ = cameraBasemap.ActivateAsync(map);
     }
 

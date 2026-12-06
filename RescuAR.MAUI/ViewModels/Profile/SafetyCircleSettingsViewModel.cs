@@ -45,6 +45,12 @@ public partial class SafetyCircleSettingsViewModel : ObservableObject
     [ObservableProperty] private string removalTitle = string.Empty;
     [ObservableProperty] private string removalMessage = string.Empty;
     [ObservableProperty] private string removalAction = string.Empty;
+    [ObservableProperty] private bool isCircleSelectedModalVisible;
+    [ObservableProperty] private string selectedModalCircleName = string.Empty;
+    [ObservableProperty] private string selectedModalInviteCode = string.Empty;
+    [ObservableProperty] private string selectedModalSubtitle = string.Empty;
+    [ObservableProperty] private bool isSelectedModalLoading;
+    [ObservableProperty] private bool hasSelectedModalNoMembers;
     public bool IsNotInCircle => !IsInCircle;
     public bool IsNotBusy => !IsBusy;
     public bool CanChange => IsReady && !IsBusy && !IsCached && !NeedsRefresh;
@@ -133,7 +139,46 @@ public partial class SafetyCircleSettingsViewModel : ObservableObject
     private async Task SelectActiveCircle(CircleMembershipItem item)
     {
         if (item is null) return;
-        await Run(owner => circles.SelectAsync(owner, item.Id), false);
+        SelectedModalCircleName = item.Name;
+        SelectedModalInviteCode = item.InviteCode;
+        SelectedModalSubtitle = "Loading people in this Safety Circle…";
+        IsSelectedModalLoading = true;
+        HasSelectedModalNoMembers = false;
+        IsCircleSelectedModalVisible = true;
+
+        bool ok = await Run(owner => circles.SelectAsync(owner, item.Id), false);
+        IsSelectedModalLoading = false;
+
+        if (!ok)
+        {
+            HasSelectedModalNoMembers = Members.Count == 0;
+            SelectedModalSubtitle = string.IsNullOrWhiteSpace(StatusMessage)
+                ? "Could not load circle members right now."
+                : StatusMessage;
+            return;
+        }
+
+        SelectedModalCircleName = string.IsNullOrWhiteSpace(ActiveCircleName) ? item.Name : ActiveCircleName;
+        SelectedModalInviteCode = string.IsNullOrWhiteSpace(InviteCode) ? item.InviteCode : InviteCode;
+        HasSelectedModalNoMembers = Members.Count == 0;
+        if (IsCached)
+        {
+            SelectedModalSubtitle = "Offline mode — connect and refresh to view confirmed members.";
+        }
+        else if (Members.Count > 0)
+        {
+            SelectedModalSubtitle = $"{Members.Count} {(Members.Count == 1 ? "person" : "people")} in this Safety Circle";
+        }
+        else
+        {
+            SelectedModalSubtitle = "No other members confirmed yet. Share the invite code to add people.";
+        }
+    }
+
+    [RelayCommand]
+    private void CloseCircleSelectedModal()
+    {
+        IsCircleSelectedModalVisible = false;
     }
     [RelayCommand]
     private async Task RenameCircle(CircleMembershipItem item)
@@ -169,7 +214,18 @@ public partial class SafetyCircleSettingsViewModel : ObservableObject
     {
         if (scope is not { } owner || string.IsNullOrWhiteSpace(InviteCode)) return;
         long request = viewVersion;
-        try { circles.Require(owner); await Clipboard.Default.SetTextAsync(InviteCode); circles.Require(owner); if (request == viewVersion) StatusMessage = "Invite code copied."; }
+        try
+        {
+            circles.Require(owner);
+            await Clipboard.Default.SetTextAsync(InviteCode);
+            circles.Require(owner);
+            if (request == viewVersion)
+            {
+                StatusMessage = "Invite code copied.";
+                if (IsCircleSelectedModalVisible)
+                    SelectedModalSubtitle = "Invite code copied to clipboard!";
+            }
+        }
         catch { if (request == viewVersion) StatusMessage = "The invite code could not be copied. Reopen this Circle if your account changed."; }
     }
     public void Stop() => Reset(true);
@@ -180,6 +236,7 @@ public partial class SafetyCircleSettingsViewModel : ObservableObject
         selectedCircleId = ""; Members.Clear(); LocalGroupPhotoPath = ExtrasStatus = "";
         IsBusy = false; IsReady = false; IsInCircle = false; IsCached = false; NeedsRefresh = false;
         AllMyCircles.Clear(); ActiveCircleName = InviteCode = StatusMessage = string.Empty; CancelDelete();
+        IsCircleSelectedModalVisible = false; IsSelectedModalLoading = false; HasSelectedModalNoMembers = false;
         if (clearDrafts) NewCircleName = JoinInviteCode = string.Empty;
     }
     private async Task LoadExtrasAsync(CircleMembershipScope owner, bool cached, long request)

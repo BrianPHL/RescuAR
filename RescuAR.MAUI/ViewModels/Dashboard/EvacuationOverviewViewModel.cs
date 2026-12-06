@@ -21,7 +21,7 @@ public partial class EvacuationOverviewViewModel : ObservableObject
     private string _actionText = string.Empty;
 
     [ObservableProperty]
-    private string _moduleRoute = "Prepare/EvacuationCenterInfo";
+    private string _moduleRoute = "EvacuationCenterInfoPage";
 
     [ObservableProperty]
     private string _moduleName = string.Empty;
@@ -44,7 +44,7 @@ public partial class EvacuationOverviewViewModel : ObservableObject
             ? $"{data.DistanceMeters / 1000:F1} km away"
             : $"{data.DistanceMeters:F0} meters away";
         ActionText = data.ActionText;
-        ModuleRoute = "Prepare/EvacuationCenterInfo";
+        ModuleRoute = "EvacuationCenterInfoPage";
         ModuleName = data.ModuleName;
     }
 
@@ -60,7 +60,7 @@ public partial class EvacuationOverviewViewModel : ObservableObject
                     await Shell.Current.Navigation.PushAsync(new Views.Prepare.EvacuationCenterInfoPage());
                     return;
                 }
-                await Shell.Current.GoToAsync("Prepare/EvacuationCenterInfo");
+                await Shell.Current.GoToAsync("EvacuationCenterInfoPage");
             }
             catch (Exception ex)
             {

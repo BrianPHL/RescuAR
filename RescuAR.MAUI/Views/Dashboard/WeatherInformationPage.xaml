@@ -6,80 +6,71 @@
     x:Class="RescuAR.App.Views.Dashboard.WeatherInformationPage"
     x:DataType="vm:WeatherInformationViewModel">
 
-    <VerticalStackLayout Spacing="10">
-        <!-- Section Header -->
-        <Label Text="Weather Forecast"
-               TextColor="#0F172A"
+    <VerticalStackLayout Spacing="12">
+        <Label Text="Weather forecast"
+               TextColor="#17363D"
                FontSize="16"
-               FontAttributes="Bold" />
+               FontFamily="OpenSansSemibold" />
 
-        <!-- Weather Card -->
-        <Border StrokeShape="RoundRectangle 18"
+        <!-- Figma Local Weather Hero Card -->
+        <Border StrokeShape="RoundRectangle 16"
                 StrokeThickness="1"
-                Stroke="#E2E8F0"
+                Stroke="#DFEAE7"
                 BackgroundColor="#FFFFFF"
-                Padding="20">
-            
-            <!-- Allow tap gesture to request location permission and refresh real-time weather -->
+                Padding="18">
             <Border.GestureRecognizers>
                 <TapGestureRecognizer Command="{Binding RequestLocationAndRefreshCommand}" />
             </Border.GestureRecognizers>
 
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" VerticalOptions="Center">
-                
-                <!-- Left Column: Details -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14" VerticalOptions="Center">
                 <VerticalStackLayout Grid.Column="0" Spacing="4" VerticalOptions="Center">
-                    <!-- Location Line -->
+                    <Label Text="{Binding LocationName}"
+                           TextColor="#5D7377"
+                           FontSize="12" />
+
                     <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                        <Label Text="{Binding LocationName}"
-                               TextColor="#64748B"
-                               FontSize="14" />
-                        
-                        <!-- Location Arrow Vector -->
-                        <Path Data="M12 2L4.5 20.29L5.21 21L12 18L18.79 21L19.5 20.29L12 2Z"
-                              Fill="#64748B"
-                              WidthRequest="12"
-                              HeightRequest="12"
-                              Aspect="Uniform"
-                              VerticalOptions="Center">
-                            <Path.RenderTransform>
-                                <RotateTransform Angle="45" />
-                            </Path.RenderTransform>
-                        </Path>
+                        <Label Text="{Binding TemperatureDisplay}"
+                               TextColor="#17363D"
+                               FontSize="22"
+                               FontFamily="OpenSansSemibold" />
+                        <Label Text="·" TextColor="#5D7377" FontSize="20" />
+                        <Label Text="{Binding ConditionDescription}"
+                               TextColor="#17363D"
+                               FontSize="17"
+                               FontFamily="OpenSansSemibold"
+                               LineBreakMode="TailTruncation" />
                     </HorizontalStackLayout>
 
-                    <!-- Temperature -->
-                    <Label Text="{Binding TemperatureDisplay}"
-                           TextColor="#0F172A"
-                           FontSize="36"
-                           FontAttributes="Bold"
-                           Margin="0,4,0,4" />
-
-                    <!-- Weather Description -->
-                    <Label Text="{Binding ConditionDescription}"
-                           TextColor="#0F172A"
-                           FontSize="15"
-                           FontAttributes="Bold" />
-
-                    <!-- Weather Summary -->
                     <Label Text="{Binding ConditionSummary}"
-                           TextColor="#64748B"
-                           FontSize="13"
+                           TextColor="#5D7377"
+                           FontSize="12"
                            LineBreakMode="WordWrap" />
                 </VerticalStackLayout>
 
-                <!-- Right Column: Outline Rain Cloud Vector Icon -->
-                <Path Grid.Column="1"
-                      Data="M19.35,10.04C18.67,6.59 15.64,4 12,4C9.11,4 6.6,5.64 5.35,8.04C2.34,8.36 0,10.91 0,14A6,6 0 0,0 6,20H19A5,5 0 0,0 24,15C24,12.36 21.95,10.22 19.35,10.04Z"
-                      Fill="Transparent"
-                      Stroke="#CBD5E1"
-                      StrokeThickness="3"
-                      WidthRequest="72"
-                      HeightRequest="72"
-                      Aspect="Uniform"
-                      HorizontalOptions="Center"
-                      VerticalOptions="Center" />
+                <Border Grid.Column="1"
+                        BackgroundColor="#E5F3F0"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 14"
+                        WidthRequest="48"
+                        HeightRequest="48"
+                        VerticalOptions="Center">
+                    <Path Data="M19.35,10.04C18.67,6.59 15.64,4 12,4C9.11,4 6.6,5.64 5.35,8.04C2.34,8.36 0,10.91 0,14A6,6 0 0,0 6,20H19A5,5 0 0,0 24,15C24,12.36 21.95,10.22 19.35,10.04Z"
+                          Fill="#00848E"
+                          WidthRequest="26"
+                          HeightRequest="26"
+                          Aspect="Uniform"
+                          HorizontalOptions="Center"
+                          VerticalOptions="Center" />
+                </Border>
             </Grid>
+        </Border>
+
+        <!-- Amber Weather Callout -->
+        <Border BackgroundColor="#FFF1D3" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="14,12">
+            <VerticalStackLayout Spacing="2">
+                <Label Text="Monitor local weather advisories" TextColor="#7A4A00" FontSize="13" FontFamily="OpenSansSemibold" />
+                <Label Text="Tap the weather card above to refresh live conditions and prepare your emergency kit." TextColor="#7A4A00" FontSize="12" LineBreakMode="WordWrap" />
+            </VerticalStackLayout>
         </Border>
     </VerticalStackLayout>
 </ContentView>

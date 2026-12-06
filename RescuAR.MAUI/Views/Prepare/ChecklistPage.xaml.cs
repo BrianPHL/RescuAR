@@ -13,5 +13,15 @@ namespace RescuAR.App.Views.Prepare
             InitializeComponent();
             BindingContext = ViewModel;
         }
+
+        protected override bool OnBackButtonPressed()
+        {
+            if (ViewModel.IsAddModalVisible)
+            {
+                ViewModel.CloseAddModalCommand.Execute(null);
+                return true;
+            }
+            return base.OnBackButtonPressed();
+        }
     }
 }

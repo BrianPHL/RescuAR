@@ -67,9 +67,25 @@ public partial class EvacuationCenterItem : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsWithin5Km))]
+    [NotifyPropertyChangedFor(nameof(ShortDistanceDisplay))]
+    [NotifyPropertyChangedFor(nameof(EstimatedWalkDisplay))]
+    [NotifyPropertyChangedFor(nameof(CompactDistanceLinkText))]
     private double _distanceKm;
 
     public bool IsWithin5Km => DistanceKm > 0 && DistanceKm <= 5.0;
+
+    public string ShortDistanceDisplay =>
+        DistanceKm <= 0 ? "—"
+        : DistanceKm < 1.0 ? $"{Math.Round(DistanceKm * 1000):0} m"
+        : $"{DistanceKm:0.1} km";
+
+    public string EstimatedWalkDisplay =>
+        DistanceKm <= 0 ? "—"
+        : $"{Math.Max(1, (int)Math.Round(DistanceKm * 1000.0 / 75.0))} min";
+
+    public string CompactDistanceLinkText =>
+        DistanceKm > 0 ? $"{ShortDistanceDisplay} away · View center details"
+        : "View center details";
 
     [ObservableProperty]
     private string _detailedDistanceString = string.Empty;
@@ -82,6 +98,7 @@ public partial class EvacuationCenterItem : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFacilityImage))]
+    [NotifyPropertyChangedFor(nameof(HasNoFacilityImage))]
     private string _facilityImageUrl = string.Empty;
 
     [ObservableProperty]
@@ -125,10 +142,11 @@ public partial class EvacuationCenterItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(BookmarkStroke))]
     private bool _isBookmarked;
 
-    public string BookmarkFill => IsBookmarked ? "#007E8A" : "Transparent";
-    public string BookmarkStroke => IsBookmarked ? "#007E8A" : "#0F172A";
+    public string BookmarkFill => IsBookmarked ? "#00747D" : "Transparent";
+    public string BookmarkStroke => IsBookmarked ? "#00747D" : "#17363D";
 
     public bool HasFacilityImage => !string.IsNullOrWhiteSpace(FacilityImageUrl);
+    public bool HasNoFacilityImage => !HasFacilityImage;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusPillBg))]
@@ -138,23 +156,23 @@ public partial class EvacuationCenterItem : ObservableObject
 
     public string StatusPillBg => Status switch
     {
-        "Open" => "#DCFCE7",
-        "Full" => "#FEE2E2",
-        _ => "#EFF6FF"
+        "Open" => "#E1F2E9",
+        "Full" => "#FEECEE",
+        _ => "#FFF1D3"
     };
 
     public string StatusPillText => Status switch
     {
-        "Open" => "#16A34A",
-        "Full" => "#DC2626",
-        _ => "#2563EB"
+        "Open" => "#17683F",
+        "Full" => "#A32830",
+        _ => "#7A4A00"
     };
 
     public string StatusLabel => Status switch
     {
-        "Open" => "Open / Operational",
-        "Full" => "Full Capacity",
-        _ => "Standby / Ready"
+        "Open" => "Open · Available",
+        "Full" => "Full capacity",
+        _ => "Standby · Availability not confirmed"
     };
 
     public string ClassificationColor => Classification switch
@@ -268,6 +286,12 @@ public partial class EvacuationCenterInfoViewModel : ObservableObject
     private bool _isRefreshing;
 
     [ObservableProperty]
+    private bool _hasNoResults;
+
+    [ObservableProperty]
+    private string _topBarTitle = "Explore safe zones";
+
+    [ObservableProperty]
     private DateTimeOffset? _lastSuccessfulUpdate;
 
     private bool _isConnectivitySubscribed;
@@ -282,16 +306,20 @@ public partial class EvacuationCenterInfoViewModel : ObservableObject
     [RelayCommand]
     private async Task BackAsync()
     {
-        if (Shell.Current != null)
+        if (_isNavigating || Shell.Current == null) return;
+        _isNavigating = true;
+        try
         {
-            try
-            {
-                await Shell.Current.GoToAsync("..");
-            }
-            catch
-            {
-                await Shell.Current.GoToAsync("//Home");
-            }
+            await Shell.Current.GoToAsync("..");
+        }
+        catch
+        {
+            try { await Shell.Current.GoToAsync("//Home"); } catch { }
+        }
+        finally
+        {
+            await Task.Delay(180);
+            _isNavigating = false;
         }
     }
 
@@ -363,12 +391,30 @@ public partial class EvacuationCenterInfoViewModel : ObservableObject
         ApplyFilterAndSorting();
     }
 
+    private System.Threading.CancellationTokenSource? _searchDebounceCts;
+    private bool _isNavigating;
+
     [ObservableProperty]
     private string _searchText = string.Empty;
 
     partial void OnSearchTextChanged(string value)
     {
-        ApplyFilterAndSorting();
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        var cts = new System.Threading.CancellationTokenSource();
+        _searchDebounceCts = cts;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(140, cts.Token);
+                if (!cts.IsCancellationRequested)
+                {
+                    ApplyFilterAndSorting();
+                }
+            }
+            catch (TaskCanceledException) { }
+        });
     }
 
     private static List<EvacuationCenterItem> GetOfficialMarikinaCenters()
@@ -985,12 +1031,49 @@ public partial class EvacuationCenterInfoViewModel : ObservableObject
 
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            EvacuationCenters.Clear();
-            foreach (var item in sortedList)
+            // Avoid tearing down and recreating the entire CollectionView when the visible order did not change
+            bool sameOrder = EvacuationCenters.Count == sortedList.Count;
+            if (sameOrder)
             {
-                EvacuationCenters.Add(item);
+                for (int i = 0; i < sortedList.Count; i++)
+                {
+                    if (!ReferenceEquals(EvacuationCenters[i], sortedList[i]))
+                    {
+                        sameOrder = false;
+                        break;
+                    }
+                }
             }
+
+            if (!sameOrder)
+            {
+                EvacuationCenters.Clear();
+                foreach (var item in sortedList)
+                {
+                    EvacuationCenters.Add(item);
+                }
+            }
+
+            HasNoResults = sortedList.Count == 0;
+            TopBarTitle = HasNoResults ? "Find a center" : "Explore safe zones";
         });
+    }
+
+    [RelayCommand]
+    private void ClearSearch()
+    {
+        SearchText = string.Empty;
+        SelectedCategoryDropdown = "All Shelters";
+    }
+
+    [RelayCommand]
+    private async Task OpenEmergencyHotlinesAsync()
+    {
+        if (Shell.Current != null)
+        {
+            CloseDetailsPopup();
+            await Shell.Current.GoToAsync("HotlineDirectoryPage");
+        }
     }
 
     [RelayCommand]
@@ -1006,7 +1089,7 @@ public partial class EvacuationCenterInfoViewModel : ObservableObject
         {
             if (Shell.Current != null)
             {
-                await Shell.Current.GoToAsync("Prepare/PASS");
+                await Shell.Current.GoToAsync("PASSPage");
             }
         }
         catch

@@ -134,7 +134,7 @@ internal static class CircleChatChecks
 
         var resolver = new Supabase.Postgrest.PostgrestContractResolver(); resolver.SetState(true, false, false);
         var json = JObject.Parse(JsonConvert.SerializeObject(CircleChatWriteRow.From(original), new JsonSerializerSettings { ContractResolver = resolver }));
-        check((string?)json["id"] == original.Id && (string?)json["user_id"] == original.UserId && (string?)json["circle_id"] == original.CircleId,
+        check((string?)json["id"] == original.Id && (string?)json["sender_id"] == original.UserId && (string?)json["circle_id"] == original.CircleId,
             "the actual Postgrest insert serializer includes the stable client message ID and ownership fields");
         check(json["LocalMedia"] is null && json["Delivery"] is null && json["Error"] is null, "local paths and delivery bookkeeping are never serialized as server columns");
         await Files(check);

@@ -6,129 +6,108 @@
     x:Class="RescuAR.App.Views.Profile.HelpCenterPage"
     x:DataType="vm:HelpCenterViewModel"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    Shell.TabBarIsVisible="False"
+    BackgroundColor="#F4F8F7">
 
     <Grid RowDefinitions="Auto,*">
-        <!-- Top Custom Header Bar (Uniform RescuAR Primary Teal Brand Palette) -->
-        <Border Grid.Row="0"
-                BackgroundColor="#0A8491"
-                HeightRequest="56"
-                StrokeThickness="0"
-                Padding="16,0"
-                ZIndex="10"
-                Shadow="{Shadow Brush=Black, Offset='0,2', Radius=6, Opacity=0.15}">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
-                <!-- Back Button Pill -->
-                <Border Grid.Column="0"
-                        BackgroundColor="#065F69"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10"
-                        WidthRequest="36"
-                        HeightRequest="36"
-                        VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding BackCommand}" />
-                    </Border.GestureRecognizers>
-                    <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="16"
-                          HeightRequest="16"
-                          Aspect="Uniform"
-                          HorizontalOptions="Center"
-                          VerticalOptions="Center" />
-                </Border>
 
-                <!-- Page Title -->
-                <Label Grid.Column="1"
-                       Text="Help Center"
-                       TextColor="#FFFFFF"
-                       FontSize="18"
-                       FontAttributes="Bold"
-                       HorizontalOptions="Center"
-                       VerticalOptions="Center"
-                       LineBreakMode="TailTruncation"
-                       MaxLines="1" />
-
-                <!-- Spacer -->
-                <BoxView Grid.Column="2" WidthRequest="36" HeightRequest="36" Color="Transparent" />
+        <!-- White Top App Bar (Figma 07 / Help center) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding BackCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
+                    <Label Grid.Column="1" Text="Help center" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
             </Grid>
         </Border>
 
         <!-- Main Scrollable Content -->
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Spacing="20" Padding="20,5,20,30">
-                <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="#64748B" />
-                <!-- Breadcrumb & Title -->
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Spacing="16" Padding="20,16,20,32">
+
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="Profile/" FontSize="14" TextColor="#64748B" />
-                    <Label Text="Help Center" FontSize="30" FontAttributes="Bold" TextColor="#0F172A" />
-                    <Label Text="Frequently asked questions and technical guidance for disaster navigation." FontSize="13" TextColor="#64748B" />
+                    <Label Text="How can we help?" FontSize="27" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                    <Label Text="Short answers with a clear next step." FontSize="15" TextColor="#5D7377" />
                 </VerticalStackLayout>
 
-                <!-- Search Bar -->
-                <Border StrokeShape="RoundRectangle 12" Stroke="#E2E8F0" BackgroundColor="White" Padding="14,0" HeightRequest="48">
-                    <Grid ColumnDefinitions="Auto,*">
-                        <Path Grid.Column="0"
-                              Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5Z"
-                              Fill="#64748B"
-                              Aspect="Uniform"
-                              WidthRequest="18"
-                              HeightRequest="18"
-                              VerticalOptions="Center"
-                              Margin="0,0,10,0" />
-                        <Entry Grid.Column="1" Text="{Binding SearchText}" Placeholder="Search topics or questions..." TextColor="#0F172A" PlaceholderColor="#94A3B8" VerticalOptions="Center" />
-                    </Grid>
+                <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="#00747D" />
+
+                <!-- Search Help Field -->
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Search help" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                    <Border StrokeShape="RoundRectangle 12" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#FFFFFF" Padding="14,0" HeightRequest="48">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Path Grid.Column="0"
+                                  Data="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5Z"
+                                  Fill="#5D7377"
+                                  Aspect="Uniform"
+                                  WidthRequest="18"
+                                  HeightRequest="18"
+                                  VerticalOptions="Center"
+                                  Margin="0,0,10,0" />
+                            <Entry Grid.Column="1" Text="{Binding SearchText}" Placeholder="Search a topic" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- Grouped FAQ Card List -->
+                <Border StrokeShape="RoundRectangle 16" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#FFFFFF">
+                    <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding FilteredFaqs}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:HelpFaqItem">
+                                <VerticalStackLayout Spacing="0">
+                                    <VerticalStackLayout Padding="16,14" Spacing="10">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <Grid.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding ToggleExpandCommand}" />
+                                            </Grid.GestureRecognizers>
+
+                                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                                <Label Text="{Binding Question}" FontSize="15" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                                                <Label Text="{Binding Category}" FontSize="13" TextColor="#5D7377" />
+                                            </VerticalStackLayout>
+
+                                            <Label Grid.Column="1" Text="{Binding ArrowIcon}" FontSize="14" TextColor="#5D7377" VerticalOptions="Center" />
+                                        </Grid>
+
+                                        <VerticalStackLayout IsVisible="{Binding IsExpanded}" Spacing="8">
+                                            <BoxView HeightRequest="1" Color="#DFEAE7" />
+                                            <Label Text="{Binding Answer}" FontSize="14" TextColor="#17363D" LineHeight="1.35" />
+                                        </VerticalStackLayout>
+                                    </VerticalStackLayout>
+                                    <BoxView HeightRequest="1" Color="#DFEAE7" />
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                 </Border>
 
-                <!-- FAQ Accordion List -->
-                <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding FilteredFaqs}">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="vm:HelpFaqItem">
-                            <Border Margin="0,4" StrokeShape="RoundRectangle 14" Stroke="#E2E8F0" StrokeThickness="1" BackgroundColor="White" Padding="16">
-                                <VerticalStackLayout Spacing="10">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <Grid.GestureRecognizers>
-                                            <TapGestureRecognizer Command="{Binding ToggleExpandCommand}" />
-                                        </Grid.GestureRecognizers>
-
-                                        <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                            <Label Text="{Binding Category}" FontSize="11" FontAttributes="Bold" TextColor="#0A8491" TextTransform="Uppercase" />
-                                            <Label Text="{Binding Question}" FontSize="15" FontAttributes="Bold" TextColor="#0F172A" />
-                                        </VerticalStackLayout>
-
-                                        <Label Grid.Column="1" Text="{Binding ArrowIcon}" FontSize="14" TextColor="#64748B" VerticalOptions="Center" Margin="8,0,0,0" />
-                                    </Grid>
-
-                                    <!-- Expandable Answer -->
-                                    <VerticalStackLayout IsVisible="{Binding IsExpanded}" Spacing="6" Margin="0,6,0,0">
-                                        <BoxView HeightRequest="1" Color="#F1F5F9" />
-                                        <Label Text="{Binding Answer}" FontSize="13" TextColor="#334155" LineHeight="1.3" />
-                                    </VerticalStackLayout>
-                                </VerticalStackLayout>
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
-
-                <!-- Need More Help Banner -->
-                <Border StrokeShape="RoundRectangle 16" Stroke="#0A8491" BackgroundColor="#E6F4F5" Padding="18" Margin="0,10,0,0">
+                <!-- Emergency Assistance Action Card -->
+                <Border StrokeShape="RoundRectangle 16" Stroke="#DFEAE7" StrokeThickness="1" BackgroundColor="#E5F3F0" Padding="18">
                     <VerticalStackLayout Spacing="12">
-                        <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
-                            <Path Data="M12 2C8.13 2 5 5.13 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.87-3.13-7-7-7zm-3 18c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1z"
-                                  Fill="#0A8491"
-                                  Aspect="Uniform"
-                                  WidthRequest="20"
-                                  HeightRequest="20"
-                                  VerticalOptions="Center" />
-                            <Label Text="Still Need Assistance?" FontAttributes="Bold" FontSize="16" TextColor="#0F172A" VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-                        <Label Text="Open the existing Hotlines directory and choose the appropriate listed contact." FontSize="13" TextColor="#334155" />
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Emergency assistance" FontFamily="OpenSansSemibold" FontSize="16" TextColor="#17363D" />
+                            <Label Text="Open the local emergency contact directory to reach rescue, medical or barangay services." FontSize="13" TextColor="#5D7377" LineHeight="1.35" />
+                        </VerticalStackLayout>
 
-                        <Button Text="Open Hotlines" FontSize="13" FontAttributes="Bold" TextColor="White"
-                                BackgroundColor="#0A8491" CornerRadius="10" HeightRequest="44"
+                        <Button Text="Open emergency hotlines"
+                                FontSize="15"
+                                FontFamily="OpenSansSemibold"
+                                TextColor="#FFFFFF"
+                                BackgroundColor="#00747D"
+                                CornerRadius="16"
+                                HeightRequest="50"
                                 Command="{Binding OpenHotlinesCommand}" />
                     </VerticalStackLayout>
                 </Border>
+
             </VerticalStackLayout>
         </ScrollView>
     </Grid>

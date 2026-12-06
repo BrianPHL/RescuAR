@@ -5,86 +5,67 @@
     xmlns:vm="clr-namespace:RescuAR.App.ViewModels.Authentication"
     x:DataType="vm:RegistrationSuccessViewModel"
     x:Class="RescuAR.App.Views.Authentication.RegistrationSuccessPage"
-    BackgroundColor="#F7F7F7">
+    Shell.NavBarIsVisible="False"
+    NavigationPage.HasNavigationBar="False"
+    BackgroundColor="#F4F8F7">
 
     <Grid RowDefinitions="Auto, *, Auto">
 
-        <!-- Header Bar -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto, *, Auto" HeightRequest="60" BackgroundColor="#EAEAEA" Padding="16, 0">
-            <!-- Centered Title -->
-            <Label Grid.Column="1"
-                   Text="RescuAR"
-                   FontFamily="OpenSansSemibold"
-                   FontSize="18"
-                   TextColor="#1E1E1E"
-                   HorizontalOptions="Center"
-                   VerticalOptions="Center" />
-        </Grid>
+        <!-- White Top App Bar (Figma 01 / Profile ready) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Label Text="Profile ready" FontFamily="OpenSansSemibold" FontSize="16" TextColor="#17363D" HorizontalOptions="Center" VerticalOptions="Center" />
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
+            </Grid>
+        </Border>
 
         <!-- Success Content -->
-        <VerticalStackLayout Grid.Row="1" 
-                             VerticalOptions="Center" 
-                             HorizontalOptions="Center" 
-                             Spacing="24"
-                             Padding="24">
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Padding="20,24,20,24" Spacing="16">
 
-            <!-- Circular Checkmark (Pure XAML) -->
-            <Grid WidthRequest="130" 
-                  HeightRequest="130" 
-                  HorizontalOptions="Center"
-                  VerticalOptions="Center">
-                <Ellipse Fill="Transparent" 
-                         Stroke="#00848E" 
-                         StrokeThickness="6" 
-                         WidthRequest="120" 
-                         HeightRequest="120" 
-                         HorizontalOptions="Center"
-                         VerticalOptions="Center" />
-                <Path Data="M 38,62 L 53,77 L 82,45" 
-                      Stroke="#00848E" 
-                      StrokeThickness="7" 
-                      StrokeLineCap="Round" 
-                      StrokeLineJoin="Round" 
-                      HorizontalOptions="Center" 
-                      VerticalOptions="Center" />
-            </Grid>
+                <!-- Mint Checkmark Hero Box -->
+                <Border BackgroundColor="#E5F3F0" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 20" HeightRequest="210">
+                    <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 36" WidthRequest="72" HeightRequest="72" HorizontalOptions="Center" VerticalOptions="Center">
+                        <Path Data="M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2M11,16.5L18,9.5L16.59,8.09L11,13.67L7.91,10.59L6.5,12L11,16.5Z"
+                              Fill="#00848E" WidthRequest="34" HeightRequest="34" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
+                </Border>
 
-            <!-- Success Text -->
-            <Label Text="Success!"
-                   FontSize="32"
-                   FontFamily="OpenSansSemibold"
-                   TextColor="#00848E"
-                   HorizontalOptions="Center" />
+                <VerticalStackLayout Spacing="6" Margin="0,4,0,0">
+                    <Label Text="You're ready to begin"
+                           FontSize="27"
+                           FontFamily="OpenSansSemibold"
+                           TextColor="#17363D" />
 
-            <!-- Description -->
-            <Label Text="You may now proceed to sign into your newly created account."
-                   FontSize="14"
-                   FontFamily="OpenSansRegular"
-                   TextColor="#5A5A5A"
-                   HorizontalTextAlignment="Center"
-                   LineBreakMode="WordWrap"
-                   MaximumWidthRequest="280"
-                   HorizontalOptions="Center" />
+                    <Label Text="Your account is ready. You can now sign in and start preparing your emergency kit and contacts."
+                           FontSize="15"
+                           FontFamily="OpenSansRegular"
+                           TextColor="#5D7377"
+                           LineBreakMode="WordWrap"
+                           LineHeight="1.35" />
+                </VerticalStackLayout>
 
-        </VerticalStackLayout>
+                <!-- Good Next Step Card -->
+                <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="A good next step" FontSize="15" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                        <Label Text="Add an emergency contact and review your preparedness kit after signing in." FontSize="13" TextColor="#5D7377" LineHeight="1.35" />
+                    </VerticalStackLayout>
+                </Border>
 
-        <!-- Bottom Action & Version -->
-        <VerticalStackLayout Grid.Row="2" Spacing="16" Margin="0, 0, 0, 16">
-            <Button Text="Continue >"
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- Bottom Action -->
+        <VerticalStackLayout Grid.Row="2" Spacing="10" Padding="20,12,20,24">
+            <Button Text="Continue to sign in"
                     Command="{Binding ContinueCommand}"
-                    TextColor="White"
-                    BackgroundColor="#00848E"
-                    CornerRadius="8"
-                    HeightRequest="50"
+                    TextColor="#FFFFFF"
+                    BackgroundColor="#00747D"
+                    CornerRadius="16"
+                    HeightRequest="52"
                     FontFamily="OpenSansSemibold"
-                    FontSize="15"
-                    Margin="24, 0" />
-
-            <Label Text="v0.0.1s"
-                   FontSize="12"
-                   FontFamily="OpenSansRegular"
-                   TextColor="#A0A0A0"
-                   HorizontalOptions="Center" />
+                    FontSize="15" />
         </VerticalStackLayout>
 
     </Grid>

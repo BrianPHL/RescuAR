@@ -12,10 +12,10 @@
     xmlns:profile="clr-namespace:RescuAR.App.Views.Profile"
 
     Shell.FlyoutBehavior="Disabled"
-    Shell.TabBarBackgroundColor="White"
-    Shell.TabBarForegroundColor="#0A8491"
-    Shell.TabBarTitleColor="#0A8491"
-    Shell.TabBarUnselectedColor="#7F7F7F">
+    Shell.TabBarBackgroundColor="#FFFFFF"
+    Shell.TabBarForegroundColor="#00747D"
+    Shell.TabBarTitleColor="#00747D"
+    Shell.TabBarUnselectedColor="#5D7377">
 
     <TabBar>
 

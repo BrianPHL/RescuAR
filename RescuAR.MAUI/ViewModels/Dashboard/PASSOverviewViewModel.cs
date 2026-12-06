@@ -27,7 +27,7 @@ public partial class PASSOverviewViewModel : ObservableObject
     private string _buttonText = "Take Assessment";
 
     [ObservableProperty]
-    private string _moduleRoute = "Prepare/PASS";
+    private string _moduleRoute = "PASSPage";
 
     [ObservableProperty]
     private string _moduleName = "Preparation Assessment";
@@ -77,7 +77,7 @@ public partial class PASSOverviewViewModel : ObservableObject
                     await Shell.Current.Navigation.PushAsync(new Views.Prepare.PASSPage());
                     return;
                 }
-                await Shell.Current.GoToAsync("Prepare/PASS");
+                await Shell.Current.GoToAsync("PASSPage");
             }
             catch (Exception ex)
             {

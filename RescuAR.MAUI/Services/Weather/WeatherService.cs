@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
@@ -91,7 +92,7 @@ public class WeatherService : IWeatherService
 
         try
         {
-            var url = $"https://api.open-meteo.com/v1/forecast?latitude={latitude:F4}&longitude={longitude:F4}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto";
+            var url = $"https://api.open-meteo.com/v1/forecast?latitude={latitude:F4}&longitude={longitude:F4}&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto";
             var response = await _httpClient.GetAsync(url);
             if (response.IsSuccessStatusCode)
             {
@@ -105,6 +106,13 @@ public class WeatherService : IWeatherService
                     double maxTemp = temp + 3.0;
                     double minTemp = temp - 4.0;
 
+                    DateTime currentLocalTime = DateTime.Now;
+                    if (current.TryGetProperty("time", out var timeProp) &&
+                        DateTime.TryParse(timeProp.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedCurrent))
+                    {
+                        currentLocalTime = parsedCurrent;
+                    }
+
                     if (root.TryGetProperty("daily", out var daily))
                     {
                         if (daily.TryGetProperty("temperature_2m_max", out var maxArr) && maxArr.GetArrayLength() > 0)
@@ -113,7 +121,45 @@ public class WeatherService : IWeatherService
                             minTemp = minArr[0].GetDouble();
                     }
 
-                    return CreateWeatherData(temp, maxTemp, minTemp, code, locationName);
+                    var weatherData = CreateWeatherData(temp, maxTemp, minTemp, code, locationName);
+                    weatherData.FetchedAt = DateTime.Now;
+
+                    if (root.TryGetProperty("hourly", out var hourly) &&
+                        hourly.TryGetProperty("time", out var hTimes) &&
+                        hourly.TryGetProperty("temperature_2m", out var hTemps) &&
+                        hourly.TryGetProperty("weather_code", out var hCodes))
+                    {
+                        int count = Math.Min(hTimes.GetArrayLength(), Math.Min(hTemps.GetArrayLength(), hCodes.GetArrayLength()));
+                        int startIndex = 0;
+                        var nextHourFloor = new DateTime(currentLocalTime.Year, currentLocalTime.Month, currentLocalTime.Day, currentLocalTime.Hour, 0, 0).AddHours(1);
+
+                        for (int i = 0; i < count; i++)
+                        {
+                            if (DateTime.TryParse(hTimes[i].GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var slotDt) && slotDt >= nextHourFloor)
+                            {
+                                startIndex = i;
+                                break;
+                            }
+                        }
+
+                        for (int i = startIndex; i < count && weatherData.HourlyForecast.Count < 6; i++)
+                        {
+                            if (DateTime.TryParse(hTimes[i].GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var slotDt))
+                            {
+                                double slotTemp = Math.Round(hTemps[i].GetDouble());
+                                int slotCode = hCodes[i].GetInt32();
+                                weatherData.HourlyForecast.Add(new HourlyForecastPoint
+                                {
+                                    TimeLabel = slotDt.ToString("h tt", CultureInfo.InvariantCulture).ToUpperInvariant(),
+                                    ShortCondition = MapShortCondition(slotCode),
+                                    TemperatureCelsius = slotTemp,
+                                    WeatherCode = slotCode
+                                });
+                            }
+                        }
+                    }
+
+                    return weatherData;
                 }
             }
         }
@@ -177,5 +223,15 @@ public class WeatherService : IWeatherService
         }
 
         return data;
+    }
+
+    private static string MapShortCondition(int code)
+    {
+        if (code >= 95) return "Storm";
+        if (code >= 60 || code == 80 || code == 81 || code == 82) return "Rain";
+        if (code >= 51 && code <= 55) return "Drizzle";
+        if (code >= 45 && code <= 48) return "Fog";
+        if (code >= 1 && code <= 3) return "Cloudy";
+        return "Clear";
     }
 }

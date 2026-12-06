@@ -14,6 +14,9 @@ namespace RescuAR.App.Views.Prepare
     {
         public EvacuationCenterInfoViewModel ViewModel { get; }
 
+        private string? _lastPopupMapCenterId;
+        private string? _lastEnlargedMapCenterId;
+
         public EvacuationCenterInfoPage()
         {
             ViewModel = new EvacuationCenterInfoViewModel();
@@ -24,21 +27,48 @@ namespace RescuAR.App.Views.Prepare
             {
                 vm.PropertyChanged += (s, e) =>
                 {
-                    if (e.PropertyName == nameof(EvacuationCenterInfoViewModel.SelectedCenter) ||
-                        e.PropertyName == nameof(EvacuationCenterInfoViewModel.LocationStatusDescription))
+                    if (e.PropertyName == nameof(EvacuationCenterInfoViewModel.IsDetailsPopupVisible) ||
+                        e.PropertyName == nameof(EvacuationCenterInfoViewModel.SelectedCenter))
                     {
-                        if (vm.SelectedCenter != null)
+                        if (vm.IsDetailsPopupVisible && vm.SelectedCenter != null)
                         {
-                            // Initialize both preview and enlarged maps with user and evacuation center pins
-                            PopupMapControl.Map = CreateRouteMap(vm.SelectedCenter);
-                            EnlargedMapControl.Map = CreateRouteMap(vm.SelectedCenter);
+                            var center = vm.SelectedCenter;
+                            string key = $"{center.Id}:{center.Name}:{center.Latitude:F5}:{center.Longitude:F5}";
+                            if (_lastPopupMapCenterId != key)
+                            {
+                                _lastPopupMapCenterId = key;
+                                // Defer Mapsui initialization to next UI frame so details page paints instantaneously
+                                Dispatcher.Dispatch(() =>
+                                {
+                                    if (vm.IsDetailsPopupVisible && vm.SelectedCenter == center)
+                                    {
+                                        PopupMapControl.Map = CreateRouteMap(center);
+                                    }
+                                });
+                            }
+                        }
+                        else if (!vm.IsDetailsPopupVisible)
+                        {
+                            // Keep existing Mapsui instances cached (MapControl.Map is non-nullable)
                         }
                     }
                     else if (e.PropertyName == nameof(EvacuationCenterInfoViewModel.IsEnlargedMapVisible))
                     {
                         if (vm.IsEnlargedMapVisible && vm.SelectedCenter != null)
                         {
-                            EnlargedMapControl.Map = CreateRouteMap(vm.SelectedCenter);
+                            var center = vm.SelectedCenter;
+                            string key = $"{center.Id}:{center.Name}:{center.Latitude:F5}:{center.Longitude:F5}";
+                            if (_lastEnlargedMapCenterId != key)
+                            {
+                                _lastEnlargedMapCenterId = key;
+                                Dispatcher.Dispatch(() =>
+                                {
+                                    if (vm.IsEnlargedMapVisible && vm.SelectedCenter == center)
+                                    {
+                                        EnlargedMapControl.Map = CreateRouteMap(center);
+                                    }
+                                });
+                            }
                         }
                     }
                 };
@@ -55,6 +85,21 @@ namespace RescuAR.App.Views.Prepare
         {
             base.OnDisappearing();
             ViewModel.OnDisappearing();
+        }
+
+        protected override bool OnBackButtonPressed()
+        {
+            if (ViewModel.IsEnlargedMapVisible)
+            {
+                ViewModel.CloseEnlargedMapCommand.Execute(null);
+                return true;
+            }
+            if (ViewModel.IsDetailsPopupVisible)
+            {
+                ViewModel.CloseDetailsPopupCommand.Execute(null);
+                return true;
+            }
+            return base.OnBackButtonPressed();
         }
 
         private Mapsui.Map CreateRouteMap(EvacuationCenterItem center)

@@ -5,207 +5,272 @@
     xmlns:vm="clr-namespace:RescuAR.App.ViewModels.Prepare"
     x:Class="RescuAR.App.Views.Prepare.PASSPage"
     x:DataType="vm:PASSViewModel"
-    Title="Preparation Assessment"
+    Title="Preparedness assessment"
     Shell.NavBarIsVisible="False"
-    BackgroundColor="#F8FAFC">
+    BackgroundColor="#F4F8F7">
 
     <ContentPage.BindingContext>
         <vm:PASSViewModel />
     </ContentPage.BindingContext>
 
-    <Grid RowDefinitions="Auto,*">
-        <!-- Top Custom Header Bar with Back Button and Title Banner (RescuAR Teal Brand Palette) -->
-        <Border Grid.Row="0"
-                BackgroundColor="#0A8491"
-                StrokeThickness="0"
-                Padding="16,11">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
-                <!-- Back Button Pill with Professional Triangle Back Arrow (same as Community Reports) -->
-                <Border Grid.Column="0"
-                        BackgroundColor="#065F69"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10"
-                        WidthRequest="36"
-                        HeightRequest="36"
-                        VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding BackCommand}" />
-                    </Border.GestureRecognizers>
-                    <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
-                          Fill="#FFFFFF"
-                          WidthRequest="16"
-                          HeightRequest="16"
-                          Aspect="Uniform"
-                          HorizontalOptions="Center"
-                          VerticalOptions="Center" />
-                </Border>
+    <Grid RowDefinitions="Auto,*,Auto">
 
-                <!-- Title Banner -->
-                <Label Grid.Column="1"
-                       Text="Preparation Assessment"
-                       TextColor="#FFFFFF"
-                       FontSize="18"
-                       FontAttributes="Bold"
-                       HorizontalOptions="Center"
-                       VerticalOptions="Center"
-                       LineBreakMode="TailTruncation"
-                       MaxLines="1" />
+        <!-- White Top App Bar (Figma 05 / Preparedness assessment) -->
+        <Border Grid.Row="0" BackgroundColor="#FFFFFF" StrokeThickness="0" HeightRequest="56">
+            <Grid RowDefinitions="*,1">
+                <Grid ColumnDefinitions="48,*,48" Padding="4,0" VerticalOptions="Center">
+                    <ContentView Grid.Column="0" WidthRequest="44" HeightRequest="44" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ContentView.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding BackCommand}" />
+                        </ContentView.GestureRecognizers>
+                        <Path Data="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"
+                              Fill="#17363D" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </ContentView>
 
-                <!-- Spacer to ensure title remains perfectly centered -->
-                <BoxView Grid.Column="2" WidthRequest="36" HeightRequest="36" Color="Transparent" />
+                    <Label Grid.Column="1"
+                           Text="Preparedness assessment"
+                           TextColor="#17363D"
+                           FontSize="16"
+                           FontFamily="OpenSansSemibold"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1" />
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="1" Color="#DFEAE7" />
             </Grid>
         </Border>
 
         <!-- Main Scrollable Content -->
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Padding="20" Spacing="24">
+        <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Padding="20,16,20,24" Spacing="16">
 
                 <!-- Header Section -->
-                <VerticalStackLayout Spacing="6">
-                    <Label Text="Home / Preparedness" TextColor="#64748B" FontSize="13" FontAttributes="Bold" />
-                    <Label Text="Preparation Assessment" TextColor="#0F172A" FontSize="28" FontAttributes="Bold" />
-                    <Label Text="Evaluate your emergency readiness with our interactive score system." TextColor="#475569" FontSize="14" />
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Know your readiness" TextColor="#17363D" FontSize="27" FontFamily="OpenSansSemibold" />
+                    <Label Text="Review your supplies, communication and evacuation familiarity." TextColor="#5D7377" FontSize="15" LineHeight="1.35" />
                 </VerticalStackLayout>
 
-                <!-- Hero Score Card -->
-                <Border BackgroundColor="#FFFFFF" StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 16">
-                    <VerticalStackLayout Padding="20" Spacing="16">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Label Text="Overall Preparedness" TextColor="#0F172A" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />
-                            <Border Grid.Column="1" BackgroundColor="{Binding StatusBadgeBg}" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="10,5">
-                                <Label Text="{Binding ScoreStatus}" TextColor="{Binding StatusColor}" FontSize="12" FontAttributes="Bold" />
+                <!-- Dark Teal Hero Score Card (Figma LATEST PASS ASSESSMENT) -->
+                <Border StrokeThickness="0" StrokeShape="RoundRectangle 20" Padding="20">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#084B52" Offset="0.0" />
+                            <GradientStop Color="#173B43" Offset="1.0" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <VerticalStackLayout Grid.Column="0" Spacing="4">
+                                <Label Text="LATEST PASS ASSESSMENT"
+                                       TextColor="#A7E3DC"
+                                       FontSize="11"
+                                       FontFamily="OpenSansSemibold"
+                                       CharacterSpacing="0.8" />
+                                <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                                    <Label Text="{Binding ScorePercentage, StringFormat='{0}%'}"
+                                           TextColor="#FFFFFF"
+                                           FontSize="38"
+                                           FontFamily="OpenSansSemibold"
+                                           VerticalOptions="Center" />
+                                    <Border BackgroundColor="#24FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,4" VerticalOptions="Center">
+                                        <Label Text="{Binding ScoreStatus}" TextColor="#FFFFFF" FontSize="12" FontFamily="OpenSansSemibold" />
+                                    </Border>
+                                </HorizontalStackLayout>
+                            </VerticalStackLayout>
+
+                            <Border Grid.Column="1" BackgroundColor="#1AFFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 14" WidthRequest="46" HeightRequest="46" VerticalOptions="Center">
+                                <Path Data="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9L10,17Z"
+                                      Fill="#FFFFFF" WidthRequest="22" HeightRequest="22" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                         </Grid>
 
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" VerticalOptions="Center">
-                            <Label Grid.Column="0" Text="{Binding ScorePercentage, StringFormat='{0}%'}" TextColor="#0A8491" FontSize="42" FontAttributes="Bold" VerticalOptions="Center" />
-                            <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
-                                <Label Text="Readiness Level" TextColor="#64748B" FontSize="12" />
-                                <ProgressBar Progress="{Binding ProgressValue}" ProgressColor="#0A8491" HeightRequest="10" />
-                            </VerticalStackLayout>
+                        <ProgressBar Progress="{Binding ProgressValue}" ProgressColor="#A7E3DC" BackgroundColor="#24FFFFFF" HeightRequest="6" />
+
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Grid.Column="0" Text="Your kit checklist is tracked separately." TextColor="#D1EFEA" FontSize="12" />
+                            <Label Grid.Column="1" Text="{Binding LastAssessedText}" TextColor="#A7E3DC" FontSize="11" />
                         </Grid>
-
-                        <Label Text="You have completed most recommended preparedness activities. Retake the quiz to update your score." TextColor="#334155" FontSize="13" LineBreakMode="WordWrap" />
-                        <Label Text="{Binding LastAssessedText}" TextColor="#94A3B8" FontSize="11" />
-
-                        <!-- Retake Button -->
-                        <Button Text="Take Interactive Assessment" TextColor="#FFFFFF" BackgroundColor="#0A8491" CornerRadius="12" HeightRequest="48" FontSize="14" FontAttributes="Bold"
-                                Command="{Binding StartAssessmentCommand}" Margin="0,4,0,0" />
                     </VerticalStackLayout>
                 </Border>
 
-        
-                <!-- Section: Assessment Breakdown Accordions -->
-                <VerticalStackLayout Spacing="14">
-                    <Label Text="Readiness Breakdown" TextColor="#0F172A" FontSize="18" FontAttributes="Bold" />
+                <!-- Section: What you'll review (Grouped White Card with Expandable Breakdown) -->
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="What you'll review" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" />
 
-                    <!-- Category 1: Emergency Supplies -->
-                    <Border StrokeShape="RoundRectangle 14" StrokeThickness="1" Stroke="#E2E8F0" BackgroundColor="#FFFFFF">
-                        <VerticalStackLayout>
-                            <Grid ColumnDefinitions="*,Auto" Padding="16" BackgroundColor="#FFFFFF">
-                                <Grid.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding ToggleEmergencySuppliesCommand}" />
-                                </Grid.GestureRecognizers>
-                                <Label Text="Emergency Supplies (85%)" TextColor="#0F172A" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />
-                                <Label Grid.Column="1" Text="[Collapse]" TextColor="#64748B" FontSize="12" VerticalOptions="Center" />
-                            </Grid>
-                            
-                            <VerticalStackLayout Padding="16,0,16,16" Spacing="10" IsVisible="{Binding IsEmergencySuppliesExpanded}">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                    <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#DCFCE7" StrokeThickness="0" VerticalOptions="Center">
-                                        <Label Text="Y" TextColor="#16A34A" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                    <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="0">
+
+                            <!-- Row 1: Essential supplies -->
+                            <VerticalStackLayout>
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="16,14" MinimumHeightRequest="68">
+                                    <Grid.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding ToggleEmergencySuppliesCommand}" />
+                                    </Grid.GestureRecognizers>
+                                    <Border Grid.Column="0" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
+                                        <Path Data="M20,6H16V4A2,2 0 0,0 14,2H10A2,2 0 0,0 8,4V6H4A2,2 0 0,0 2,8V19A2,2 0 0,0 4,21H20A2,2 0 0,0 22,19V8A2,2 0 0,0 20,6M10,4H14V6H10V4M13,15H15V13H13V11H11V13H9V15H11V17H13V15Z"
+                                              Fill="#00848E" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Border>
-                                    <Label Grid.Column="1" Text="Water Supply (3-day storage)" TextColor="#334155" FontSize="13" />
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                        <Label Text="Essential supplies" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                        <Label Text="How prepared your emergency kit is" TextColor="#5D7377" FontSize="13" />
+                                    </VerticalStackLayout>
+                                    <Path Grid.Column="2" Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" Fill="#5D7377" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center" />
                                 </Grid>
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                    <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#DCFCE7" StrokeThickness="0" VerticalOptions="Center">
-                                        <Label Text="Y" TextColor="#16A34A" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-                                    </Border>
-                                    <Label Grid.Column="1" Text="First Aid &amp; Medication Kit" TextColor="#334155" FontSize="13" />
-                                </Grid>
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                    <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#DCFCE7" StrokeThickness="0" VerticalOptions="Center">
-                                        <Label Text="Y" TextColor="#16A34A" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-                                    </Border>
-                                    <Label Grid.Column="1" Text="Flashlight &amp; Backup Power Bank" TextColor="#334155" FontSize="13" />
-                                </Grid>
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                    <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#FEE2E2" StrokeThickness="0" VerticalOptions="Center">
-                                        <Label Text="N" TextColor="#DC2626" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-                                    </Border>
-                                    <Label Grid.Column="1" Text="Portable Battery Radio missing" TextColor="#64748B" FontSize="13" />
-                                </Grid>
+
+                                <VerticalStackLayout Padding="64,0,16,14" Spacing="8" IsVisible="{Binding IsEmergencySuppliesExpanded}">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#E1F2E9" StrokeThickness="0" VerticalOptions="Center">
+                                            <Label Text="✓" TextColor="#17683F" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <Label Grid.Column="1" Text="Water supply (3-day storage)" TextColor="#17363D" FontSize="13" VerticalOptions="Center" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#E1F2E9" StrokeThickness="0" VerticalOptions="Center">
+                                            <Label Text="✓" TextColor="#17683F" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <Label Grid.Column="1" Text="First aid &amp; medication kit" TextColor="#17363D" FontSize="13" VerticalOptions="Center" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#E1F2E9" StrokeThickness="0" VerticalOptions="Center">
+                                            <Label Text="✓" TextColor="#17683F" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <Label Grid.Column="1" Text="Flashlight &amp; backup power bank" TextColor="#17363D" FontSize="13" VerticalOptions="Center" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#FEECEE" StrokeThickness="0" VerticalOptions="Center">
+                                            <Label Text="!" TextColor="#A32830" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <Label Grid.Column="1" Text="Portable battery radio still needed" TextColor="#5D7377" FontSize="13" VerticalOptions="Center" />
+                                    </Grid>
+                                </VerticalStackLayout>
                             </VerticalStackLayout>
-                        </VerticalStackLayout>
-                    </Border>
 
-                    <!-- Category 2: Evacuation Readiness -->
-                    <Border StrokeShape="RoundRectangle 14" StrokeThickness="1" Stroke="#E2E8F0" BackgroundColor="#FFFFFF">
-                        <VerticalStackLayout>
-                            <Grid ColumnDefinitions="*,Auto" Padding="16" BackgroundColor="#FFFFFF">
-                                <Grid.GestureRecognizers>
-                                    <TapGestureRecognizer Command="{Binding ToggleEvacuationReadinessCommand}" />
-                                </Grid.GestureRecognizers>
-                                <Label Text="Evacuation Readiness (60%)" TextColor="#0F172A" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />
-                                <Label Grid.Column="1" Text="[Collapse]" TextColor="#64748B" FontSize="12" VerticalOptions="Center" />
-                            </Grid>
+                            <BoxView HeightRequest="1" Color="#DFEAE7" />
 
-                            <VerticalStackLayout Padding="16,0,16,16" Spacing="10" IsVisible="{Binding IsEvacuationReadinessExpanded}">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                    <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#DCFCE7" StrokeThickness="0" VerticalOptions="Center">
-                                        <Label Text="Y" TextColor="#16A34A" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                            <!-- Row 2: Communication and contacts -->
+                            <VerticalStackLayout>
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="16,14" MinimumHeightRequest="68">
+                                    <Grid.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding ToggleEmergencyCommunicationCommand}" />
+                                    </Grid.GestureRecognizers>
+                                    <Border Grid.Column="0" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
+                                        <Path Data="M6.62,10.79C8.06,13.62 10.38,15.94 13.21,17.38L15.41,15.18C15.69,14.9 16.08,14.82 16.43,14.93C17.55,15.3 18.75,15.5 20,15.5A1,1 0 0,1 21,16.5V20A1,1 0 0,1 20,21C10.61,21 3,13.39 3,4A1,1 0 0,1 4,3H7.5A1,1 0 0,1 8.5,4C8.5,5.25 8.7,6.45 9.07,7.57C9.18,7.92 9.1,8.31 8.82,8.59L6.62,10.79Z"
+                                              Fill="#00848E" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Border>
-                                    <Label Grid.Column="1" Text="Nearest evacuation center identified" TextColor="#334155" FontSize="13" />
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                        <Label Text="Communication and contacts" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                        <Label Text="How you will reach trusted people" TextColor="#5D7377" FontSize="13" />
+                                    </VerticalStackLayout>
+                                    <Path Grid.Column="2" Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" Fill="#5D7377" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center" />
                                 </Grid>
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                    <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#DCFCE7" StrokeThickness="0" VerticalOptions="Center">
-                                        <Label Text="Y" TextColor="#16A34A" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-                                    </Border>
-                                    <Label Grid.Column="1" Text="Interactive OSM route mapped" TextColor="#334155" FontSize="13" />
-                                </Grid>
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                    <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#FEE2E2" StrokeThickness="0" VerticalOptions="Center">
-                                        <Label Text="N" TextColor="#DC2626" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
-                                    </Border>
-                                    <Label Grid.Column="1" Text="Family emergency meeting point undefined" TextColor="#64748B" FontSize="13" />
-                                </Grid>
+
+                                <VerticalStackLayout Padding="64,0,16,14" Spacing="8" IsVisible="{Binding IsEmergencyCommunicationExpanded}">
+                                    <Label Text="Confirm emergency contacts, Safety Circle members, and local DRRMO hotlines before an outage." TextColor="#5D7377" FontSize="13" LineHeight="1.3" />
+                                </VerticalStackLayout>
                             </VerticalStackLayout>
+
+                            <BoxView HeightRequest="1" Color="#DFEAE7" />
+
+                            <!-- Row 3: Evacuation familiarity -->
+                            <VerticalStackLayout>
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="16,14" MinimumHeightRequest="68">
+                                    <Grid.GestureRecognizers>
+                                        <TapGestureRecognizer Command="{Binding ToggleEvacuationReadinessCommand}" />
+                                    </Grid.GestureRecognizers>
+                                    <Border Grid.Column="0" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 12" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
+                                        <Path Data="M15,19L9,16.89V5L15,7.11M20.5,3C20.44,3 20.39,3 20.34,3L15,5.1L9,3L3.36,4.9C3.15,4.97 3,5.15 3,5.38V20.5A0.5,0.5 0 0,0 3.5,21C3.55,21 3.61,21 3.66,20.97L9,18.9L15,21L20.64,19.1C20.85,19 21,18.85 21,18.62V3.5A0.5,0.5 0 0,0 20.5,3Z"
+                                              Fill="#00848E" WidthRequest="18" HeightRequest="18" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                        <Label Text="Evacuation familiarity" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                        <Label Text="Your center and route knowledge" TextColor="#5D7377" FontSize="13" />
+                                    </VerticalStackLayout>
+                                    <Path Grid.Column="2" Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" Fill="#5D7377" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center" />
+                                </Grid>
+
+                                <VerticalStackLayout Padding="64,0,16,14" Spacing="8" IsVisible="{Binding IsEvacuationReadinessExpanded}">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#E1F2E9" StrokeThickness="0" VerticalOptions="Center">
+                                            <Label Text="✓" TextColor="#17683F" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <Label Grid.Column="1" Text="Nearest evacuation center identified" TextColor="#17363D" FontSize="13" VerticalOptions="Center" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#E1F2E9" StrokeThickness="0" VerticalOptions="Center">
+                                            <Label Text="✓" TextColor="#17683F" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <Label Grid.Column="1" Text="Evacuation route reviewed" TextColor="#17363D" FontSize="13" VerticalOptions="Center" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Border WidthRequest="18" HeightRequest="18" StrokeShape="RoundRectangle 9" BackgroundColor="#FEECEE" StrokeThickness="0" VerticalOptions="Center">
+                                            <Label Text="!" TextColor="#A32830" FontSize="10" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <Label Grid.Column="1" Text="Household meeting point needs review" TextColor="#5D7377" FontSize="13" VerticalOptions="Center" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+
                         </VerticalStackLayout>
                     </Border>
                 </VerticalStackLayout>
 
-                <!-- History Section -->
-                <VerticalStackLayout Spacing="12">
-                    <Label Text="Assessment History" TextColor="#0F172A" FontSize="18" FontAttributes="Bold" />
-                    
-                    <!-- Saved Assessment History List -->
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding History}" Spacing="8" IsVisible="{Binding HasHistory}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:AssessmentHistoryItem">
-                                <Border StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14">
-                                    <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                                        <VerticalStackLayout Spacing="2">
-                                            <Label Text="{Binding Date}" TextColor="#0F172A" FontSize="14" FontAttributes="Bold" />
-                                            <Label Text="{Binding Status}" TextColor="{Binding StatusColor}" FontSize="12" />
-                                        </VerticalStackLayout>
-                                        <Label Grid.Column="1" Text="{Binding ScoreText}" TextColor="#0A8491" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" />
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
+                <!-- Section: Assessment History (Figma Assessment history / pass-history) -->
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Assessment history" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" />
 
-                    <!-- Empty State for New / Unassessed Users -->
-                    <Border StrokeThickness="1" Stroke="#E2E8F0" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="16" IsVisible="{Binding HasNoHistory}">
-                        <VerticalStackLayout Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
-                            <Label Text="No Assessment History Yet" TextColor="#475569" FontSize="14" FontAttributes="Bold" HorizontalOptions="Center" />
-                            <Label Text="Complete an interactive assessment to record your readiness score history." TextColor="#94A3B8" FontSize="12" HorizontalOptions="Center" HorizontalTextAlignment="Center" />
+                    <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" IsVisible="{Binding HasHistory}">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding History}" Spacing="0">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AssessmentHistoryItem">
+                                    <VerticalStackLayout Spacing="0">
+                                        <Grid ColumnDefinitions="*,Auto" Padding="16,14" VerticalOptions="Center">
+                                            <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                                <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                                    <Label Text="{Binding Date}" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                                    <Label Text="·" TextColor="#5D7377" FontSize="15" />
+                                                    <Label Text="{Binding ScoreText}" TextColor="#00747D" FontSize="15" FontFamily="OpenSansSemibold" />
+                                                </HorizontalStackLayout>
+                                                <Label Text="{Binding Status}" TextColor="#5D7377" FontSize="13" />
+                                            </VerticalStackLayout>
+                                            <Path Grid.Column="1" Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" Fill="#5D7377" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center" />
+                                        </Grid>
+                                        <BoxView HeightRequest="1" Color="#DFEAE7" />
+                                    </VerticalStackLayout>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Empty State -->
+                    <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 16" BackgroundColor="#FFFFFF" Padding="20" IsVisible="{Binding HasNoHistory}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="No assessment history yet" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" />
+                            <Label Text="Scores describe your recorded responses, not a safety certification." TextColor="#5D7377" FontSize="13" LineHeight="1.35" />
                         </VerticalStackLayout>
                     </Border>
                 </VerticalStackLayout>
 
             </VerticalStackLayout>
         </ScrollView>
+
+        <!-- Bottom Primary CTA Bar (Figma Start assessment) -->
+        <Border Grid.Row="2" BackgroundColor="#FFFFFF" StrokeThickness="0" Padding="20,12,20,20">
+            <Grid RowDefinitions="1,Auto" RowSpacing="12">
+                <BoxView Grid.Row="0" HeightRequest="1" Color="#DFEAE7" Margin="-20,-12,-20,0" />
+                <Button Grid.Row="1"
+                        Text="Start assessment"
+                        Command="{Binding StartAssessmentCommand}"
+                        TextColor="#FFFFFF"
+                        BackgroundColor="#00747D"
+                        CornerRadius="16"
+                        HeightRequest="52"
+                        FontSize="15"
+                        FontFamily="OpenSansSemibold" />
+            </Grid>
+        </Border>
+
     </Grid>
 
 </ContentPage>
