@@ -630,18 +630,18 @@
             </Grid>
 
             <!-- Keep the native surface running beneath an opaque startup cover. -->
-            <Grid x:Name="cameraStartupOverlay" ZIndex="70" BackgroundColor="#0B132B"
+            <Grid x:Name="cameraStartupOverlay" ZIndex="70" BackgroundColor="#084B52"
                   HorizontalOptions="Fill" VerticalOptions="Fill">
-                <VerticalStackLayout Padding="28" Spacing="12" MaximumWidthRequest="360"
+                <VerticalStackLayout Padding="20,16" Spacing="8" MaximumWidthRequest="340"
                                      HorizontalOptions="Center" VerticalOptions="Center">
-                    <ActivityIndicator x:Name="cameraStartupSpinner" IsRunning="True" Color="#5ED4D8"
-                                       WidthRequest="42" HeightRequest="42" HorizontalOptions="Center" />
+                    <ActivityIndicator x:Name="cameraStartupSpinner" IsRunning="True" Color="#A9E7DE"
+                                       WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" />
                     <Label x:Name="cameraStartupTitle" Text="Starting AR camera…" TextColor="White"
-                           FontSize="18" FontAttributes="Bold" HorizontalTextAlignment="Center" />
+                           FontSize="18" FontFamily="OpenSansSemibold" HorizontalTextAlignment="Center" />
                     <Label x:Name="cameraStartupMessage"
                            Text="The live view will appear as soon as the camera is ready."
-                           TextColor="#CBD5E1" FontSize="13" HorizontalTextAlignment="Center" />
-                    <Label Text="You can switch to 2D Map at any time." TextColor="#94A3B8"
+                           TextColor="#E5F3F0" FontSize="13" HorizontalTextAlignment="Center" />
+                    <Label Text="You can switch to 2D Map at any time." TextColor="#C2DBD7"
                            FontSize="12" HorizontalTextAlignment="Center" />
                 </VerticalStackLayout>
             </Grid>
@@ -709,13 +709,13 @@
                     x:Name="cameraModeStatusBanner"
                     ZIndex="20"
                     Margin="0"
-                    Padding="8,4"
-                    MinimumHeightRequest="34"
+                    Padding="12,5"
+                    HorizontalOptions="Center"
                     VerticalOptions="Start"
                     BackgroundColor="#DDF7E8"
                     Stroke="#BDE9D0"
                     StrokeThickness="1"
-                    StrokeShape="RoundRectangle 5">
+                    StrokeShape="RoundRectangle 12">
                     <Grid>
                         <!-- Compatibility field retained; status-dot is not part of Figma. -->
                         <Border
@@ -732,14 +732,14 @@
                                 x:Name="cameraModeStatusTitleLabel"
                                 Text="No Emergency"
                                 TextColor="#07814D"
-                                FontSize="10"
-                                FontAttributes="Bold"
+                                FontSize="13"
+                                FontFamily="OpenSansSemibold"
                                 HorizontalTextAlignment="Center" />
                             <Label
                                 x:Name="cameraModeStatusSubtitleLabel"
                                 Text="You will be notified if an emergency is detected nearby."
                                 TextColor="#16815A"
-                                FontSize="8.5"
+                                FontSize="11"
                                 HorizontalTextAlignment="Center"
                                 LineBreakMode="TailTruncation" />
                         </VerticalStackLayout>
@@ -752,18 +752,19 @@
                     InputTransparent="True"
                     ZIndex="22"
                     Margin="0"
-                    Padding="8,6"
+                    Padding="10,5"
+                    HorizontalOptions="Center"
                     VerticalOptions="Start"
                     BackgroundColor="#FFF3CD"
                     Stroke="#E6B800"
                     StrokeThickness="1"
-                    StrokeShape="RoundRectangle 4">
+                    StrokeShape="RoundRectangle 12">
                     <Label
                         x:Name="arTrackingStatusLabel"
                         Text="Preparing trustworthy AR guidance…"
                         TextColor="#7A5700"
-                        FontSize="10"
-                        FontAttributes="Bold"
+                        FontSize="12"
+                        FontFamily="OpenSansSemibold"
                         HorizontalTextAlignment="Center"
                         LineBreakMode="WordWrap" />
                 </Border>
@@ -778,21 +779,21 @@
                     BackgroundColor="#FBE1E3"
                     Stroke="#F2B4BA"
                     StrokeThickness="1"
-                    StrokeShape="RoundRectangle 5">
+                    StrokeShape="RoundRectangle 12">
                     <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="5">
                         <Label
                             x:Name="lowLightFallbackTitleLabel"
                             Text="Low light—ground route unavailable"
                             TextColor="#B4232B"
-                            FontSize="11"
-                            FontAttributes="Bold"
+                            FontSize="13"
+                            FontFamily="OpenSansSemibold"
                             HorizontalTextAlignment="Center" />
                         <Label
                             x:Name="lowLightFallbackMessageLabel"
                             Grid.Row="1"
                             Text="Text guidance remains active. Open the 2D map or use the flashlight when safe."
                             TextColor="#7A252B"
-                            FontSize="9.5"
+                            FontSize="12"
                             HorizontalTextAlignment="Center"
                             LineBreakMode="WordWrap" />
                         <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
@@ -800,27 +801,27 @@
                                 x:Name="lowLightMapButton"
                                 Grid.Column="0"
                                 Text="Open 2D Map"
-                                HeightRequest="34"
-                                Padding="8,0"
-                                BackgroundColor="#0A929C"
+                                MinimumHeightRequest="44"
+                                Padding="8,4"
+                                BackgroundColor="{StaticResource RescuARFillBtnPrimaryHoveredLight}"
                                 TextColor="White"
-                                FontSize="10"
-                                FontAttributes="Bold"
-                                CornerRadius="5"
+                                FontSize="12"
+                                FontFamily="OpenSansSemibold"
+                                CornerRadius="10"
                                 Clicked="OnLowLightMapClicked" />
                             <Button
                                 x:Name="lowLightFlashlightButton"
                                 Grid.Column="1"
                                 Text="Turn On Flashlight"
-                                HeightRequest="34"
-                                Padding="8,0"
+                                MinimumHeightRequest="44"
+                                Padding="8,4"
                                 BackgroundColor="#FFFFFF"
                                 BorderColor="#B4232B"
                                 BorderWidth="1"
                                 TextColor="#B4232B"
-                                FontSize="10"
-                                FontAttributes="Bold"
-                                CornerRadius="5"
+                                FontSize="12"
+                                FontFamily="OpenSansSemibold"
+                                CornerRadius="10"
                                 Clicked="OnLowLightFlashlightClicked" />
                         </Grid>
                     </Grid>
@@ -935,11 +936,65 @@
                             VerticalTextAlignment="Center" />
                     </Grid>
                 </Border>
+                <!-- Both notices can be visible while the app establishes the floor reference. -->
+                <Border
+                    x:Name="floodWaitingBanner"
+                    IsVisible="False"
+                    InputTransparent="True"
+                    HorizontalOptions="Center"
+                    Padding="12,5"
+                    BackgroundColor="#FFF1D3"
+                    Stroke="#F1D9A0"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 16">
+                    <Label
+                        x:Name="floodWaitingLabel"
+                        Text="Tap Simulate Flood Depth to choose a water height."
+                        TextColor="#7A4A00"
+                        FontSize="12"
+                        FontFamily="OpenSansSemibold"
+                        HorizontalTextAlignment="Center"
+                        LineBreakMode="WordWrap" />
+                </Border>
+
+                <Grid
+                    x:Name="floodVisualizationLayer"
+                    IsVisible="False"
+                    InputTransparent="True">
+                    <Border
+                        x:Name="floodVisualizationBanner"
+                        Padding="12,5"
+                        HorizontalOptions="Center"
+                        BackgroundColor="#E8F2F8"
+                        Stroke="#C9DFEC"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="1">
+                            <Label
+                                x:Name="floodVisualizationPrimaryLabel"
+                                Text="Verified local flood-depth data"
+                                TextColor="#155273"
+                                FontSize="12"
+                                FontFamily="OpenSansSemibold"
+                                HorizontalTextAlignment="Center"
+                                LineBreakMode="WordWrap" />
+                            <Label
+                                x:Name="floodPreviewStatusLabel"
+                                Text="{Binding PreviewStatusText, Source={x:Reference floodDepthOcclusionView}, x:DataType=camera:FloodDepthOcclusionView}"
+                                TextColor="#155273"
+                                FontSize="11"
+                                HorizontalTextAlignment="Center"
+                                LineBreakMode="WordWrap" />
+                            <!-- Service fields retained but intentionally hidden from Figma UI. -->
+                            <Label x:Name="floodVisualizationTitleLabel" IsVisible="False" />
+                            <Label x:Name="floodVisualizationSecondaryLabel" IsVisible="False" />
+                            <Label x:Name="floodVisualizationSourceLabel" IsVisible="False" />
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
             </VerticalStackLayout>
 
-            <!-- ========================================================= -->
-            <!-- FLOOD DEPTH SUB-TAB                                      -->
-            <!-- ========================================================= -->
+            <!-- Existing arrival action for AR and 2D routes. -->
             <Button
                 x:Name="confirmUserArrivalButton"
                 Text="I'm at the destination"
@@ -957,96 +1012,27 @@
                 CornerRadius="12"
                 Clicked="OnConfirmUserArrivalClicked" />
 
-            <Border
-                x:Name="floodWaitingBanner"
-                IsVisible="False"
-                ZIndex="20"
-                Margin="8,8,8,0"
-                Padding="10,8"
-                MinimumHeightRequest="42"
-                VerticalOptions="Start"
-                BackgroundColor="#D8EDF8"
-                Stroke="#94C7E2"
-                StrokeThickness="1"
-                StrokeShape="RoundRectangle 8">
-                <Label
-                    x:Name="floodWaitingLabel"
-                    Text="Tap Simulate Flood Depth to choose a water height."
-                    TextColor="#0876B9"
-                    FontSize="13"
-                    FontAttributes="Bold"
-                    VerticalTextAlignment="Center" />
-            </Border>
-
-            <Grid
-                x:Name="floodVisualizationLayer"
-                IsVisible="False"
-                InputTransparent="True"
-                ZIndex="20">
-                <Border
-                    x:Name="floodVisualizationBanner"
-                    Margin="8,8,8,0"
-                    Padding="10,8"
-                    MinimumHeightRequest="58"
-                    VerticalOptions="Start"
-                    BackgroundColor="#D8EDF8"
-                    Stroke="#94C7E2"
-                    StrokeThickness="1"
-                    StrokeShape="RoundRectangle 8">
-                    <Grid ColumnDefinitions="38,*" ColumnSpacing="8">
-                        <Image
-                            Source="lucide_waves_arrow_up_teal.png"
-                            WidthRequest="30"
-                            HeightRequest="30"
-                            HorizontalOptions="Center"
-                            VerticalOptions="Center" />
-                        <VerticalStackLayout
-                            Grid.Column="1"
-                            Spacing="0"
-                            VerticalOptions="Center">
-                            <Label
-                                x:Name="floodVisualizationPrimaryLabel"
-                                Text="Verified local flood-depth data"
-                                TextColor="#0876B9"
-                                FontSize="13"
-                                FontAttributes="Bold"
-                                LineBreakMode="WordWrap"
-                                LineHeight="1.05" />
-                            <Label
-                                Text="{Binding PreviewStatusText, Source={x:Reference floodDepthOcclusionView}, x:DataType=camera:FloodDepthOcclusionView}"
-                                TextColor="#0876B9"
-                                FontSize="11"
-                                LineBreakMode="WordWrap" />
-                            <!-- Service fields retained but intentionally hidden from Figma UI. -->
-                            <Label x:Name="floodVisualizationTitleLabel" IsVisible="False" />
-                            <Label x:Name="floodVisualizationSecondaryLabel" IsVisible="False" />
-                            <Label x:Name="floodVisualizationSourceLabel" IsVisible="False" />
-                        </VerticalStackLayout>
-                    </Grid>
-                </Border>
-            </Grid>
-
             <!-- ========================================================= -->
             <!-- CAMERA FLOATING CONTROLS                                 -->
             <!-- ========================================================= -->
             <VerticalStackLayout
                 x:Name="cameraZoomControls"
                 ZIndex="30"
-                Margin="12,0,0,12"
+                Margin="12,0,0,8"
                 Spacing="4"
                 HorizontalOptions="Start"
                 VerticalOptions="End">
                 <Border
                     WidthRequest="48"
-                    HeightRequest="28"
+                    MinimumHeightRequest="26"
                     BackgroundColor="#ECFFFFFF"
-                    Stroke="#F4FFFFFF"
+                    Stroke="#DFEAE7"
                     StrokeThickness="1"
-                    StrokeShape="RoundRectangle 5">
+                    StrokeShape="RoundRectangle 8">
                     <Label
                         x:Name="cameraZoomRatioLabel"
                         Text="1x"
-                        TextColor="#111111"
+                        TextColor="#17363D"
                         FontSize="12"
                         FontAttributes="Bold"
                         HorizontalTextAlignment="Center"
@@ -1055,11 +1041,11 @@
 
                 <Border
                     WidthRequest="48"
-                    HeightRequest="96"
+                    HeightRequest="97"
                     BackgroundColor="#ECFFFFFF"
-                    Stroke="#F4FFFFFF"
+                    Stroke="#DFEAE7"
                     StrokeThickness="1"
-                    StrokeShape="RoundRectangle 7">
+                    StrokeShape="RoundRectangle 12">
                     <Grid RowDefinitions="*,1,*">
                         <Grid Grid.Row="0" BackgroundColor="Transparent">
                             <Grid.GestureRecognizers>
@@ -1075,7 +1061,7 @@
                                 VerticalOptions="Center" />
                         </Grid>
 
-                        <BoxView Grid.Row="1" BackgroundColor="#CFD2D4" />
+                        <BoxView Grid.Row="1" BackgroundColor="#DFEAE7" />
 
                         <Grid Grid.Row="2" BackgroundColor="Transparent">
                             <Grid.GestureRecognizers>
@@ -1098,9 +1084,9 @@
                     WidthRequest="48"
                     HeightRequest="48"
                     BackgroundColor="#ECFFFFFF"
-                    Stroke="#F4FFFFFF"
+                    Stroke="#DFEAE7"
                     StrokeThickness="1"
-                    StrokeShape="RoundRectangle 7">
+                    StrokeShape="RoundRectangle 12">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnCameraFlashlightClicked" />
                     </Border.GestureRecognizers>
@@ -1121,7 +1107,7 @@
                     BackgroundColor="#FFFFFF"
                     Stroke="#DFEAE7"
                     StrokeThickness="1"
-                    StrokeShape="RoundRectangle 14">
+                    StrokeShape="RoundRectangle 12">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnVoiceGuidanceToggleClicked" />
                     </Border.GestureRecognizers>
@@ -1201,9 +1187,9 @@
             <Button
                 x:Name="floodSimulationButton" IsVisible="False" ZIndex="31"
                 Text="Simulate Flood Depth" HeightRequest="48" WidthRequest="204"
-                Margin="0,0,0,12" HorizontalOptions="Center" VerticalOptions="End"
-                BackgroundColor="#0A929C" BorderColor="#08757D" BorderWidth="1"
-                TextColor="White" FontSize="14" FontAttributes="Bold" CornerRadius="7"
+                Margin="0,0,0,8" HorizontalOptions="Center" VerticalOptions="End"
+                Padding="8,0" BackgroundColor="{StaticResource RescuARFillBtnPrimaryHoveredLight}"
+                TextColor="White" FontSize="14" FontFamily="OpenSansSemibold" CornerRadius="14"
                 Clicked="OnFloodSimulationConfigureClicked" />
 
             <!-- Navigation & Awareness selector. -->

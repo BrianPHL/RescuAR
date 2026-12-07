@@ -8,6 +8,11 @@ namespace RescuAR.App.Views.Camera;
 // User-selected flood previews are available in normal and diagnostic builds.
 public partial class CameraPage
 {
+    private static readonly Color FloodSheetInk = Color.FromArgb("#17363D");
+    private static readonly Color FloodSheetMuted = Color.FromArgb("#5D7377");
+    private static readonly Color FloodSheetOutline = Color.FromArgb("#DFEAE7");
+    private static readonly Color FloodSheetAction = Color.FromArgb("#00747D");
+
     private Grid floodSimulationConfigurationSheet = null!;
     private Slider floodSimulationDepthSlider = null!;
     private Label floodSimulationDepthValueLabel = null!;
@@ -97,49 +102,39 @@ public partial class CameraPage
         Border panel =
             new()
             {
-                Padding =
-                    new Thickness(
-                        14,
-                        12,
-                        14,
-                        14),
-                BackgroundColor =
-                    Colors.White,
-                Stroke =
-                    new SolidColorBrush(
-                        Color.FromArgb("#E5E7E9")),
-                StrokeThickness =
-                    1,
+                Margin = new Thickness(12, 0, 12, 8),
+                Padding = new Thickness(16, 12),
+                BackgroundColor = Colors.White,
+                Stroke = new SolidColorBrush(FloodSheetOutline),
+                StrokeThickness = 1,
                 StrokeShape =
                     new Microsoft.Maui.Controls.Shapes.RoundRectangle
                     {
-                        CornerRadius =
-                            new CornerRadius(
-                                10)
+                        CornerRadius = new CornerRadius(20)
                     }
             };
 
         VerticalStackLayout content =
             new()
             {
-                Spacing = 13
+                Spacing = 6
             };
 
         content.Children.Add(
             new Label
             {
                 Text = "Flood simulation",
-                TextColor = Color.FromArgb("#858585"),
-                FontSize = 12,
-                FontAttributes = FontAttributes.Bold
+                TextColor = FloodSheetInk,
+                FontSize = 18,
+                FontFamily = "OpenSansSemibold"
             });
 
         content.Children.Add(
             new Label
             {
                 Text = "Water height above the floor (m)",
-                TextColor = Color.FromArgb("#171717"),
-                FontSize = 12
+                TextColor = FloodSheetMuted,
+                FontSize = 13
             });
 
         Grid sliderRow =
@@ -153,11 +148,10 @@ public partial class CameraPage
                     },
                     new ColumnDefinition
                     {
-                        Width = new GridLength(
-                            52)
+                        Width = GridLength.Auto
                     }
                 },
-                ColumnSpacing = 10
+                ColumnSpacing = 8
             };
 
         floodSimulationDepthSlider =
@@ -166,9 +160,10 @@ public partial class CameraPage
                 Minimum = 0.1,
                 Maximum = 3.0,
                 Value = 0.6,
-                MinimumTrackColor = Color.FromArgb("#0A929C"),
-                MaximumTrackColor = Color.FromArgb("#D9D9D9"),
-                ThumbColor = Color.FromArgb("#0A929C")
+                MinimumHeightRequest = 44,
+                MinimumTrackColor = FloodSheetAction,
+                MaximumTrackColor = FloodSheetOutline,
+                ThumbColor = FloodSheetAction
             };
 
         floodSimulationDepthSlider.ValueChanged +=
@@ -178,10 +173,11 @@ public partial class CameraPage
             new Label
             {
                 Text = "0.6",
-                TextColor = Color.FromArgb("#111111"),
-                FontSize = 14,
-                FontAttributes = FontAttributes.Bold,
-                HorizontalTextAlignment = TextAlignment.Center,
+                TextColor = FloodSheetAction,
+                FontSize = 16,
+                FontFamily = "OpenSansSemibold",
+                MinimumWidthRequest = 36,
+                HorizontalTextAlignment = TextAlignment.End,
                 VerticalTextAlignment = TextAlignment.Center
             };
 
@@ -201,8 +197,7 @@ public partial class CameraPage
         Button apply =
             CreateFloodSimulationButton(
                 "Apply water height",
-                "#0A929C",
-                "#08757D");
+                primary: true);
 
         apply.Clicked +=
             OnSaveFloodSimulationClicked;
@@ -226,8 +221,10 @@ public partial class CameraPage
         };
         content.Children.Add(clear);
 
-        panel.Content =
-            content;
+        panel.Content = new ScrollView
+        {
+            Content = content
+        };
 
         floodSimulationConfigurationSheet.Children.Add(
             panel);
@@ -245,19 +242,18 @@ public partial class CameraPage
 
     private static Button CreateFloodSimulationButton(
         string text,
-        string background = "#F3F4F6",
-        string border = "#D1D5DB",
-        string foreground = "#171717") =>
+        bool primary = false) =>
         new()
         {
             Text = text,
-            HeightRequest = 38,
-            Padding = new Thickness(10, 4),
-            BackgroundColor = Color.FromArgb(background),
-            BorderColor = Color.FromArgb(border),
+            MinimumHeightRequest = 48,
+            Padding = new Thickness(10, 6),
+            BackgroundColor = primary ? FloodSheetAction : Colors.White,
+            BorderColor = primary ? FloodSheetAction : FloodSheetOutline,
             BorderWidth = 1,
-            TextColor = Color.FromArgb(foreground),
-            FontSize = 10,
-            CornerRadius = 6
+            TextColor = primary ? Colors.White : FloodSheetAction,
+            FontSize = 14,
+            FontFamily = "OpenSansSemibold",
+            CornerRadius = 14
         };
 }

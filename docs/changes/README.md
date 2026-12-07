@@ -10,6 +10,7 @@ Records preserve what was changed and checked at that time. Consult the
 
 | Date (Asia/Manila) | Record | Scope |
 | --- | --- | --- |
+| 2026-12-07 | [AR camera visual redesign](2026-12-07-ar-camera-visual-redesign.md) | Compact AR Route and Flood Depth presentation and preserved 2D Map layout |
 | 2026-12-01 | [A* walking lines and synchronized AR guidance](2026-12-01-astar-walking-line-and-ar-guidance.md) | Walking-line evidence, applied-frame navigation cues, and device checks |
 | 2026-11-27 | [AR release gate and profiling](2026-11-27-ar-release-gate-and-profiling.md) | Focused build gate, exact APK verification and performance evidence |
 | 2026-11-27 | [AR camera lifecycle safeguards](2026-11-27-ar-camera-lifecycle-safeguards.md) | Native image release, Depth matching and ownership, tracking recovery and Vulkan teardown |
