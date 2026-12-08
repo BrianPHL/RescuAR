@@ -320,6 +320,7 @@ public static class NavigationDecisionReplay
                             evaluatedAt, trip, Boolean(data, "majorRoadBarrier"), Boolean(data, "geographicHeld"));
                         Add(new { computed = decision, evidence = state.Arrival.LastEvidence,
                             arrivalCueEligible = state.Arrival.HasArrivalCue(trip, target, evaluatedAt),
+                            announcementEvidenceQualified = state.Arrival.HasArrivalAnnouncementEvidence(trip, target, evaluatedAt),
                             completesGuidance = ArrivalGuidancePolicy.ShouldComplete(decision, false, false),
                             recorded = data.GetProperty("decision").Clone() });
                         break;

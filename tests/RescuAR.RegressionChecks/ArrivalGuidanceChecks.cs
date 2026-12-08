@@ -124,6 +124,7 @@ internal static class ArrivalGuidanceChecks
             "explicit arrival: evidence and prompt validity belong to the selected trip and coordinate");
 
         CheckAutomaticAnnouncement(check, at);
+        CheckArrivalCueRetention(check, at);
     }
 
     private static void CheckAutomaticAnnouncement(Action<bool, string> check, DateTimeOffset at)
@@ -175,5 +176,50 @@ internal static class ArrivalGuidanceChecks
             !ArrivalGuidancePolicy.ShouldComplete(decision, userReported: false, explicitActionEligible: true) &&
             ArrivalGuidancePolicy.ShouldComplete(decision, userReported: true, explicitActionEligible: true),
             "arrival cue: a new trip can announce once and only eligible user confirmation completes guidance");
+    }
+
+    private static void CheckArrivalCueRetention(Action<bool, string> check, DateTimeOffset at)
+    {
+        var vicinity = new SafeZoneConfirmationService();
+        var policy = new ArrivalGuidancePolicy();
+        const long trip = 1;
+        var destination = C(0);
+        void Observe(double meters, int seconds, bool barrier = false, bool held = false, double accuracy = 2) =>
+            policy.Evaluate(vicinity, new(C(meters), accuracy, "gps", at.AddSeconds(seconds)),
+                destination, 30, 0, at.AddSeconds(seconds), trip, barrier, held);
+        bool Visible(int seconds) => policy.HasArrivalCue(trip, destination, at.AddSeconds(seconds));
+
+        Observe(12, 0);
+        Observe(12, 4);
+        check(!Visible(4), "arrival display: the exit margin cannot qualify a new close cue");
+        Observe(9, 5);
+        Observe(9, 8);
+        Observe(10.76, 9);
+        Observe(12.77, 11);
+        check(Visible(11) && !policy.HasArrivalAnnouncementEvidence(trip, destination, at.AddSeconds(11)) &&
+            !policy.TryClaimAnnouncement(trip, destination, at.AddSeconds(11), voiceEnabled: true),
+            "arrival display: fresh fixes around the entrance retain a qualified card but cannot create a new spoken cue outside 10 m");
+        Observe(13.1, 12);
+        Observe(12, 13);
+        check(!Visible(13), "arrival display: leaving the exit margin clears the card until close evidence qualifies again");
+
+        Observe(9, 14);
+        Observe(8, 17);
+        Observe(12, 18, barrier: true);
+        check(!Visible(18), "arrival display: a mapped barrier immediately revokes a retained card");
+        Observe(8, 19);
+        Observe(8, 22);
+        Observe(12, 23, held: true);
+        check(!Visible(23), "arrival display: a held fix immediately revokes a retained card");
+        Observe(8, 24);
+        Observe(8, 27);
+        Observe(12, 28, accuracy: 15.5);
+        check(!Visible(28), "arrival display: a new fix beyond the confirmation accuracy cap cannot retain the card");
+
+        Observe(8, 29);
+        Observe(8, 32);
+        check(Visible(32) && !Visible(38), "arrival display: the original fix freshness applies inside the exit margin");
+        Observe(12, 39);
+        check(!Visible(39), "arrival display: a new fix in the exit margin cannot reopen an expired card");
     }
 }

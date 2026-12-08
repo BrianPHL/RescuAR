@@ -11,6 +11,7 @@ public sealed class ArrivalGuidancePolicy
     public const double MaximumEvidenceAccuracyMeters = 20;
     public static readonly TimeSpan ProviderReferenceLifetime = TimeSpan.FromSeconds(15);
     public const double MaximumAnnouncementDistanceMeters = 10;
+    public const double MaximumArrivalCueExitDistanceMeters = 13;
     private static readonly TimeSpan MinimumAnnouncementSampleGap = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan MaximumAnnouncementSampleGap = TimeSpan.FromSeconds(30);
     private readonly Dictionary<string, Observation> providers = new();
@@ -20,6 +21,7 @@ public sealed class ArrivalGuidancePolicy
     private DateTimeOffset? firstAnnouncementObservationAt;
     private DateTimeOffset? latestAnnouncementObservationAt;
     private bool hasQualifiedAnnouncementEvidence;
+    private bool hasQualifiedArrivalCueEvidence;
     private long? announcedDestinationVersion;
     private long destinationVersion;
     private GeoCoordinate? destination;
@@ -35,12 +37,18 @@ public sealed class ArrivalGuidancePolicy
         destinationVersion == trip && destination == target ? confirmationObservation : null;
 
     public bool HasArrivalCue(long trip, GeoCoordinate target, DateTimeOffset now) =>
-        hasQualifiedAnnouncementEvidence && GetConfirmationObservation(trip, target) is { } observation &&
+        hasQualifiedArrivalCueEvidence && HasFreshArrivalObservation(trip, target, now);
+
+    public bool HasArrivalAnnouncementEvidence(long trip, GeoCoordinate target, DateTimeOffset now) =>
+        hasQualifiedAnnouncementEvidence && HasFreshArrivalObservation(trip, target, now);
+
+    private bool HasFreshArrivalObservation(long trip, GeoCoordinate target, DateTimeOffset now) =>
+        GetConfirmationObservation(trip, target) is { } observation &&
         observation.ObservedAt == latestAnnouncementObservationAt && IsFresh(observation, now);
 
     public bool TryClaimAnnouncement(long trip, GeoCoordinate target, DateTimeOffset now, bool voiceEnabled)
     {
-        if (!voiceEnabled || announcedDestinationVersion == trip || !HasArrivalCue(trip, target, now))
+        if (!voiceEnabled || announcedDestinationVersion == trip || !HasArrivalAnnouncementEvidence(trip, target, now))
             return false;
         announcedDestinationVersion = trip;
         return true;
@@ -54,6 +62,7 @@ public sealed class ArrivalGuidancePolicy
         latestConfirmationObservationAt = null;
         firstAnnouncementObservationAt = latestAnnouncementObservationAt = null;
         hasQualifiedAnnouncementEvidence = false;
+        hasQualifiedArrivalCueEvidence = false;
         ConfirmationRevision++;
         destination = null;
         destinationVersion = 0;
@@ -138,29 +147,44 @@ public sealed class ArrivalGuidancePolicy
         if (!IsFresh(observation, now) ||
             latestAnnouncementObservationAt is { } latest && observation.ObservedAt < latest) return;
 
-        bool independent = observation.ObservedAt != latestAnnouncementObservationAt;
-        bool gapExpired = latestAnnouncementObservationAt is { } previous &&
-            observation.ObservedAt - previous > MaximumAnnouncementSampleGap;
+        var previous = latestAnnouncementObservationAt;
+        bool independent = observation.ObservedAt != previous;
+        bool gapExpired = previous is { } previousAt && observation.ObservedAt - previousAt > MaximumAnnouncementSampleGap;
+        bool retainCue = hasQualifiedArrivalCueEvidence && previous is { } lastCueFix &&
+            now - lastCueFix <= UserArrivalConfirmationPolicy.MaximumFixAge;
         latestAnnouncementObservationAt = observation.ObservedAt;
         if (!LastEvidence.IsAccepted || confirmationObservation != observation ||
             !UserArrivalConfirmationPolicy.CanOffer(observation.Coordinate, target, observation.AccuracyMeters,
-                observation.ObservedAt, now, majorRoadBarrier) ||
-            observation.Coordinate.DistanceTo(target) > MaximumAnnouncementDistanceMeters)
+                observation.ObservedAt, now, majorRoadBarrier))
         {
             firstAnnouncementObservationAt = null;
             hasQualifiedAnnouncementEvidence = false;
+            hasQualifiedArrivalCueEvidence = false;
             return;
         }
-        if (!independent) return;
-        if (gapExpired || firstAnnouncementObservationAt is null)
+
+        double distance = observation.Coordinate.DistanceTo(target);
+        // A qualified card can survive a short walk around the entrance while
+        // each fresh fix still supports the user's confirmation action.
+        hasQualifiedArrivalCueEvidence = retainCue && distance <= MaximumArrivalCueExitDistanceMeters;
+        if (distance > MaximumAnnouncementDistanceMeters)
         {
-            firstAnnouncementObservationAt = observation.ObservedAt;
+            firstAnnouncementObservationAt = null;
             hasQualifiedAnnouncementEvidence = false;
         }
-        else if (observation.ObservedAt - firstAnnouncementObservationAt.Value >= MinimumAnnouncementSampleGap)
+        else if (independent)
         {
-            hasQualifiedAnnouncementEvidence = true;
+            if (gapExpired || firstAnnouncementObservationAt is null)
+            {
+                firstAnnouncementObservationAt = observation.ObservedAt;
+                hasQualifiedAnnouncementEvidence = false;
+            }
+            else if (observation.ObservedAt - firstAnnouncementObservationAt.Value >= MinimumAnnouncementSampleGap)
+            {
+                hasQualifiedAnnouncementEvidence = true;
+            }
         }
+        hasQualifiedArrivalCueEvidence |= hasQualifiedAnnouncementEvidence;
     }
 
     private static bool IsFresh(Observation observation, DateTimeOffset now)

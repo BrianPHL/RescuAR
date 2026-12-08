@@ -142,13 +142,23 @@ internal static class NavigationDecisionReplayChecks
                 decision = SafeZoneConfirmationService.SafeZoneDecision.Unavailable });
         }
         Add(cueLines, "arrival.cue", new { trip = 1, evaluatedAtUtc = At.AddSeconds(4), view = "Map2D", completesGuidance = false });
+        Add(cueLines, "arrival.observation", new { trip = 1, reading = Reading(C(12.77), 2, "gps", At.AddSeconds(8)),
+            destination = C(0), radiusMeters = 30, remainingMeters = 0,
+            evaluatedAtUtc = At.AddSeconds(8), majorRoadBarrier = false,
+            geographicHeld = false, decision = SafeZoneConfirmationService.SafeZoneDecision.Unavailable });
         var cueReport = NavigationDecisionReplay.Run(cueLines);
-        var qualified = Result(cueReport.Events[^2]);
-        var spoken = Result(cueReport.Events[^1]);
+        var qualified = Result(cueReport.Events[^3]);
+        var spoken = Result(cueReport.Events[^2]);
+        var retained = Result(cueReport.Events[^1]);
         check(cueReport.Issues.Count == 0 && qualified.GetProperty("arrivalCueEligible").GetBoolean() &&
+            qualified.GetProperty("announcementEvidenceQualified").GetBoolean() &&
             !qualified.GetProperty("completesGuidance").GetBoolean() &&
             spoken.GetProperty("speechRequested").GetBoolean() && !spoken.GetProperty("completesGuidance").GetBoolean(),
             "decision replay: close evidence and the recorded speech request remain separate from guidance completion");
+        check(retained.GetProperty("arrivalCueEligible").GetBoolean() &&
+            !retained.GetProperty("announcementEvidenceQualified").GetBoolean() &&
+            !retained.GetProperty("completesGuidance").GetBoolean(),
+            "decision replay: a fresh 12.77 m position retains visual feedback without a new speech vote or trip completion");
     }
 
     private static void StartupAndResetOrdering(Action<bool, string> check)
