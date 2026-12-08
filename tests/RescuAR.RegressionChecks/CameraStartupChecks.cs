@@ -1,9 +1,25 @@
+using RescuAR.MAUI.Services;
 using RescuAR.MAUI.Services.Navigation;
 
 internal static class CameraStartupChecks
 {
     public static void Run(Action<bool, string> check)
     {
+        var waitingForSurface = new ArCoreLifecycleSnapshot(ArCoreLifecycleState.Faulted,
+            ArCoreLifecycleTarget.Running, 1, 0, DateTimeOffset.UtcNow,
+            new(0, DateTimeOffset.UtcNow, false, true, true, null, "pending", true, true,
+                "arm64-v8a", null, false, null, 0, "waiting for surface"),
+            new(ArCoreFailureCode.GraphicsUnavailable, ArCoreFailureClassification.Recoverable, "Surface pending."));
+        string? startupFailure = CameraStartupPresentation.GetFailureMessage(waitingForSurface, terminalPipelineFailure: false);
+        var waiting = CameraStartupPresentation.Resolve(true, false, false, TimeSpan.FromSeconds(1), startupFailure);
+        check(waiting.Visible && waiting.Busy && waiting.Title == "Starting AR camera…",
+            "recoverable surface startup stays in preparation instead of showing a false camera failure");
+        check(CameraStartupPresentation.GetFailureMessage(waitingForSurface with
+        {
+            Failure = new(ArCoreFailureCode.GraphicsUnavailable, ArCoreFailureClassification.Terminal, "Graphics could not start.")
+        }, terminalPipelineFailure: false) == "Graphics could not start.",
+            "an actual terminal graphics failure still surfaces its reason");
+
         var view = CameraStartupPresentation.Resolve(false, false, false, TimeSpan.Zero);
         check(!view.Visible && !view.Busy, "inactive camera pages and 2D mode do not display or animate camera loading");
         view = CameraStartupPresentation.Resolve(true, false, false, TimeSpan.Zero);

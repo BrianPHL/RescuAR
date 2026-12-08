@@ -73,7 +73,11 @@ internal static class ARHeadingSensorReferenceChecks
             {
                 Sample();
                 var frame = ARCameraPoseBridge.CurrentFrame;
-                var route = new RouteResult([new(C(0), 0), new(C(100), 100)], 100, algorithm);
+                var endpoint = new RoutePoint(C(100), 100)
+                {
+                    IncomingSegment = new(1, "heading-reference-footway-fixture", WalkingLineKind.MappedWalkway)
+                };
+                var route = new RouteResult([new(C(0), 0), endpoint], 100, algorithm);
                 var tracker = new RouteProgressTracker(); tracker.SetRoute(route);
                 var fix = tracker.Update(C(0), 5);
                 var at = NavigationClock.UtcNow;

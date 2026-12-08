@@ -1,11 +1,56 @@
 using RescuAR.AR;
 using RescuAR.Diagnostics;
+using RescuAR.MAUI.Services.Location;
+using RescuAR.Navigation.Models;
+using RescuAR.Navigation.State;
 using RescuAR.Navigation.Timing;
 
 namespace RescuAR.App.Views.Camera;
 
 public partial class CameraPage
 {
+    private async Task RecoverRouteHeadingAsync(RouteResult route, LocationReading reading)
+    {
+        long trip = activeDestinationVersion;
+        var cancellationToken = routeProgressCancellation?.Token ?? CancellationToken.None;
+        try
+        {
+            var candidate = await _headingAlignmentService.CaptureAsync(reading.Coordinate,
+                reading.AltitudeMeters, cancellationToken);
+            lock (routeProgressFusionSync)
+            {
+                var frame = ARCameraPoseBridge.CurrentFrame;
+                if (cancellationToken.IsCancellationRequested || !pageIsVisible || cameraMapWindowStopped ||
+                    safeZoneConfirmed || dynamicRerouteInProgress || routeHazardBlocksGuidance ||
+                    currentCameraModuleView != CameraModuleViewMode.ArCamera || _arCoreService.IsSessionPaused ||
+                    activeDestinationVersion != trip || NavigationDestinationBridge.Current.Version != trip ||
+                    !ReferenceEquals(route, activeRoute) ||
+                    candidate is not { IsAvailable: true, IsStable: true, RequiresMovementValidation: false } heading ||
+                    _headingAlignmentService.LastResult != heading ||
+                    !frame.IsFresh || !frame.IsTracking || !frame.Pose.IsTracking ||
+                    heading.SessionGeneration != frame.Generation.SessionGeneration ||
+                    heading.TrackingEpoch != frame.TrackingEpoch || heading.WorldFrame != frame.WorldFrame)
+                    return;
+
+                lastHeadingAlignment = heading;
+                activeMapToArYawDegrees = heading.MapToArYawDegrees;
+                pendingInitialRoute = null;
+                routeStartupFailureMessage = null;
+                ResetArRouteVisualMode("AR heading recovered; require fresh road-entry observations");
+                initialRoadApproachPending = true;
+                roadEntryConfirmation.Reset();
+                TryPublishReadyRouteWindow(route, "AR/HEADING-RECOVERED");
+            }
+            AndroidLog.Info(HeadingLogTag, "AR heading recovered without recalculating the geographic route.");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception exception)
+        {
+            AndroidLog.Warn(HeadingLogTag, "AR heading recovery deferred: " +
+                DiagnosticPrivacyPolicy.FormatException(exception));
+        }
+    }
+
     private void TryResetExpiredNavigationHeading()
     {
         if (!pageIsVisible || cameraMapWindowStopped || safeZoneConfirmed || dynamicRerouteInProgress ||

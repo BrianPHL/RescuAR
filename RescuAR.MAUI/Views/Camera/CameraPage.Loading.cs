@@ -19,9 +19,7 @@ public partial class CameraPage
         if (active) cameraStartupWaitingSince ??= now;
 
         var lifecycle = _arCoreService.LifecycleSnapshot;
-        string? failure = lifecycle.State == ArCoreLifecycleState.Faulted || cameraPipelineTerminalFailureVisible
-            ? (string.IsNullOrWhiteSpace(lifecycle.Failure.Message) ? "The camera could not start. Check camera access or switch to 2D Map." : lifecycle.Failure.Message)
-            : null;
+        string? failure = CameraStartupPresentation.GetFailureMessage(lifecycle, cameraPipelineTerminalFailureVisible);
         var texture = ARCameraTextureBridge.Current;
         var generation = ARRenderGenerationBridge.Current;
         var presentation = cameraStartupState.Update(active,

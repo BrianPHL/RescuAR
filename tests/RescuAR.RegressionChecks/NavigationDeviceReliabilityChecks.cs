@@ -84,6 +84,9 @@ internal static class NavigationDeviceReliabilityChecks
         var longWait = policy.Evaluate(1, NavigationBlockers.Tracking, 15_000);
         check(longWait.RecommendMap && longWait.Message.Contains("Camera tracking") && longWait.Message.Contains("2D Map"),
             "recovery: changing failure causes cannot reset a continuous 15-second wait");
+        check(longWait.FirstBlocker == NavigationBlockers.Gps && longWait.DominantBlocker == NavigationBlockers.Gps &&
+            Math.Abs(longWait.DominantSeconds - 14.999) < .001,
+            "recovery: reports the first and longest-running causes separately from the current banner");
         policy.Evaluate(1, NavigationBlockers.None, 15_100);
         check(policy.Evaluate(1, NavigationBlockers.Gps, 16_000).RecommendMap,
             "recovery: a brief good frame cannot erase a prolonged intermittent failure");
@@ -92,6 +95,14 @@ internal static class NavigationDeviceReliabilityChecks
         check(!policy.Evaluate(1, NavigationBlockers.Gps, 20_000).RecommendMap &&
             !policy.Evaluate(2, NavigationBlockers.Heading, 50_000).RecommendMap,
             "recovery: sustained health and a new trip each reset the recovery timer");
+        var movement = policy.Evaluate(2, NavigationBlockers.Heading, 50_500, headingNeedsMovementEvidence: true);
+        check(movement.FirstBlocker == NavigationBlockers.Heading && movement.Message.Contains("walking direction") &&
+            !movement.Message.Contains("steady"), "recovery: movement-based heading requalification has its own user cue");
+        var presentation = policy.Evaluate(3, NavigationBlockers.CameraPresentation | NavigationBlockers.Tracking, 51_000);
+        check(presentation.FirstBlocker == NavigationBlockers.CameraPresentation &&
+            presentation.DominantBlocker == NavigationBlockers.CameraPresentation &&
+            presentation.Message.Contains("camera view"),
+            "recovery: missing completed camera frames are distinct from normal tracking pauses");
         var points = new RoutePoint[] { new(C(0), 0), new(C(1), 1) };
         check(NavigationRecoveryPolicy.ProviderLabel(new(points, 1, "AStar", new("ASTAR"))) == "A-STAR" &&
             NavigationRecoveryPolicy.ProviderLabel(new(points, 1, "MLD (Railway OSRM)", new("MLD"))) == "MLD",

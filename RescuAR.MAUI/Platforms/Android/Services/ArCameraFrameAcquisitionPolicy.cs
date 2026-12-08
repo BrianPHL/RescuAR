@@ -4,6 +4,8 @@ internal enum ArCameraFrameAcquisitionEvent
 {
     FrameReady,
     MissingFrame,
+    MissingPresentation,
+    WorkerStalled,
     RetryableFailure,
     SessionInterrupted,
     FatalFailure,
@@ -30,6 +32,7 @@ internal readonly record struct ArCameraFrameAcquisitionDecision(
 internal sealed class ArCameraFrameAcquisitionPolicy
 {
     internal const long MissingFrameGraceMilliseconds = 3_000;
+    internal const long WorkerStallMilliseconds = 4_000;
     internal const long StableFrameWindowMilliseconds = 1_000;
     private ArCameraFrameRun owner;
     private long? unsuccessfulSince;
@@ -64,7 +67,8 @@ internal sealed class ArCameraFrameAcquisitionPolicy
             return new(ArCameraFrameAcquisitionAction.Fault);
 
         bool expired = now - unsuccessfulSince.Value >= MissingFrameGraceMilliseconds;
-        if (!expired && observation == ArCameraFrameAcquisitionEvent.MissingFrame)
+        if (!expired && observation is ArCameraFrameAcquisitionEvent.MissingFrame or
+                ArCameraFrameAcquisitionEvent.MissingPresentation)
             return new(ArCameraFrameAcquisitionAction.Continue);
 
         if (!expired && observation == ArCameraFrameAcquisitionEvent.RetryableFailure && ++failures < 3)
@@ -77,6 +81,10 @@ internal sealed class ArCameraFrameAcquisitionPolicy
         failures = 0;
         return new(ArCameraFrameAcquisitionAction.RecoverSession, 250);
     }
+
+    public static bool IsWorkerStalled(long lastCompletedIteration, long monotonicNow) =>
+        lastCompletedIteration >= 0 && monotonicNow >= lastCompletedIteration &&
+        monotonicNow - lastCompletedIteration >= WorkerStallMilliseconds;
 
     // Match ARCore binding exception names without requiring Android on host checks.
     public static ArCameraFrameAcquisitionEvent Classify(Exception exception)

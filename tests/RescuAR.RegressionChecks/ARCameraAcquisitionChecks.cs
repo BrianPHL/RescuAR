@@ -18,6 +18,22 @@ internal static class ARCameraAcquisitionChecks
             "a continuous missing-frame stall gets one session restart before falling back");
 
         policy = new();
+        check(Observe(ArCameraFrameAcquisitionEvent.MissingPresentation, 100) == ArCameraFrameAcquisitionAction.Continue &&
+            Observe(ArCameraFrameAcquisitionEvent.MissingPresentation, 3099) == ArCameraFrameAcquisitionAction.Continue &&
+            Observe(ArCameraFrameAcquisitionEvent.MissingPresentation, 3100) == ArCameraFrameAcquisitionAction.RecoverSession &&
+            Observe(ArCameraFrameAcquisitionEvent.MissingPresentation, 3300) == ArCameraFrameAcquisitionAction.Continue &&
+            Observe(ArCameraFrameAcquisitionEvent.MissingPresentation, 6300) == ArCameraFrameAcquisitionAction.Fault,
+            "camera acquisition with no completed screen presentation still gets only one restart");
+        check(!ArCameraFrameAcquisitionPolicy.IsWorkerStalled(100, 4099) &&
+            ArCameraFrameAcquisitionPolicy.IsWorkerStalled(100, 4100) &&
+            !ArCameraFrameAcquisitionPolicy.IsWorkerStalled(4101, 4100),
+            "the frame worker watchdog distinguishes a prolonged native call from a slow or future update");
+        policy = new();
+        check(Observe(ArCameraFrameAcquisitionEvent.WorkerStalled, 4100) == ArCameraFrameAcquisitionAction.RecoverSession &&
+            Observe(ArCameraFrameAcquisitionEvent.WorkerStalled, 8600) == ArCameraFrameAcquisitionAction.Fault,
+            "a stalled frame worker and the normal frame path share one serialized recovery budget");
+
+        policy = new();
         var first = policy.Observe(run, ArCameraFrameAcquisitionEvent.RetryableFailure, 10);
         var second = policy.Observe(run, ArCameraFrameAcquisitionEvent.RetryableFailure, 260);
         check(first == new ArCameraFrameAcquisitionDecision(ArCameraFrameAcquisitionAction.Wait, 250) &&

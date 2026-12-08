@@ -23,7 +23,8 @@ public partial class CameraPage
     }
 
     private readonly NavigationRecoveryPolicy navigationRecovery = new();
-    private string? lastNavigationQuality;
+    private (long Trip, bool Allowed, NavigationBlockers Blockers, NavigationBlockers Dominant,
+        long Epoch, long World)? lastNavigationQuality;
     private long lastNavigationQualityAt;
 
     private ARGuidanceConfidencePolicy.GuidanceConfidenceSnapshot PresentNavigationQuality(
@@ -37,8 +38,11 @@ public partial class CameraPage
             navigationRecovery.Reset();
             return confidence;
         }
+        long monoNow = Environment.TickCount64;
         var blockers = NavigationBlockers.None;
         if (activeRoute is null) blockers |= NavigationBlockers.Route;
+        if (!ARCameraPresentationPolicy.HasRecentPresentation(ARRenderGenerationBridge.Current, monoNow))
+            blockers |= NavigationBlockers.CameraPresentation;
         if (!frame.IsFresh || !frame.IsTracking || !frame.Pose.IsTracking) blockers |= NavigationBlockers.Tracking;
         if (!gpsFresh || lastGpsConfidence < GpsPdrFusionPolicy.GpsConfidence.Medium) blockers |= NavigationBlockers.Gps;
         if (!headingTrusted) blockers |= NavigationBlockers.Heading;
@@ -47,8 +51,10 @@ public partial class CameraPage
         if (!window.IsAvailable || _routeDisplayProgressPolicy.RegistrationSupportedAt is null)
             blockers |= NavigationBlockers.Registration;
         if (!confidence.AllowsRouteGeometry && blockers == NavigationBlockers.None) blockers |= NavigationBlockers.Geometry;
-        var recovery = navigationRecovery.Evaluate(activeDestinationVersion,
-            confidence.AllowsRouteGeometry ? NavigationBlockers.None : blockers, Environment.TickCount64);
+        var heading = _headingAlignmentService.LastResult;
+        var activeBlockers = confidence.AllowsRouteGeometry ? blockers & NavigationBlockers.CameraPresentation : blockers;
+        var recovery = navigationRecovery.Evaluate(activeDestinationVersion, activeBlockers, monoNow,
+            headingNeedsMovementEvidence: heading is { RequiresMovementValidation: true });
         if (!confidence.AllowsRouteGeometry && recovery.RecommendMap && !routeHazardBlocksGuidance && !lowLightFallbackActive)
             confidence = confidence with { DisplayMessage = recovery.Message };
         // GPS and compass repeatability do not certify a surveyed walking line.
@@ -56,8 +62,8 @@ public partial class CameraPage
             confidence = confidence with { State = ARGuidanceConfidencePolicy.GuidanceConfidenceState.Degraded,
                 DisplayMessage = "Approximate route — follow the street and marked walking access" };
 
-        string signature = $"{activeDestinationVersion}:{confidence.AllowsRouteGeometry}:{blockers}:{frame.TrackingEpoch}:{frame.WorldFrame}";
-        long monoNow = Environment.TickCount64;
+        var signature = (activeDestinationVersion, confidence.AllowsRouteGeometry, activeBlockers,
+            recovery.DominantBlocker, frame.TrackingEpoch, frame.WorldFrame);
         if (signature != lastNavigationQuality || monoNow - lastNavigationQualityAt >= 5000)
         {
             lastNavigationQuality = signature;
@@ -69,11 +75,13 @@ public partial class CameraPage
             var rendered = ARRouteRenderer.Visibility;
             AndroidLog.Info("RescuAR-NavigationQuality",
                 $"NAV_QUALITY trip={activeDestinationVersion}; algorithm='{activeRoute?.Algorithm ?? "none"}'; " +
-                $"allowed={confidence.AllowsRouteGeometry}; blockers={blockers}; recoverySec={recovery.Seconds:F1}; " +
+                $"allowed={confidence.AllowsRouteGeometry}; blockers={activeBlockers}; recoverySec={recovery.Seconds:F1}; " +
+                $"firstBlocker={recovery.FirstBlocker}; dominantBlocker={recovery.DominantBlocker}; dominantSec={recovery.DominantSeconds:F1}; " +
                 $"gpsProvider={reading?.Provider ?? "none"}; gpsAccuracy={reading?.AccuracyMeters:F2}; " +
                 $"gpsAgeMs={(reading is null ? -1 : (NavigationClock.UtcNow - reading.ObservationTime).TotalMilliseconds):F0}; " +
                 $"nativeClock={reading?.AcquisitionMonotonicMilliseconds is not null}; paired={paired}; poseSkewMs={skew}; " +
-                $"headingSource={_headingAlignmentService.LastResult?.Source ?? "none"}; headingTrusted={headingTrusted}; " +
+                $"headingSource={heading?.Source ?? "none"}; headingTrusted={headingTrusted}; " +
+                $"headingNeedsMovementEvidence={heading?.RequiresMovementValidation}; headingDecision={lastLoggedHeadingDisposition}; " +
                 $"registration={_routeDisplayProgressPolicy.LastRegistrationDecision.State}; " +
                 $"geographicHeld={positionObservationHeld}; arObservationHeld={arPositionObservationHeld}; " +
                 $"epoch={frame.TrackingEpoch}; world={frame.WorldFrame}; ground={frame.Anchor.ReferenceGeneration}; " +

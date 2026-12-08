@@ -1,3 +1,4 @@
+using Mapsui.Extensions;
 using Mapsui.Layers;
 using Mapsui.Nts;
 using Mapsui.Styles;
@@ -89,6 +90,20 @@ public sealed class OfflineBasemapController
         if (suppressedForCustomOverlay == suppressed) return;
         suppressedForCustomOverlay = suppressed;
         UpdateConnectivity();
+    }
+
+    public bool HasViewportFeatures(Map map)
+    {
+        if (!ReferenceEquals(activeMap, map)) return false;
+        var viewport = map.Navigator.Viewport;
+        if (viewport.Width <= 0 || viewport.Height <= 0 ||
+            !double.IsFinite(viewport.Resolution) || viewport.Resolution <= 0) return false;
+
+        var extent = viewport.ToExtent();
+        return map.Layers.Any(layer => layer.Enabled &&
+            viewport.Resolution >= layer.MinVisible && viewport.Resolution <= layer.MaxVisible &&
+            (layer is TileLayer || ReferenceEquals(layer, offlineRoads)) &&
+            layer.GetFeatures(extent, viewport.Resolution).Any());
     }
 
     public void Deactivate()

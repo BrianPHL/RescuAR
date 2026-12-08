@@ -1,7 +1,27 @@
+using RescuAR.MAUI.Services;
+
 namespace RescuAR.MAUI.Services.Navigation;
 
 internal readonly record struct CameraStartupPresentation(bool Visible, bool Busy, string Title, string Message)
 {
+    public static string? GetFailureMessage(ArCoreLifecycleSnapshot lifecycle, bool terminalPipelineFailure)
+    {
+        // The view can request startup before Android attaches its surface or
+        // resumes the Activity. Those prerequisites can arrive on the next callback.
+        if (!terminalPipelineFailure && lifecycle.Failure.Classification == ArCoreFailureClassification.Recoverable &&
+            lifecycle.Failure.Code is ArCoreFailureCode.GraphicsUnavailable or
+                ArCoreFailureCode.ActivityUnavailable or ArCoreFailureCode.AvailabilityPending)
+            return null;
+
+        if (!terminalPipelineFailure && lifecycle.State != ArCoreLifecycleState.Faulted &&
+            lifecycle.Failure.Classification != ArCoreFailureClassification.Terminal)
+            return null;
+
+        return string.IsNullOrWhiteSpace(lifecycle.Failure.Message)
+            ? "The camera could not start. Check camera access or switch to 2D Map."
+            : lifecycle.Failure.Message;
+    }
+
     public static CameraStartupPresentation Resolve(bool active, bool running, bool cameraReady,
         TimeSpan waiting, string? failure = null)
     {

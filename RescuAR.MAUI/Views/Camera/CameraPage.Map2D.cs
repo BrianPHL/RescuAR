@@ -1,4 +1,5 @@
 using Microsoft.Maui.Controls;
+using Microsoft.Maui.Dispatching;
 using Microsoft.Maui.Networking;
 using RescuAR.App.Services.Evacuation;
 using RescuAR.MAUI.Services.Navigation;
@@ -12,21 +13,81 @@ public partial class CameraPage
     private CancellationTokenSource? cameraDirectoryPage;
     private bool cameraDirectoryRefreshing;
     private OfflineBasemapController? cameraBasemap;
+    private Mapsui.Map? observedCameraBasemap;
+    private IDispatcherTimer? cameraBasemapDeadline;
+    private string cameraBasemapSourceStatus = string.Empty;
+    private long cameraBasemapOpenedAt;
+    private bool cameraBasemapHasContent;
 
     private void RefreshCameraBasemap()
     {
         if (!pageIsVisible || cameraMapWindowStopped || currentCameraModuleView != CameraModuleViewMode.Map2D)
         {
-            cameraBasemap?.Deactivate();
+            DeactivateCameraBasemap();
             return;
         }
         if (CameraMapControl?.Map is not { } map) return;
+        if (ReferenceEquals(observedCameraBasemap, map)) return;
+
+        DeactivateCameraBasemap();
         cameraBasemap ??= new(message => Dispatcher.Dispatch(() =>
         {
-            if (cameraMapStatusLabel is not null)
-                cameraMapStatusLabel.Text = message;
+            cameraBasemapSourceStatus = message;
+            RefreshCameraBasemapStatus();
         }));
+        observedCameraBasemap = map;
+        cameraBasemapOpenedAt = Environment.TickCount64;
+        cameraBasemapHasContent = false;
+        map.DataChanged += CameraBasemapDataChanged;
+        map.Navigator.FetchRequested += CameraBasemapDataChanged;
+        if (cameraBasemapDeadline is null)
+        {
+            cameraBasemapDeadline = Dispatcher.CreateTimer();
+            cameraBasemapDeadline.Tick += OnCameraBasemapDeadline;
+            cameraBasemapDeadline.IsRepeating = false;
+            cameraBasemapDeadline.Interval = TimeSpan.FromSeconds(8);
+        }
+        cameraBasemapDeadline.Start();
+        RefreshCameraBasemapStatus();
         _ = cameraBasemap.ActivateAsync(map);
+    }
+
+    private void CameraBasemapDataChanged(object? sender, EventArgs args)
+    {
+        var observed = observedCameraBasemap;
+        if (observed is not null && !cameraBasemapHasContent)
+            Dispatcher.Dispatch(() =>
+            {
+                if (ReferenceEquals(observed, observedCameraBasemap) && !cameraBasemapHasContent)
+                    RefreshCameraBasemapStatus();
+            });
+    }
+
+    private void OnCameraBasemapDeadline(object? sender, EventArgs args) => RefreshCameraBasemapStatus();
+
+    private void RefreshCameraBasemapStatus()
+    {
+        if (observedCameraBasemap is not { } map || cameraMapStatusLabel is null) return;
+        if (!cameraBasemapHasContent && cameraBasemap?.HasViewportFeatures(map) == true)
+        {
+            cameraBasemapHasContent = true;
+            cameraBasemapDeadline?.Stop();
+        }
+        cameraMapStatusLabel.Text = cameraBasemapHasContent ? cameraBasemapSourceStatus :
+            Environment.TickCount64 - cameraBasemapOpenedAt < 8_000
+                ? "Loading map details…"
+                : "Map details unavailable.";
+    }
+
+    private void DeactivateCameraBasemap()
+    {
+        if (observedCameraBasemap is not { } map) return;
+        observedCameraBasemap = null;
+        map.DataChanged -= CameraBasemapDataChanged;
+        map.Navigator.FetchRequested -= CameraBasemapDataChanged;
+        cameraBasemapSourceStatus = string.Empty;
+        cameraBasemapDeadline?.Stop();
+        cameraBasemap?.Deactivate();
     }
 
     private void StartCameraShelterDirectory()
@@ -181,7 +242,7 @@ public partial class CameraPage
 
     private void UnobserveCameraMapWindow()
     {
-        cameraBasemap?.Deactivate();
+        DeactivateCameraBasemap();
         StopCameraShelterDirectory();
         UnobserveCameraViewRequests();
         if (cameraMapWindow is null) return;
@@ -210,7 +271,7 @@ public partial class CameraPage
 
     private void StopCameraMapDisplay()
     {
-        cameraBasemap?.Deactivate();
+        DeactivateCameraBasemap();
         StopCameraShelterDirectory();
         CancelRouteRequest("Camera window stopped or page exited.");
         StopRouteProgress("Camera window stopped or page exited.");

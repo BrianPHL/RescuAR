@@ -1057,6 +1057,11 @@ public sealed partial class ArCoreService : IArCoreService
             Tag,
             "ARCore frame loop worker entered.");
 
+        long lastIteration = Environment.TickCount64;
+        using var watchdogCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _ = MonitorCameraFrameLoopAsync(sessionGeneration, () => Interlocked.Read(ref lastIteration),
+            watchdogCancellation.Token);
+
 #if RESCUAR_DIAGNOSTICS
         long profileRun = ARPerformanceProfile.BeginRun(sessionGeneration, Interlocked.Read(ref graphicsGeneration));
 #endif
@@ -1076,6 +1081,7 @@ public sealed partial class ArCoreService : IArCoreService
                 CameraFrameAttempt? attempt = UpdateFrameSerialized(
                     sessionGeneration,
                     cancellationToken);
+                Interlocked.Exchange(ref lastIteration, Environment.TickCount64);
                 if (attempt is { } observed && !HandleCameraFrameAttempt(observed, cancellationToken))
                     break;
 
@@ -1099,6 +1105,7 @@ public sealed partial class ArCoreService : IArCoreService
         }
         finally
         {
+            watchdogCancellation.Cancel();
 #if RESCUAR_DIAGNOSTICS
             ARPerformanceProfile.EndRun(profileRun);
 #endif
@@ -1149,7 +1156,10 @@ public sealed partial class ArCoreService : IArCoreService
                 RecordSerializedFrameDrop(
                     sessionGeneration);
 
-                return null;
+                var run = CurrentCameraFrameRun();
+                if (run.Session != sessionGeneration || sessionPaused || !OwnsCameraFrameRun(run)) return null;
+                return new CameraFrameAttempt(run,
+                    Interlocked.Read(ref cameraFramePublicationCycle), ArCameraFrameAcquisitionEvent.MissingFrame);
             }
 
             gateEntered =
@@ -1273,7 +1283,7 @@ public sealed partial class ArCoreService : IArCoreService
                     renderGeneration,
                     timestamp);
 
-                return null;
+                return missingFrame;
             }
 
             RecordProcessedFrame();

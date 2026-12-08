@@ -660,6 +660,12 @@ namespace RescuAR.App.Views.Camera
             CameraModuleViewMode mode,
             string reason)
         {
+            if (Dispatcher.IsDispatchRequired)
+            {
+                Dispatcher.Dispatch(() => ApplyCameraModuleView(mode, reason));
+                return;
+            }
+
 #if RESCUAR_DIAGNOSTICS
             if (mode != CameraModuleViewMode.ArCamera)
                 CancelRoadDiagnosticWork();
@@ -701,143 +707,7 @@ namespace RescuAR.App.Views.Camera
                     currentFloodVisualization.IsAvailable,
                 $"Camera module view = {mode}; {reason}");
 
-            Dispatcher.Dispatch(
-                () =>
-                {
-                    mapModeLayer.IsVisible =
-                        mapMode;
-
-                    evergineView.IsVisible =
-                        !mapMode;
-
-                    floodDepthOcclusionView.IsVisible =
-                        floodMode &&
-                        !cameraPipelineTerminalFailureVisible;
-
-                    cameraModeStatusBanner.IsVisible =
-                        arCameraMode;
-
-                    floodWaitingBanner.IsVisible =
-                        floodMode &&
-                        !cameraPipelineTerminalFailureVisible &&
-                        !lowLightFallbackActive &&
-                        (!currentFloodVisualization.IsAvailable ||
-                         (HasFloodPreviewHeight() &&
-                          !HasVerifiedArGround())) &&
-                        !safeZoneConfirmed;
-
-                    floodWaitingLabel.Text =
-                        GetFloodWaitingMessage();
-
-                    floodVisualizationLayer.IsVisible =
-                        floodMode &&
-                        !cameraPipelineTerminalFailureVisible &&
-                        currentFloodVisualization.IsAvailable &&
-                        !safeZoneConfirmed;
-
-                    cameraHeaderBackGroup.IsVisible =
-                        !floodMode;
-
-                    cameraZoomControls.IsVisible =
-                        !mapMode;
-
-                    cameraModeSwitcherButton.IsVisible =
-                        !safeZoneConfirmed;
-
-                    navigationAwarenessSheet.IsVisible =
-                        false;
-
-                    CloseFloodSimulationSheet();
-
-                    if (subTabArButton != null && subTabMapButton != null && subTabFloodButton != null)
-                    {
-                        subTabArButton.BackgroundColor = arCameraMode ? Color.FromArgb("#0A8491") : Colors.Transparent;
-                        subTabArLabel.TextColor = arCameraMode ? Colors.White : Color.FromArgb("#64748B");
-
-                        subTabMapButton.BackgroundColor = mapMode ? Color.FromArgb("#0A8491") : Colors.Transparent;
-                        subTabMapLabel.TextColor = mapMode ? Colors.White : Color.FromArgb("#64748B");
-
-                        subTabFloodButton.BackgroundColor = floodMode ? Color.FromArgb("#0A8491") : Colors.Transparent;
-                        subTabFloodLabel.TextColor = floodMode ? Colors.White : Color.FromArgb("#64748B");
-                    }
-
-                    arGuidanceSelectedIcon.IsVisible =
-                        arCameraMode;
-
-                    mapGuidanceSelectedIcon.IsVisible =
-                        mapMode;
-
-                    floodGuidanceSelectedIcon.IsVisible =
-                        floodMode;
-
-                    cameraModeSwitcherMapIcon.IsVisible =
-                        !floodMode;
-
-                    cameraModeSwitcherFloodIcon.IsVisible =
-                        floodMode;
-
-#if RESCUAR_DIAGNOSTICS
-                    diagnosticNavigationControlsHost.IsVisible =
-                        false;
-
-                    developerSafeZoneTestButton.IsVisible =
-                        EnableDeveloperSafeZoneValidation;
-
-                    developerTurnTestButton.IsVisible =
-                        false;
-
-                    developerRerouteTestButton.IsVisible =
-                        false;
-
-                    developerHazardRerouteTestButton.IsVisible =
-                        EnableDeveloperDynamicHazardValidation;
-#endif
-
-                    if (!arCameraMode &&
-                        !floodMode)
-                    {
-                        lowLightFallbackBanner.IsVisible =
-                            false;
-                    }
-
-                    if (!arCameraMode && !mapMode)
-                    {
-                        SetTurnGuidanceVisible(false);
-                        if (mapRouteSummaryPanel != null) mapRouteSummaryPanel.IsVisible = false;
-                    }
-                    else if (!emergencyAdvisoryVisible && !safeZoneConfirmed && activeRoute is not null)
-                    {
-                        RefreshTurnGuidancePanelForCurrentState();
-                    }
-                    else
-                    {
-                        turnGuidancePanel.IsVisible =
-                            false;
-                    }
-
-                    if (mapMode && activeDestinationCoordinate.HasValue && activeRoute != null && mapRouteSummaryPanel != null)
-                    {
-                        mapRouteSummaryPanel.IsVisible = true;
-                        if (mapRouteDestinationNameLabel != null)
-                            mapRouteDestinationNameLabel.Text = $"To: {activeDestinationName}";
-                        if (mapRouteStatsLabel != null)
-                        {
-                            int walkMins = (int)Math.Max(1, Math.Round(activeRoute.TotalDistanceMeters / 80.0));
-                            mapRouteStatsLabel.Text = $"{activeRoute.TotalDistanceMeters:F0} m • ~{walkMins} mins walk";
-                        }
-                    }
-
-                    RefreshEmergencyStatusBanner();
-                    RefreshCameraModuleDynamicUi();
-
-                    if (mapMode)
-                    {
-                        _ = RefreshCameraShelterDirectoryAsync();
-                        _ = Refresh2DMapLocationAsync();
-                        Populate2DMapDestinationCenters();
-                        InitializeOrRefresh2DCameraMap();
-                    }
-                });
+            ApplyCameraModulePresentation(arCameraMode, mapMode, floodMode);
 
 #if ANDROID
             LogDetailedDebug(
@@ -846,9 +716,145 @@ namespace RescuAR.App.Views.Camera
                 $"mode={mode}, reason='{reason}'.");
 #endif
 
-            UpdateArCoreActivityForCurrentView(
-                reason);
+            UpdateArCoreActivityForCurrentView(reason);
             StartRouteRequestIfPossible();
+        }
+
+        private void ApplyCameraModulePresentation(bool arCameraMode, bool mapMode, bool floodMode)
+        {
+            mapModeLayer.IsVisible =
+                mapMode;
+
+            evergineView.IsVisible =
+                !mapMode;
+
+            floodDepthOcclusionView.IsVisible =
+                floodMode &&
+                !cameraPipelineTerminalFailureVisible;
+
+            cameraModeStatusBanner.IsVisible =
+                arCameraMode;
+
+            floodWaitingBanner.IsVisible =
+                floodMode &&
+                !cameraPipelineTerminalFailureVisible &&
+                !lowLightFallbackActive &&
+                (!currentFloodVisualization.IsAvailable ||
+                 (HasFloodPreviewHeight() &&
+                  !HasVerifiedArGround())) &&
+                !safeZoneConfirmed;
+
+            floodWaitingLabel.Text =
+                GetFloodWaitingMessage();
+
+            floodVisualizationLayer.IsVisible =
+                floodMode &&
+                !cameraPipelineTerminalFailureVisible &&
+                currentFloodVisualization.IsAvailable &&
+                !safeZoneConfirmed;
+
+            cameraHeaderBackGroup.IsVisible =
+                !floodMode;
+
+            cameraZoomControls.IsVisible =
+                !mapMode;
+
+            cameraModeSwitcherButton.IsVisible =
+                !safeZoneConfirmed;
+
+            navigationAwarenessSheet.IsVisible =
+                false;
+
+            CloseFloodSimulationSheet();
+
+            if (subTabArButton != null && subTabMapButton != null && subTabFloodButton != null)
+            {
+                subTabArButton.BackgroundColor = arCameraMode ? Color.FromArgb("#0A8491") : Colors.Transparent;
+                subTabArLabel.TextColor = arCameraMode ? Colors.White : Color.FromArgb("#64748B");
+
+                subTabMapButton.BackgroundColor = mapMode ? Color.FromArgb("#0A8491") : Colors.Transparent;
+                subTabMapLabel.TextColor = mapMode ? Colors.White : Color.FromArgb("#64748B");
+
+                subTabFloodButton.BackgroundColor = floodMode ? Color.FromArgb("#0A8491") : Colors.Transparent;
+                subTabFloodLabel.TextColor = floodMode ? Colors.White : Color.FromArgb("#64748B");
+            }
+
+            arGuidanceSelectedIcon.IsVisible =
+                arCameraMode;
+
+            mapGuidanceSelectedIcon.IsVisible =
+                mapMode;
+
+            floodGuidanceSelectedIcon.IsVisible =
+                floodMode;
+
+            cameraModeSwitcherMapIcon.IsVisible =
+                !floodMode;
+
+            cameraModeSwitcherFloodIcon.IsVisible =
+                floodMode;
+
+#if RESCUAR_DIAGNOSTICS
+            diagnosticNavigationControlsHost.IsVisible =
+                false;
+
+            developerSafeZoneTestButton.IsVisible =
+                EnableDeveloperSafeZoneValidation;
+
+            developerTurnTestButton.IsVisible =
+                false;
+
+            developerRerouteTestButton.IsVisible =
+                false;
+
+            developerHazardRerouteTestButton.IsVisible =
+                EnableDeveloperDynamicHazardValidation;
+#endif
+
+            if (!arCameraMode &&
+                !floodMode)
+            {
+                lowLightFallbackBanner.IsVisible =
+                    false;
+            }
+
+            if (!arCameraMode && !mapMode)
+            {
+                SetTurnGuidanceVisible(false);
+                if (mapRouteSummaryPanel != null) mapRouteSummaryPanel.IsVisible = false;
+            }
+            else if (!emergencyAdvisoryVisible && !safeZoneConfirmed && activeRoute is not null)
+            {
+                RefreshTurnGuidancePanelForCurrentState();
+            }
+            else
+            {
+                turnGuidancePanel.IsVisible =
+                    false;
+            }
+
+            if (mapMode && activeDestinationCoordinate.HasValue && activeRoute != null && mapRouteSummaryPanel != null)
+            {
+                mapRouteSummaryPanel.IsVisible = true;
+                if (mapRouteDestinationNameLabel != null)
+                    mapRouteDestinationNameLabel.Text = $"To: {activeDestinationName}";
+                if (mapRouteStatsLabel != null)
+                {
+                    int walkMins = (int)Math.Max(1, Math.Round(activeRoute.TotalDistanceMeters / 80.0));
+                    mapRouteStatsLabel.Text = $"{activeRoute.TotalDistanceMeters:F0} m • ~{walkMins} mins walk";
+                }
+            }
+
+            RefreshEmergencyStatusBanner();
+            RefreshCameraModuleDynamicUi();
+
+            if (mapMode)
+            {
+                _ = RefreshCameraShelterDirectoryAsync();
+                _ = Refresh2DMapLocationAsync();
+                Populate2DMapDestinationCenters();
+                InitializeOrRefresh2DCameraMap();
+            }
         }
 
         private void UpdateArCoreActivityForCurrentView(
@@ -4381,38 +4387,6 @@ namespace RescuAR.App.Views.Camera
                     "Offline graph unavailable; online routing can continue, arrival/access checks are held: " +
                     DiagnosticPrivacyPolicy.FormatException(exception));
                 return null;
-            }
-        }
-
-        private async Task RecoverRouteHeadingAsync(RouteResult route, LocationReading reading)
-        {
-            try
-            {
-                var heading = await _headingAlignmentService.CaptureAsync(reading.Coordinate,
-                    reading.AltitudeMeters, routeProgressCancellation?.Token ?? CancellationToken.None);
-                if (!pageIsVisible || safeZoneConfirmed || !ReferenceEquals(route, activeRoute) ||
-                    !heading.HasValue || !heading.Value.IsAvailable || !heading.Value.IsStable ||
-                    _arCoreService.IsSessionPaused ||
-                    heading.Value.SessionGeneration != ARCameraPoseBridge.CurrentFrame.Generation.SessionGeneration)
-                    return;
-                lock (routeProgressFusionSync)
-                {
-                    lastHeadingAlignment = heading;
-                    activeMapToArYawDegrees = heading.Value.MapToArYawDegrees;
-                    pendingInitialRoute = null;
-                    routeStartupFailureMessage = null;
-                    ResetArRouteVisualMode("AR heading recovered; require fresh road-entry observations");
-                    initialRoadApproachPending = true;
-                    roadEntryConfirmation.Reset();
-                    TryPublishReadyRouteWindow(route, "AR/HEADING-RECOVERED");
-                }
-                AndroidLog.Info(HeadingLogTag, "AR heading recovered without recalculating the geographic route.");
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception exception)
-            {
-                AndroidLog.Warn(HeadingLogTag, "AR heading recovery deferred: " +
-                    DiagnosticPrivacyPolicy.FormatException(exception));
             }
         }
 

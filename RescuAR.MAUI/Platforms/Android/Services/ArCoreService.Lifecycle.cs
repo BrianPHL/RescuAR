@@ -165,6 +165,22 @@ public sealed partial class ArCoreService
                     terminalCameraFailure.Message);
             }
 
+            // A timed-out native update can hold the serialized session gate
+            // after cancellation. Re-entry must wait for it to drain before
+            // reusing the session or reporting a healthy frame producer.
+            if (frameLoopCancellation is { IsCancellationRequested: true } && frameLoopTask is { IsCompleted: false } retiringLoop)
+            {
+                try { await retiringLoop.WaitAsync(FrameLoopDrainTimeout, cancellationToken).ConfigureAwait(false); }
+                catch (TimeoutException)
+                {
+                    return FailLifecycleRequest(requestGeneration, ArCoreFailureCode.TimedOut,
+                        ArCoreFailureClassification.Recoverable,
+                        "The previous camera session is still closing. Switch to 2D Map to continue guidance.");
+                }
+                if (!IsLatestLifecycleRequest(requestGeneration, ArCoreLifecycleTarget.Running))
+                    return SupersededLifecycleRequest(requestGeneration);
+            }
+
             if (session is not null && !sessionPaused && IsFrameLoopRunning)
             {
                 ActivateRenderGenerationIfReady();
