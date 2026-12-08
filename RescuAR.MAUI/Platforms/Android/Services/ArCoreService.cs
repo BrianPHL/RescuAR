@@ -1253,8 +1253,11 @@ public sealed partial class ArCoreService : IArCoreService
                 return null;
             }
 
-            Frame? frame =
-                currentSession.Update();
+            Frame? frame;
+#if RESCUAR_DIAGNOSTICS
+            using (AndroidArTrace.Begin("RescuAR.AR.SessionUpdate"))
+#endif
+                frame = currentSession.Update();
 
             if (frame is null) return missingFrame;
 

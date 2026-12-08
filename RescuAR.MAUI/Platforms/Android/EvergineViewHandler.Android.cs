@@ -9,6 +9,9 @@ using Microsoft.Maui.Handlers;
 using RescuAR;
 using RescuAR.AR;
 using RescuAR.MAUI.Evergine;
+#if RESCUAR_DIAGNOSTICS
+using RescuAR.MAUI.Platforms.Android;
+#endif
 using RescuAR.MAUI.Platforms.Android.Services;
 using RescuAR.MAUI.Services;
 
@@ -212,7 +215,13 @@ namespace RescuAR.MAUI.Evergine
 #endif
                         try
                         {
+#if RESCUAR_DIAGNOSTICS
+                            using (AndroidArTrace.Begin("RescuAR.AR.EngineUpdate"))
+#endif
                             application.UpdateFrame(gameTime);
+#if RESCUAR_DIAGNOSTICS
+                            using (AndroidArTrace.Begin("RescuAR.AR.EngineDrawAndPresent"))
+#endif
                             application.DrawFrame(gameTime);
                             idle = application.WasArDrawSkipped;
                         }

@@ -907,6 +907,9 @@ namespace RescuAR.App.Views.Camera
 
         private void RefreshCameraModuleDynamicUi()
         {
+#if ANDROID && RESCUAR_DIAGNOSTICS
+            using var trace = RescuAR.MAUI.Platforms.Android.AndroidArTrace.Begin("RescuAR.AR.RefreshCameraUi");
+#endif
             RefreshCameraBasemap();
             confirmUserArrivalButton.IsVisible = CanOfferUserArrival();
             RefreshLowLightFallbackState();
@@ -1248,6 +1251,9 @@ namespace RescuAR.App.Views.Camera
 
         private void RefreshArTrackingStatusBanner()
         {
+#if ANDROID && RESCUAR_DIAGNOSTICS
+            using var trace = RescuAR.MAUI.Platforms.Android.AndroidArTrace.Begin("RescuAR.AR.RefreshTrackingStatus");
+#endif
             RefreshArTrackingStatusBannerCore();
             RefreshTurnGuidancePanelForCurrentState();
         }
@@ -2032,6 +2038,9 @@ namespace RescuAR.App.Views.Camera
                 return;
             }
 
+#if ANDROID && RESCUAR_DIAGNOSTICS
+            using var trace = RescuAR.MAUI.Platforms.Android.AndroidArTrace.Begin("RescuAR.AR.RefreshTurnGuidance");
+#endif
             RouteResult? acceptedRoute;
             RouteProgressTracker.ProgressSnapshot progress;
             ARRouteRenderer.PresentedGuidanceSnapshot? presented = null;

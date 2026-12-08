@@ -55,6 +55,7 @@ public sealed partial class ArCoreService
             TryReadAndroidThermalSeverity();
 
 #if RESCUAR_DIAGNOSTICS
+        AndroidArTrace.RecordProfileClock();
         ARPerformanceProfile.RecordSystem(thermalSeverity, temperatureCelsius, powerSaveMode);
 #endif
         ARPowerThermalPolicy.WorkloadDecision previous =

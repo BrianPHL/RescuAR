@@ -165,8 +165,12 @@ internal unsafe sealed class VulkanCameraCommandContext : IDisposable
         if (!submissionPending) return true;
 
         VkFence fence = conversionFence;
-        VkResult result = VulkanNative.vkWaitForFences(
-            graphicsContext.VkDevice, 1, &fence, 1, timeoutNanoseconds);
+        VkResult result;
+#if RESCUAR_DIAGNOSTICS
+        using (AndroidArTrace.Begin("RescuAR.AR.CameraFenceCheck"))
+#endif
+            result = VulkanNative.vkWaitForFences(
+                graphicsContext.VkDevice, 1, &fence, 1, timeoutNanoseconds);
         if (result == VkResult.VK_TIMEOUT)
         {
             if (Environment.TickCount64 - submittedAtMilliseconds >=
@@ -602,8 +606,11 @@ internal unsafe sealed class VulkanCameraCommandContext : IDisposable
         conversionProfileRun = ARPerformanceProfile.CurrentRun;
         conversionSubmittedAt = System.Diagnostics.Stopwatch.GetTimestamp();
 #endif
-        VkResult result =
-            VulkanNative.vkQueueSubmit(
+        VkResult result;
+#if RESCUAR_DIAGNOSTICS
+        using (AndroidArTrace.Begin("RescuAR.AR.CameraSubmit"))
+#endif
+            result = VulkanNative.vkQueueSubmit(
                 graphicsQueue,
                 1,
                 &submitInfo,
