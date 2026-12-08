@@ -39,7 +39,7 @@ public partial class CameraPage
     private string? lastRegistrationRejection;
     private long lastRegistrationRejectionAt;
     private long routeWindowPublishedCount, routeWindowReusedCount;
-    private (long Trip, bool Available, WalkingLineKind Kind)? lastAStarWalkingLine;
+    private (RouteResult Route, long Trip, bool Available, WalkingLineKind Kind)? lastFloorWalkingLine;
     private sealed record RegisteredPublication(RouteResult Route, long BridgeVersion, long Ground,
         long Epoch, long World, long Calibration, string AlignmentSource, double Progress, double Window,
         GeoCoordinate Coordinate, float X, float Z);
@@ -226,7 +226,7 @@ public partial class CameraPage
             LogPositionInnovation(verifiedPosition, route, reading, motion);
             verifiedPosition = new(route, reading.ObservationTime, reading.AccuracyMeters!.Value,
                 update.CommittedProgressMeters, motion, reading.Coordinate, update.RawProgressMeters);
-            HoldAStarWalkingLineIfUnqualified();
+            HoldWalkingLineIfUnqualified();
         }
     }
 
@@ -236,11 +236,11 @@ public partial class CameraPage
         lock (routeProgressFusionSync)
         {
             if (!ReferenceEquals(route, activeRoute)) return RejectRegisteredWindow("route identity changed", source);
-            double window = AStarRouteDisplayPolicy.GetWalkableWindowMeters(route, position.ProgressMeters,
+            double window = RouteWalkingLinePolicy.GetWalkableWindowMeters(route, position.ProgressMeters,
                 GetCurrentArRouteVisualWindowMeters());
             if (window <= 0)
             {
-                ClearAStarWalkingLine();
+                ClearWalkingLine();
                 return RejectRegisteredWindow("no mapped walking line at the current progress", source);
             }
             if (arPositionObservationHeld) return RejectRegisteredWindow("GPS and AR registration disagree", source);
@@ -269,7 +269,7 @@ public partial class CameraPage
                 cached.Ground == frame.Anchor.ReferenceGeneration && cached.Epoch == frame.TrackingEpoch &&
                 cached.World == frame.WorldFrame && cached.Calibration == _headingAlignmentService.CalibrationRevision &&
                 cached.AlignmentSource == reference.Source && cached.Window == window &&
-                CanRetainAStarWalkingWindow(route, position.ProgressMeters, ARRouteBridge.Current) &&
+                CanRetainWalkingWindow(route, position.ProgressMeters, ARRouteBridge.Current) &&
                 Math.Abs(cached.Progress - position.ProgressMeters) < 3)
             {
                 var delta = RescuAR.Navigation.Projection.MapToArCoordinates.Rotate(
@@ -380,6 +380,9 @@ public partial class CameraPage
         if (!preview.IsAvailable || preview.NavigationState.VisualKind != RouteVisualKind.RouteWindow ||
             !owner.Active || owner.Trip != activeDestinationVersion || owner.Geometry != route.GeometryFingerprint ||
             owner.Window != preview.Version || !preview.Placement.IsFor(frame)) return false;
+        double progress = TryGetObservedDisplayPosition(route, out var position)
+            ? position.ProgressMeters : _routeProgressTracker.Current.CommittedProgressMeters;
+        if (!CanRetainWalkingWindow(route, progress, preview)) return false;
         var now = NavigationClock.UtcNow;
         return RescuAR.Navigation.Projection.MappedRoutePreviewPolicy.CanRetain(verified.At, now,
             HasSupportedRouteRegistration(route, preview.NavigationState.WindowStartProgressMeters, now));
@@ -430,7 +433,7 @@ public partial class CameraPage
                 Math.Abs(window.TotalDistanceMeters - route.TotalDistanceMeters) > 0.5 ||
                 window.RouteGeometryFingerprint != route.GeometryFingerprint ||
                 window.DestinationVersion != activeDestinationVersion ||
-                !CanRetainAStarWalkingWindow(route, position.ProgressMeters, window) ||
+                !CanRetainWalkingWindow(route, position.ProgressMeters, window) ||
                 !RouteAnchorRecoveryPolicy.TryRebaseWindow(window, frame, from, to,
                     NavigationClock.UtcNow, out var points, out var placement)) return false;
             ARRouteBridge.Publish(points, window.Algorithm, window.TotalDistanceMeters,
@@ -456,46 +459,49 @@ public partial class CameraPage
         return true;
     }
 
-    private bool HoldAStarWalkingLineIfUnqualified()
+    private bool HoldWalkingLineIfUnqualified()
     {
         lock (routeProgressFusionSync)
         {
-            if (activeRoute is not { } route || !AStarRouteDisplayPolicy.AppliesTo(route))
+            if (activeRoute is not { } route || !RouteWalkingLinePolicy.RequiresWalkingLine(route))
             {
-                lastAStarWalkingLine = null;
+                lastFloorWalkingLine = null;
                 return false;
             }
             var progress = _routeProgressTracker.Current;
             double position = TryGetObservedDisplayPosition(route, out var display)
                 ? display.ProgressMeters : progress.CommittedProgressMeters;
-            double walkingWindow = AStarRouteDisplayPolicy.GetWalkableWindowMeters(route, position,
+            double walkingWindow = RouteWalkingLinePolicy.GetWalkableWindowMeters(route, position,
                 LocalArNavigationPolicy.ApproachWindowMeters);
             bool canShow = walkingWindow > 0;
-            WalkingLineKind kind = AStarRouteDisplayPolicy.GetWalkingLineKind(route, position);
-            var state = (activeDestinationVersion, canShow, kind);
-            if (lastAStarWalkingLine != state)
+            WalkingLineKind kind = RouteWalkingLinePolicy.GetWalkingLineKind(route, position);
+            var state = (route, activeDestinationVersion, canShow, kind);
+            if (lastFloorWalkingLine != state)
             {
-                lastAStarWalkingLine = state;
+                lastFloorWalkingLine = state;
+                string eventName = IsMldRoute(route) ? "NAV_MLD_WALKING_LINE" : "NAV_ASTAR_WALKING_LINE";
                 AndroidLog.Info(ProgressLogTag,
-                    $"NAV_ASTAR_WALKING_LINE trip={activeDestinationVersion}; kind={kind}; " +
+                    $"{eventName} trip={activeDestinationVersion}; kind={kind}; " +
                     $"floorEligible={canShow}; progress={position:F2}m; walkingWindow={walkingWindow:F2}m.");
             }
             var window = ARRouteBridge.Current;
-            if (!canShow || window.IsAvailable && !CanRetainAStarWalkingWindow(route, position, window))
-                ClearAStarWalkingLine();
+            if (!canShow || window.IsAvailable && !CanRetainWalkingWindow(route, position, window))
+                ClearWalkingLine();
             return !canShow;
         }
     }
 
-    private bool CanRetainAStarWalkingWindow(RouteResult route, double progress, ARRouteBridge.RouteSnapshot window) =>
-        !AStarRouteDisplayPolicy.AppliesTo(route) ||
+    private bool CanRetainWalkingWindow(RouteResult route, double progress, ARRouteBridge.RouteSnapshot window) =>
+        !RouteWalkingLinePolicy.RequiresWalkingLine(route) ||
         (window.IsAvailable && window.NavigationState.VisualKind == RouteVisualKind.RouteWindow &&
             window.RouteGeometryFingerprint == route.GeometryFingerprint && window.DestinationVersion == activeDestinationVersion &&
-            AStarRouteDisplayPolicy.CanRetainWalkingWindow(route, progress,
+            RouteWalkingLinePolicy.CanRetainWalkingWindow(route, progress,
                 window.NavigationState.WindowStartProgressMeters, window.Points[^1].DistanceFromWindowStartMeters));
 
-    private void ClearAStarWalkingLine()
+    private void ClearWalkingLine()
     {
+        if (ARRouteBridge.Current.IsAvailable || MldGuidanceBridge.Current.AllowsPath)
+            ARCameraSpatialController.SetRouteRenderingEnabled(false, "mapped walking line unavailable");
         if (ARRouteBridge.Current.IsAvailable) ARRouteBridge.Clear();
         lastRegisteredPublication = null;
         aStarPreviewOwner = null;

@@ -436,7 +436,7 @@ public sealed class MLDARIntegrationService
                 $"applied={boundedWindowMeters:F1} m.");
         }
 
-        boundedWindowMeters = AStarRouteDisplayPolicy.GetWalkableWindowMeters(route, startDistanceMeters, boundedWindowMeters);
+        boundedWindowMeters = RouteWalkingLinePolicy.GetWalkableWindowMeters(route, startDistanceMeters, boundedWindowMeters);
         if (boundedWindowMeters <= 0)
         {
             // Walking-access loss supersedes the ordinary window hold. A

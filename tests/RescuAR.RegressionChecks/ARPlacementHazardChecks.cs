@@ -45,7 +45,7 @@ internal static class ARPlacementHazardChecks
                 if (points.Count > 0) length += points[^1].Coordinate.DistanceTo(coordinate);
                 points.Add(new(coordinate, length)
                 {
-                    IncomingSegment = points.Count > 0 && algorithm == "AStar"
+                    IncomingSegment = points.Count > 0
                         ? new RouteSegmentSource(points.Count, "hazard-walkway-fixture", WalkingLineKind.MappedWalkway) : null
                 });
             }

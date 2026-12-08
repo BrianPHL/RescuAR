@@ -7,6 +7,7 @@ using RescuAR.Diagnostics;
 using RescuAR.Navigation.Guidance;
 using RescuAR.Navigation.Models;
 using RescuAR.Navigation.Progress;
+using RescuAR.Navigation.Projection;
 
 namespace RescuAR.Navigation.Diagnostics;
 
@@ -295,11 +296,16 @@ public static class NavigationDecisionReplay
                             AStarDestinationAccessPolicy.ShouldShow(route, requested[^1], fused.RemainingMeters,
                                 reading.Coordinate, reading.AccuracyMeters, reading.ObservationTimeUtc, now,
                                 observation.IsHeld || !stability.Reliable || state.Fusion.IsRouteIdentitySuspended);
+                        bool? walkingLineAvailableAtProgress = RouteWalkingLinePolicy.RequiresWalkingLine(route)
+                            ? RouteWalkingLinePolicy.GetWalkableWindowMeters(route, fused.CommittedProgressMeters,
+                                LocalArNavigationPolicy.ApproachWindowMeters) > 0
+                            : null;
                         Add(new { reading.Provider, reading.AccuracyMeters, reading.Latitude, reading.Longitude,
                             reading.ObservationTimeUtc, ageMilliseconds = (now - reading.ObservationTimeUtc).TotalMilliseconds,
                             gpsDisplacementMeters = gpsDisplacement, trackedDisplacementMeters = trackedDisplacement,
                             observation, stability, matched, fusion, computedProgressMeters = fused.CommittedProgressMeters,
-                            recordedProgressMeters = recordedProgress, differs, aStarUnmappedAccessNotice });
+                            recordedProgressMeters = recordedProgress, differs, aStarUnmappedAccessNotice,
+                            walkingLineAvailableAtProgress });
                         break;
                     }
                     case "navigation.pdr":

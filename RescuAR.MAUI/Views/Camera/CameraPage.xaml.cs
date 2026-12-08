@@ -1318,7 +1318,7 @@ namespace RescuAR.App.Views.Camera
                 _arCoreService.TrackingSnapshot;
 
             bool walkingLineHeld = currentCameraModuleView == CameraModuleViewMode.ArCamera &&
-                HoldAStarWalkingLineIfUnqualified();
+                HoldWalkingLineIfUnqualified();
             if (!walkingLineHeld && pageIsVisible && currentCameraModuleView == CameraModuleViewMode.ArCamera &&
                 activeRoute is { } trackedRoute)
                 TryPublishReadyRouteWindow(trackedRoute, "AR/REGISTERED-MOTION");
@@ -1687,12 +1687,12 @@ namespace RescuAR.App.Views.Camera
                 confidence = confidence with { AllowsRouteGeometry = false,
                     State = ARGuidanceConfidencePolicy.GuidanceConfidenceState.Recovery,
                     DisplayMessage = "Checking AR placement — geographic guidance continues" };
-            confidence = ResolveMldPresentation(confidence, route, placementFrame);
-            confidence = PresentNavigationQuality(confidence, route, placementFrame, headingTrusted, gpsFresh);
             if (walkingLineHeld && !routeHazardBlocksGuidance && !lowLightFallbackActive)
                 confidence = confidence with { AllowsRouteGeometry = false,
                     State = ARGuidanceConfidencePolicy.GuidanceConfidenceState.Recovery,
                     DisplayMessage = "Mapped walking line unavailable — follow text guidance or use 2D Map" };
+            confidence = ResolveMldPresentation(confidence, route, placementFrame);
+            confidence = PresentNavigationQuality(confidence, route, placementFrame, headingTrusted, gpsFresh);
             bool confidenceChanged =
                 confidence.State !=
                     lastArGuidanceConfidence.State ||
@@ -10027,8 +10027,8 @@ namespace RescuAR.App.Views.Camera
                 if (!TryGetBoundedDisplayPosition(route, _routeProgressTracker.Current.CommittedProgressMeters,
                         NavigationClock.UtcNow, out var displayPosition, out _))
                     return CompleteGroundHandoffAwaitingPosition();
-                if (AStarRouteDisplayPolicy.AppliesTo(route) &&
-                    AStarRouteDisplayPolicy.GetWalkableWindowMeters(route, displayPosition.ProgressMeters,
+                if (RouteWalkingLinePolicy.RequiresWalkingLine(route) &&
+                    RouteWalkingLinePolicy.GetWalkableWindowMeters(route, displayPosition.ProgressMeters,
                         LocalArNavigationPolicy.ApproachWindowMeters) <= 0)
                     return CompleteGroundHandoffAwaitingPosition();
                 startDistanceMeters = displayPosition.ProgressMeters;

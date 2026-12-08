@@ -789,8 +789,8 @@ Check(CanReach(separateRegions, C(0), C(20)) &&
     CanReach(separateRegions, C(10000), C(10020)) &&
     !CanReach(separateRegions, C(0), C(10000)),
     "separate regional extracts retain local connections without invented links");
-var denseGeometry = Route(Enumerable.Range(0,220)
-    .Select(i => C(i*0.2, i%2 == 0 ? 0 : 0.2)).ToArray());
+var denseGeometry = AsMappedWalkingRoute(Route(Enumerable.Range(0,220)
+    .Select(i => C(i*0.2, i%2 == 0 ? 0 : 0.2)).ToArray()));
 var dense = new RouteResult(denseGeometry.Points, denseGeometry.TotalDistanceMeters, "MLD");
 ARRouteBridge.Clear();
 Check(new MLDARIntegrationService(new FixedRoutingService(dense))

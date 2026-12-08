@@ -129,7 +129,7 @@ internal static class AStarRouteDisplayChecks
         check(route.Points.Count == 2 &&
             AStarDestinationAccessPolicy.GetUnmappedGapMeters(route, destination) is double gap && Math.Abs(gap - 22) < .01 &&
             route.Points[^1].Coordinate.DistanceTo(C(100)) < .01 &&
-            AStarRouteDisplayPolicy.GetWalkableWindowMeters(route, 0, 7.5) == 0,
+            RouteWalkingLinePolicy.GetWalkableWindowMeters(route, 0, 7.5) == 0,
             "A* destination access: a 22m gap on a shared road never gains a connector or floor ribbon");
         check(AStarDestinationAccessPolicy.ShouldShow(route, destination, .17, reading, 1.5, now, now, false) &&
             !UserArrivalConfirmationPolicy.CanOffer(reading, destination, 1.5, now, now),
@@ -201,12 +201,12 @@ internal static class AStarRouteDisplayChecks
         check(Publish(route, clippedStart, 2) && Math.Abs(ARRouteBridge.Current.Points[^1].DistanceFromWindowStartMeters - 2) < .01,
             "A* walking line: walking qualification cannot extend a shorter requested hazard prefix");
         check(!Publish(route, crossingEnd, 7.5) && !ARRouteBridge.Current.IsAvailable &&
-            !AStarRouteDisplayPolicy.CanRetainWalkingWindow(route, crossingEnd, clippedStart, 7),
+            !RouteWalkingLinePolicy.CanRetainWalkingWindow(route, crossingEnd, clippedStart, 7),
             "A* walking line: exact entry into a shared road clears the previous bridge even when ordinary publication would retain it");
 
         double walkwayRestart = route.Points[^2].DistanceFromStartMeters;
         check(Publish(route, walkwayRestart, 7.5) &&
-            !AStarRouteDisplayPolicy.CanRetainWalkingWindow(route, clippedStart, walkwayRestart, 7.5),
+            !RouteWalkingLinePolicy.CanRetainWalkingWindow(route, clippedStart, walkwayRestart, 7.5),
             "A* walking line: a later mapped walkway may publish without retaining a window across the unsupported gap");
         var unknown = new RouteResult(route.Points.Select(p => p with { IncomingSegment = null }).ToArray(),
             route.TotalDistanceMeters, route.Algorithm, route.Provenance);
@@ -214,7 +214,10 @@ internal static class AStarRouteDisplayChecks
             !ARRouteBridge.Current.IsAvailable,
             "A* walking line: identical coordinates without segment evidence cannot reuse a previously qualified floor ribbon");
         var mld = new RouteResult(unknown.Points, route.TotalDistanceMeters, "MLD (Railway OSRM)", new RouteProvenance("MLD"));
-        check(Publish(mld, crossingEnd, 7.5) && ARRouteBridge.Current.IsAvailable,
-            "MLD lock: offline A* walking evidence is not required for an MLD window");
+        check(!Publish(mld, crossingEnd, 7.5) && !ARRouteBridge.Current.IsAvailable &&
+            mld.GeometryFingerprint == route.GeometryFingerprint &&
+            RouteDisplayProgressPolicy.TryAtDistance(mld, crossingEnd, out var mldGeographic) &&
+            mldGeographic.ProgressMeters == crossingEnd,
+            "MLD display: unclassified geometry is withheld from AR while preserving geographic route progress");
     }
 }

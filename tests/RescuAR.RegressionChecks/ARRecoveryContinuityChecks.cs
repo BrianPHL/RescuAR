@@ -19,7 +19,7 @@ internal static class ARRecoveryContinuityChecks
             if (points.Count > 0) distance += points[^1].Coordinate.DistanceTo(coordinate);
             points.Add(new(coordinate, distance)
             {
-                IncomingSegment = points.Count > 0 && algorithm == "AStar"
+                IncomingSegment = points.Count > 0
                     ? new RouteSegmentSource(points.Count, "recovery-walkway-fixture", WalkingLineKind.MappedWalkway) : null
             });
         }

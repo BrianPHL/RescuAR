@@ -14,8 +14,8 @@ internal static class RouteDisplayProgressChecks
         {
             var a = C(0); var b = C(100); var c = C(100, 100);
             double first = a.DistanceTo(b), total = first + b.DistanceTo(c);
-            RouteSegmentSource? Walkway(int edge) => algorithm == "AStar"
-                ? new RouteSegmentSource(edge, "progress-walkway-fixture", WalkingLineKind.MappedWalkway) : null;
+            RouteSegmentSource Walkway(int edge) =>
+                new(edge, "progress-walkway-fixture", WalkingLineKind.MappedWalkway);
             return new(new[] { new RoutePoint(a, 0), new RoutePoint(b, first) { IncomingSegment = Walkway(1) },
                 new RoutePoint(c, total) { IncomingSegment = Walkway(2) } }, total, algorithm);
         }

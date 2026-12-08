@@ -21,11 +21,11 @@ internal static class MldGuidanceOwnershipChecks
             .Select(p => new GeoCoordinate(p[1].GetDouble(), p[0].GetDouble())).ToArray();
         using var handler = new RecordedResponse(json);
         using var client = new HttpClient(handler);
-        var route = await new MLDRoutingService(client, "https://offline.invalid")
+        var recordedRoute = await new MLDRoutingService(client, "https://offline.invalid")
             .FindRouteAsync(source[0], source[^1]);
-        check(route is { Points.Count: 6 } && route.Points.Select(p => p.Coordinate).SequenceEqual(source),
+        check(recordedRoute is { Points.Count: 6 } && recordedRoute.Points.Select(p => p.Coordinate).SequenceEqual(source),
             "MLD: the production HTTP parser preserves the website's six C. Benitez coordinates in order");
-        check(route is not null && Math.Abs(route.TotalDistanceMeters - 250.660843) < .001 &&
+        check(recordedRoute is not null && Math.Abs(recordedRoute.TotalDistanceMeters - 250.660843) < .001 &&
             document.RootElement.GetProperty("routes")[0].GetProperty("distance").GetDouble() == 251,
             "MLD: progress follows the precise geometry length rather than the server's rounded 251 metres");
 
@@ -37,6 +37,33 @@ internal static class MldGuidanceOwnershipChecks
         try
         {
             var now = DateTimeOffset.UtcNow;
+            var publisher = new MLDARIntegrationService(new UnusedRouter());
+            var handoff = new OfflineRouteHandoffPolicy();
+            MldGuidanceBridge.SetRouteOwner(recordedRoute, Trip);
+            check(!publisher.PublishInitialRoute(recordedRoute, Yaw) && !ARRouteBridge.Current.IsAvailable &&
+                !MldGuidanceBridge.AllowsStandaloneArrow, "MLD: unclassified C. Benitez geometry does not supply a floor route or arrow");
+            check(handoff.Observe(recordedRoute!, Trip, internetAvailable: false, now: 1000) &&
+                !publisher.PublishProgressWindow(recordedRoute!, 0, source[0], Yaw, 0, 0) &&
+                !ARRouteBridge.Current.IsAvailable && MldGuidanceBridge.Current.Active,
+                "MLD: saved-route handoff keeps its geographic route without bypassing walking-line protection");
+
+            // Positive presentation fixtures supply explicit walking evidence independently
+            // of the recorded route, whose parser/provenance are exercised above.
+            var points = recordedRoute!.Points.Select((point, index) => index == 0 ? point :
+                point with { IncomingSegment = new(index, "mapped-walkway-fixture", WalkingLineKind.MappedWalkway) }).ToArray();
+            var route = new RouteResult(points, recordedRoute.TotalDistanceMeters, recordedRoute.Algorithm, recordedRoute.Provenance);
+            check(route.GeometryFingerprint == recordedRoute.GeometryFingerprint,
+                "MLD: walking-line admission does not alter accepted geometry identity");
+            var mixed = new RouteResult([
+                new(source[0], 0), new(source[1], 8) { IncomingSegment = points[1].IncomingSegment },
+                new(source[2], 16),
+                new(source[3], 24) { IncomingSegment = new(3, "crossing-fixture", WalkingLineKind.MarkedCrossing) }],
+                24, route.Algorithm);
+            check(RouteWalkingLinePolicy.GetWalkableWindowMeters(mixed, 6, 10) == 2 &&
+                !RouteWalkingLinePolicy.CanRetainWalkingWindow(mixed, 8, 6, 3) &&
+                RouteWalkingLinePolicy.GetWalkableWindowMeters(mixed, 8, 10) == 0 &&
+                RouteWalkingLinePolicy.GetWalkableWindowMeters(mixed, 17, 10) == 7,
+                "MLD: the bounded floor window stops at an unverified span and resumes on a mapped crossing");
             var tracker = new RouteProgressTracker();
             tracker.SetRoute(route!);
             var fix = tracker.Update(source[0], 5);
@@ -45,7 +72,6 @@ internal static class MldGuidanceOwnershipChecks
             var motion = new RouteBacktrackingPolicy.TrackedMotion(3, -9, Yaw,
                 Generation.SessionGeneration, 1, 2, 0);
             physical.ObserveRegistration(route!, fix, now, now, motion);
-            var publisher = new MLDARIntegrationService(new UnusedRouter());
 
             (ARRouteBridge.RouteSnapshot Window, ARCameraPoseBridge.SpatialSnapshot Frame) PublishAt(
                 double progress, long ground = 1, double metres = 40, bool renewOrigin = false)
@@ -61,7 +87,8 @@ internal static class MldGuidanceOwnershipChecks
                     TrackingEpoch: frame.TrackingEpoch, WorldFrame: frame.WorldFrame);
                 if (!publisher.PublishProgressWindow(route!, progress, position.RoadCoordinate, Yaw,
                         reference.WorldX - anchorX, reference.WorldZ - anchorZ, metres,
-                        sourceSegmentIndex: position.SegmentIndex, placement: placement, registeredReference: reference))
+                        sourceSegmentIndex: position.SegmentIndex, placement: placement, registeredReference: reference,
+                        destinationVersion: Trip))
                     throw new InvalidOperationException($"The production MLD publisher rejected the {progress} m fixture.");
                 return (ARRouteBridge.Current, frame);
             }

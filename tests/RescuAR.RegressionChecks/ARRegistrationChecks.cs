@@ -20,7 +20,7 @@ internal static class ARRegistrationChecks
         var points = coordinates.Select((c, i) =>
         {
             if (i > 0) d += coordinates[i - 1].DistanceTo(c);
-            return new RoutePoint(c, d) { IncomingSegment = i > 0 && provider == "AStar"
+            return new RoutePoint(c, d) { IncomingSegment = i > 0
                 ? new RouteSegmentSource(i, "registered-walkway-fixture", WalkingLineKind.MappedWalkway) : null };
         }).ToArray();
         return new(points, d, provider);
@@ -121,7 +121,7 @@ internal static class ARRegistrationChecks
             : new[] { 0.0, 78.986, 95.429, 179.151, 220.250, 249.120 };
         var route = new RouteResult(east.Select((e, i) => new RoutePoint(C(e, north[i]), distance[i])
         {
-            IncomingSegment = i > 0 && !mld
+            IncomingSegment = i > 0
                 ? new RouteSegmentSource(i, "placement-fixture", WalkingLineKind.MappedWalkway) : null
         }).ToArray(),
             distance[^1], provider);

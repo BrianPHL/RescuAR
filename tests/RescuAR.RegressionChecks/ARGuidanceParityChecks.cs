@@ -33,7 +33,10 @@ internal static class ARGuidanceParityChecks
         ARRenderGenerationBridge.Activate(new(970, 971, 972));
         try
         {
-            foreach (var route in new[] { onlineRoute!, offlineRoute! })
+            var qualifiedOnline = new RouteResult(onlineRoute!.Points.Select((point, index) => index == 0 ? point :
+                point with { IncomingSegment = new(index, "provider-parity-fixture", WalkingLineKind.MappedWalkway) }).ToArray(),
+                onlineRoute.TotalDistanceMeters, onlineRoute.Algorithm, onlineRoute.Provenance);
+            foreach (var route in new[] { qualifiedOnline, offlineRoute! })
                 CheckGuidance(route, now, check);
             await CheckReplanning(graph, onlineRoute!, offlineRoute!, now, check);
         }

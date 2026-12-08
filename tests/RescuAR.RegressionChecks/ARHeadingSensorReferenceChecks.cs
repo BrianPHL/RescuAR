@@ -96,7 +96,8 @@ internal static class ARHeadingSensorReferenceChecks
                     Environment.TickCount64, 0, 0, 0, 0, at, "SENSOR_REFERENCE_RECOVERY", 40,
                     TrackingEpoch: frame.TrackingEpoch, WorldFrame: frame.WorldFrame);
                 check(new MLDARIntegrationService(new RecordedRoute(route)).PublishProgressWindow(route, 0, C(0),
-                        40, 0, 0, sourceSegmentIndex: 0, placement: placement, registeredReference: reference) &&
+                        40, 0, 0, sourceSegmentIndex: 0, placement: placement, registeredReference: reference,
+                        destinationVersion: 6403) &&
                     ARRouteBridge.Current.IsAvailable && heading.LastResult is { IsStable: true },
                     $"{algorithm}: the production registered publisher receives geometry without compass lockout");
                 if (MldGuidanceBridge.IsMld(algorithm))

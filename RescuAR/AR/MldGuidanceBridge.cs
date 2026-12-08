@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using RescuAR.Diagnostics;
 using RescuAR.Navigation.Models;
+using RescuAR.Navigation.Progress;
 
 namespace RescuAR.AR;
 
@@ -72,7 +73,22 @@ public static class MldGuidanceBridge
         lock (sync)
         {
             var owner = current;
-            if (!Owns(owner, source, trip) || owner.State == Phase.Arrived || !WindowMatches(window, frame)) return;
+            if (!Owns(owner, source, trip) || owner.State == Phase.Arrived || !WindowMatches(window, frame) ||
+                window.RouteGeometryFingerprint != source.GeometryFingerprint ||
+                window.DestinationVersion != trip || window.Points.Count < 2 ||
+                window.NavigationState.VisualKind != RouteVisualKind.RouteWindow)
+                return;
+            double start = window.NavigationState.WindowStartProgressMeters;
+            if (!RouteWalkingLinePolicy.CanRetainWalkingWindow(source, start, start,
+                    window.Points[^1].DistanceFromWindowStartMeters))
+            {
+                Install(owner with { Window = -1, AllowsPath = false,
+                    State = hazardBlocked ? Phase.Blocked : Phase.Recovering,
+                    Message = hazardBlocked ? hazardMessage ?? "Hazard on route — check the map" :
+                        "Mapped walking line unavailable — follow text guidance or use 2D Map",
+                    Cause = "mapped walking line unavailable" });
+                return;
+            }
             bool retained = owner.AllowsPath && owner.Calibration == calibration &&
                 owner.Session == frame.Generation.SessionGeneration && owner.Epoch == frame.TrackingEpoch &&
                 owner.World == frame.WorldFrame;

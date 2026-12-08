@@ -20,7 +20,8 @@ internal static class MldHeadingRecoveryChecks
         heading.ResetSessionCalibration("MLD inherited-heading fixture");
         long timestamp = 1000;
         GeoCoordinate C(double east) => new(0, east / 111_195);
-        var route = new RouteResult([new(C(0), 0), new(C(100), 100)], 100,
+        var route = new RouteResult([new(C(0), 0),
+            new(C(100), 100) { IncomingSegment = new(1, "heading-recovery-fixture", WalkingLineKind.MappedWalkway) }], 100,
             "MLD (Railway OSRM)", new RouteProvenance("MLD"));
         void Pose(long? acquiredAt = null)
         {
@@ -102,7 +103,8 @@ internal static class MldHeadingRecoveryChecks
                 TrackingEpoch: frame.TrackingEpoch, WorldFrame: frame.WorldFrame);
             MldGuidanceBridge.SetRouteOwner(route, trip);
             check(new MLDARIntegrationService(new RecordedRoute(route)).PublishProgressWindow(route, 0, C(0),
-                    recovered.Value.MapToArYawDegrees, 0, 0, sourceSegmentIndex: 0, placement: placement, registeredReference: reference),
+                    recovered.Value.MapToArYawDegrees, 0, 0, sourceSegmentIndex: 0, placement: placement,
+                    registeredReference: reference, destinationVersion: trip),
                 "MLD: the normal registered publisher produces the mapped route after heading recovery");
             MldGuidanceBridge.RebindPublishedWindow(route, trip, heading.CalibrationRevision,
                 ARRouteBridge.Current, frame, false, null);

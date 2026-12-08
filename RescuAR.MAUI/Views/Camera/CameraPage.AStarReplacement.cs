@@ -101,7 +101,7 @@ public partial class CameraPage
             !frame.IsFresh || !frame.IsTracking || !frame.Pose.IsTracking || !HasCurrentRouteHeading() ||
             !preview.Placement.IsFor(frame)) return false;
         if (!TryGetObservedDisplayPosition(route, out var position) ||
-            !CanRetainAStarWalkingWindow(route, position.ProgressMeters, preview)) return false;
+            !CanRetainWalkingWindow(route, position.ProgressMeters, preview)) return false;
         var current = new AStarMappedPreviewPolicy.Owner(activeDestinationVersion, route.GeometryFingerprint,
             preview.Version, frame.Generation.SessionGeneration, frame.Anchor.ReferenceGeneration,
             frame.TrackingEpoch, frame.WorldFrame, _headingAlignmentService.CalibrationRevision);

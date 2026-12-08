@@ -236,8 +236,8 @@ public partial class CameraPage
         var destination = NavigationDestinationBridge.Current;
         var frame = ARCameraPoseBridge.CurrentFrame;
         bool onSharedRoad = cue is { ReturningToRoute: false, Owner.Role: "MAPPED_TARGET" } &&
-            lastAStarWalkingLine is { Available: false, Kind: WalkingLineKind.SharedRoad } line &&
-            line.Trip == activeDestinationVersion;
+            lastFloorWalkingLine is { Available: false, Kind: WalkingLineKind.SharedRoad } line &&
+            ReferenceEquals(line.Route, activeRoute) && line.Trip == activeDestinationVersion;
         if (onSharedRoad)
         {
             ARRoadApproachBridge.Clear("route has no mapped walking line");
