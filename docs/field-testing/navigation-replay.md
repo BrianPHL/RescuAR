@@ -83,7 +83,9 @@ The structured stream includes:
   advances, arrival observations and explicit user arrival choices.
 - Visual arrival eligibility and strict automatic speech evidence are separate
   replay results. Diagnostic cue dispatch records indicate a spoken announcement
-  was requested. They do not capture the device's audible output.
+  was requested. New captures record the utterance ID and Android speech lifecycle
+  separately, including queue acceptance, engine start, completion, cancellation,
+  and failure. Confirm audible delivery with field audio.
 - Build identity, capture ID, monotonically increasing event sequence and
   checkpoint/drop records. Unavailable numeric values remain named JSON strings
   such as `"NaN"`; they are not converted into invented measurements.
@@ -146,6 +148,10 @@ It uses captured evaluation times instead of the current clock to age fixes.
 Registration observations expose computed and recorded states. For A* navigation
 observations, the report can also show eligibility for the unmapped final-approach
 card when the recorded route contains the original destination.
+Navigation observations show whether the recorded route carries an eligible
+walking line at the current progress. The same accepted coordinates and
+geographic progress remain available in the report during display holds.
+Placement still requires live AR evidence.
 No routing API, Android session or UI is started.
 
 This is policy-stage replay. Recorded readiness, accepted PDR advances,

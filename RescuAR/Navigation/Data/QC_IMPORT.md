@@ -56,6 +56,23 @@ changes/deletions or establish a coherent snapshot.
 
 ## 1. Offline A* and map display
 
+### Verify a missing facility approach
+
+If Camera reports that the mapped route ends before the destination, record
+the public entrance and the pedestrian path from the existing mapped network
+to that entrance. Verify which side of the road the path follows, where it
+connects, and whether a gate, crossing or access restriction changes who can
+use it. Capture intersections as actual shared nodes in the source map.
+
+Review the route against the verified entrance before editing the dataset.
+The facility pin, the road endpoint, and a physical entrance can be distinct.
+A `sidewalk` tag on the road centerline cannot give AR the location of a
+pedestrian line. Use the ordinary road/point bundle and rerun the route and field
+checks after collecting evidence. Keep MLD deployment separate from an offline
+dataset correction when the online routing profile is intentionally frozen.
+
+### Activate regional data
+
 1. Keep backups outside `RescuAR/Navigation/Data/Resources/`.
 2. Put the active files in that folder:
 

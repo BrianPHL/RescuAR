@@ -89,9 +89,11 @@ continue during AR startup or pauses. Heading recovery reuses the active route
 without restarting geographic progress. AR windows still require current session
 heading, tracking, an anchor and independent road-entry evidence.
 
-An A* floor ribbon also requires mapped walking geometry on the forward part
+An A* or MLD floor ribbon requires mapped walking geometry on the forward part
 of the route. A* carries walking access and source edge information with its
-route segments. The ribbon stops at the first span without qualifying evidence.
+route segments. The current OSRM response does not carry that evidence, so its
+ordinary geographic route uses the maneuver card and 2D map. The floor ribbon
+and associated cyan locator stop at the first span without qualifying evidence.
 Sidewalk tags on a roadway centerline cannot supply a separate walking line.
 An unsupported span uses the geographic maneuver card or 2D Map. The complete
 geographic route, measured progress, and arrival eligibility remain independent
@@ -169,8 +171,10 @@ a dialog already open. Close, independently qualified fixes can show a destinati
 cue in AR and 2D and speak it once per trip when voice is enabled. The cue is based
 on measured geographic evidence. The visual card first qualifies within 10 m and
 can remain through 13 m with fresh, eligible observations. Speech still requires
-close evidence within 10 m. Rounded remaining route distance is for display.
-Guidance continues until an eligible explicit user arrival action.
+close evidence within 10 m. If the close card exits while a fresh fix still
+qualifies for confirmation, the maneuver card asks the user to check the
+entrance. Rounded remaining route distance is for display. Guidance continues
+until an eligible explicit user arrival action.
 
 Camera currently owns this navigation state. Leaving Camera stops its progress
 loop. Shared background/map navigation is a separate change.

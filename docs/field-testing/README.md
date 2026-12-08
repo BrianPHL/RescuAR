@@ -64,9 +64,11 @@ package must explicitly use `RescuArDiagnosticBuild=false` and be checked with
   Guidance continues until the user confirms at the entrance.
 - Live tracked visual continuity is bounded by time, distance and frame/route
   ownership; it does not create geographic progress or arrival evidence.
-- A* floor guidance stops where mapped walking geometry ends. On unsupported
-  spans, the geographic card and 2D Map remain available. The Camera locator and
-  AR maneuver card use a compatible applied route and presented camera frame.
+- A* and MLD floor guidance stop where mapped walking geometry ends. On
+  unsupported spans, the geographic card and 2D Map remain available. The Camera
+  locator and AR maneuver card use a compatible applied route and presented
+  camera frame. Current online MLD routes without walking-line evidence continue
+  with geographic guidance.
 - Network loss switches the controller label to `A-STAR · saved MLD path`,
   preserving the downloaded route and placement until a validated replacement.
   Saved geometry expires after five minutes; confirmed deviation/hazard can
@@ -140,7 +142,10 @@ a matching screen recording and logs for each trial.
    arrival evidence qualifies. Walk around the marked entrance and check that the
    card stays visible with reliable fixes through 13 m after initial eligibility.
    Switch between AR and 2D and check that speech does not repeat. Repeat with
-   voice muted and check that the card still appears.
+   voice muted and check that the card still appears. Record audio for the
+   unmuted trial and compare it with the Android speech request, start and final
+   outcome in the logs. At the entrance, walk beyond 13 m with an eligible
+   confirmation fix and check that the card explains how to confirm at the entrance.
    Check that approximate 0 m with poor GPS or across a mapped barrier does not
    announce arrival. Keep guiding or confirm at the entrance and check that only
    confirmation completes the trip. For an A* route with an unmapped final gap,
@@ -269,6 +274,26 @@ in the performance report to compare logcat times and process IDs. Slow samples
 carry monotonic completion times as well. Older bundles only timestamp timing
 batches, so their batch timestamps can locate nearby work but cannot identify
 which operation occupied an individual stalled frame.
+
+For a recurrent stall on Android 12 or later, capture a 90-second Perfetto trace
+with the diagnostic APK. From the repository root, pick a unique trial name and
+replace `DEVICE_SERIAL` with the device under test:
+
+```powershell
+$trial = 'a54-return-stall-01'
+$remote = "/data/misc/perfetto-traces/rescuar-$trial.perfetto-trace"
+New-Item -ItemType Directory -Path artifacts/field-traces -Force | Out-Null
+Get-Content -Raw build/RescuAR-StallTrace.pbtxt |
+    adb -s DEVICE_SERIAL shell perfetto --background-wait --txt -c - -o $remote
+# Walk the trial segment and let the 90-second capture finish.
+adb -s DEVICE_SERIAL pull $remote "artifacts/field-traces/$trial.perfetto-trace"
+```
+
+Collect the matching field logs. Align the trace counter
+`RescuAR.AR.ProfileMonotonicMs` with `slowTiming.monotonicMs`, then compare
+app UI and AR sections, thread scheduling, camera conversion and the Android
+frame timeline around the stall. The trace can help isolate the cause on a new
+device run. Older captures lack these scheduler events.
 
 ## Acceptance boundary
 
