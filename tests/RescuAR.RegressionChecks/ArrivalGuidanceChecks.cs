@@ -122,5 +122,58 @@ internal static class ArrivalGuidanceChecks
             policy.GetConfirmationObservation(2, C(0)) is { } newTripFix &&
             newTripFix.ObservedAt == at.AddSeconds(6) && policy.ConfirmationRevision == newTripRevision,
             "explicit arrival: evidence and prompt validity belong to the selected trip and coordinate");
+
+        CheckAutomaticAnnouncement(check, at);
+    }
+
+    private static void CheckAutomaticAnnouncement(Action<bool, string> check, DateTimeOffset at)
+    {
+        var vicinity = new SafeZoneConfirmationService();
+        var policy = new ArrivalGuidancePolicy();
+        SafeZoneConfirmationService.SafeZoneDecision Observe(double metres, int seconds,
+            double accuracy = 7.5, long trip = 10, bool held = false, bool barrier = false,
+            double remaining = 0, int? evaluatedAt = null) =>
+            policy.Evaluate(vicinity, new(C(metres), accuracy, "gps", at.AddSeconds(seconds)),
+                C(0), 30, remaining, at.AddSeconds(evaluatedAt ?? seconds), trip, barrier, held);
+        bool HasCue(int seconds, long trip = 10) => policy.HasArrivalCue(trip, C(0), at.AddSeconds(seconds));
+
+        Observe(24, 0, remaining: .2);
+        Observe(23, 4, remaining: .2);
+        check(!HasCue(4), "arrival cue: rounded zero and qualified vicinity alone cannot announce destination");
+
+        Observe(7, 10);
+        Observe(7, 10, evaluatedAt: 14);
+        check(!HasCue(14), "arrival cue: duplicate UI or acquisition time does not qualify as a second fix");
+        Observe(6, 14, remaining: double.PositiveInfinity);
+        check(HasCue(14) && !HasCue(20) &&
+            !policy.HasArrivalCue(10, C(50), at.AddSeconds(14)),
+            "arrival cue: staggered close fixes qualify even without a route, with fresh and destination-owned presentation");
+        check(!policy.TryClaimAnnouncement(10, C(0), at.AddSeconds(14), voiceEnabled: false) &&
+            policy.TryClaimAnnouncement(10, C(0), at.AddSeconds(14), voiceEnabled: true) &&
+            !policy.TryClaimAnnouncement(10, C(0), at.AddSeconds(14), voiceEnabled: true),
+            "arrival cue: mute leaves the visual cue and one spoken claim is shared across repeated mode refreshes");
+
+        Observe(6, 18, held: true);
+        Observe(6, 18);
+        Observe(6, 17);
+        check(!HasCue(18), "arrival cue: a new hold revokes the display and duplicate or older fixes cannot undo it");
+        Observe(6, 22, barrier: true);
+        Observe(6, 26, accuracy: 15.5);
+        Observe(6, 30);
+        check(!HasCue(30), "arrival cue: across-barrier and inaccurate readings cannot supply close arrival votes");
+        Observe(6, 34);
+        check(HasCue(34) && !policy.TryClaimAnnouncement(10, C(0), at.AddSeconds(34), voiceEnabled: true),
+            "arrival cue: requalification restores the card without repeating speech for the same trip");
+
+        Observe(7, 67);
+        check(!HasCue(67), "arrival cue: a long acquisition gap discards old close evidence");
+        Observe(6, 72);
+        Observe(6, 76, trip: 11);
+        check(!HasCue(76, 11) && !HasCue(76), "arrival cue: a destination change discards close evidence from the prior trip");
+        var decision = Observe(6, 80, trip: 11);
+        check(policy.TryClaimAnnouncement(11, C(0), at.AddSeconds(80), voiceEnabled: true) &&
+            !ArrivalGuidancePolicy.ShouldComplete(decision, userReported: false, explicitActionEligible: true) &&
+            ArrivalGuidancePolicy.ShouldComplete(decision, userReported: true, explicitActionEligible: true),
+            "arrival cue: a new trip can announce once and only eligible user confirmation completes guidance");
     }
 }

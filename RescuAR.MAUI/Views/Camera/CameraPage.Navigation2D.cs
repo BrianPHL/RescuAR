@@ -508,6 +508,8 @@ public partial class CameraPage
 
     private void RefreshCameraMapTurnGuidance(RouteResult? route)
     {
+        var destination = NavigationDestinationBridge.Current;
+        if (TryShowArrivalCue(CanPresentArrivalCue(destination, NavigationClock.UtcNow))) return;
         if (_activeRouteUsesCustom2DOrigin)
         {
             if (route is null || dynamicRerouteInProgress || emergencyAdvisoryVisible || safeZoneConfirmed)
@@ -540,7 +542,12 @@ public partial class CameraPage
         if (RouteDirectionsService.IsTurn(guidance.Instruction) && double.IsFinite(guidance.DistanceToTurnMeters))
             text += $" in {Math.Max(0, guidance.DistanceToTurnMeters):F0} m";
         turnInstructionLabel.Text = text;
-        turnDistanceLabel.Text = $"{guidance.RemainingRouteMeters:F0} m remaining to {activeDestinationName}";
+        turnDistanceLabel.Text = guidance.RemainingRouteMeters < .5
+            ? "Check the entrance and your position"
+            : $"{guidance.RemainingRouteMeters:F0} m remaining to {activeDestinationName}";
+        if (guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.Arrive &&
+            guidance.RemainingRouteMeters < .5)
+            turnInstructionLabel.Text = "Near the end of the mapped route";
         SetTurnGuidanceVisible(true);
         TrySpeakGuidanceCue(guidance, text);
     }

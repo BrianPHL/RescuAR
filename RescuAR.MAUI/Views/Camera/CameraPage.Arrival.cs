@@ -1,7 +1,9 @@
 using RescuAR.Navigation.Timing;
 using RescuAR.Diagnostics;
+using RescuAR.AR;
 using RescuAR.MAUI.Services.Location;
 using RescuAR.Navigation.Guidance;
+using RescuAR.Navigation.Hazards;
 using RescuAR.Navigation.State;
 
 namespace RescuAR.App.Views.Camera;
@@ -15,6 +17,11 @@ public partial class CameraPage
     private long activeDestinationVersion;
     private string arrivalNoticeCategory = "HIDDEN";
     private readonly ArrivalGuidancePolicy arrivalGuidance = new();
+    private bool arrivalCueVisible;
+    private volatile bool arrivalCueEligibleAtLastObservation;
+    private CancellationTokenSource? arrivalSpeechCancellation;
+    private const string ArrivalCueTitle = "You appear to be at your destination";
+    private const string ArrivalCueDetail = "Confirm when you’re at the entrance.";
     private string ArrivalStatusSource => safeZoneConfirmed ? "USER_REPORTED" :
         lastSafeZoneDecision.IsConfirmed && !lastSafeZoneDecision.IsObservationHeld
             ? "GPS_VICINITY_GUIDANCE_ACTIVE" : "UNCONFIRMED";
@@ -32,6 +39,7 @@ public partial class CameraPage
             var decision = arrivalGuidance.Evaluate(_safeZoneConfirmationService,
                 new(reading.Coordinate, reading.AccuracyMeters, reading.Provider, reading.ObservationTime),
                 destination, radius, remaining, evaluatedAt, trip, majorRoadBarrier, geographicHeld);
+            arrivalCueEligibleAtLastObservation = arrivalGuidance.HasArrivalCue(trip, selectedDestination.Coordinate, evaluatedAt);
             LogReplayArrivalObservation(reading, destination, radius, remaining, majorRoadBarrier,
                 trip, geographicHeld, decision, evaluatedAt);
             return decision;
@@ -48,7 +56,10 @@ public partial class CameraPage
     private void ResetArrivalEvidence()
     {
         lock (routeProgressFusionSync)
+        {
             arrivalGuidance.Reset();
+            arrivalCueEligibleAtLastObservation = false;
+        }
     }
 
     private bool HasArrivalNoticePriority()
@@ -68,6 +79,87 @@ public partial class CameraPage
 
     private bool CanOfferUserArrival() =>
         TryGetUserArrivalReading(NavigationDestinationBridge.Current, out _);
+
+    private bool CanUseArrivalCue(NavigationDestinationBridge.DestinationSnapshot destination)
+    {
+        if (!pageIsVisible || cameraMapWindowStopped || safeZoneConfirmed || emergencyAdvisoryVisible ||
+            currentCameraModuleView == CameraModuleViewMode.FloodDepth || !destination.IsAvailable ||
+            activeDestinationVersion != destination.Version || activeDestinationCoordinate != destination.Coordinate ||
+            !arrivalCueEligibleAtLastObservation || _activeRouteUsesCustom2DOrigin || dynamicRerouteInProgress ||
+            routeHazardBlocksGuidance) return false;
+#if RESCUAR_DIAGNOSTICS
+        if (currentCameraModuleView == CameraModuleViewMode.ArCamera &&
+            ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active) return false;
+#endif
+        return !RouteHazardGeometry.IsDestinationExcluded(destination.Coordinate, _hazardReroutingService.GetRouteHazards());
+    }
+
+    private bool CanPresentArrivalCue(NavigationDestinationBridge.DestinationSnapshot destination,
+        DateTimeOffset now)
+    {
+        lock (routeProgressFusionSync)
+        {
+            return arrivalGuidance.HasArrivalCue(destination.Version, destination.Coordinate, now) &&
+                CanUseArrivalCue(destination) && TryGetUserArrivalReading(destination, out _);
+        }
+    }
+
+    private bool TryShowArrivalCue(bool eligible)
+    {
+        bool wasVisible = arrivalCueVisible;
+        arrivalCueVisible = eligible;
+        if (!eligible)
+        {
+            // The live card needs fresh GPS. Allow a cue already speaking to
+            // finish across ordinary sample expiry unless newer evidence or
+            // a trip/view change disqualifies it.
+            if (arrivalSpeechCancellation is not null && !CanUseArrivalCue(NavigationDestinationBridge.Current))
+                CancelArrivalAnnouncement();
+            return false;
+        }
+
+        if (!wasVisible) SetTurnGuidanceStyle(correctiveGuidance: false);
+        turnDirectionIconLabel.Source = "lucide_circle_check_big_teal.png";
+        turnInstructionLabel.Text = ArrivalCueTitle;
+        turnDistanceLabel.Text = ArrivalCueDetail;
+        SetTurnGuidanceVisible(true);
+        if (!_isVoiceMuted && !userArrivalPromptOpen) _ = AnnounceArrivalAsync();
+        return true;
+    }
+
+    private async Task AnnounceArrivalAsync()
+    {
+        var destination = NavigationDestinationBridge.Current;
+        var now = NavigationClock.UtcNow;
+        lock (routeProgressFusionSync)
+        {
+            if (_isVoiceMuted || userArrivalPromptOpen || !CanPresentArrivalCue(destination, now) ||
+                NavigationDestinationBridge.Current != destination ||
+                !arrivalGuidance.TryClaimAnnouncement(destination.Version, destination.Coordinate, now, !_isVoiceMuted))
+                return;
+        }
+
+        CancelCameraInstructionSpeech();
+        var cancellation = new CancellationTokenSource();
+        arrivalSpeechCancellation = cancellation;
+        try
+        {
+            LogReplayArrivalCue(destination.Version, now);
+            await TextToSpeech.Default.SpeakAsync($"{ArrivalCueTitle}. {ArrivalCueDetail}", cancelToken: cancellation.Token);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception exception)
+        {
+            AndroidLog.Warn(SafeZoneLogTag, $"Arrival announcement failed: {exception.GetType().Name}.");
+        }
+        finally
+        {
+            if (ReferenceEquals(arrivalSpeechCancellation, cancellation)) arrivalSpeechCancellation = null;
+            cancellation.Dispose();
+        }
+    }
+
+    private void CancelArrivalAnnouncement() => arrivalSpeechCancellation?.Cancel();
 
     private bool TryGetUserArrivalReading(NavigationDestinationBridge.DestinationSnapshot destination,
         out ArrivalGuidancePolicy.Observation reading)
@@ -100,6 +192,7 @@ public partial class CameraPage
             userArrivalPromptOpen = true;
         }
         confirmUserArrivalButton.IsEnabled = false;
+        CancelArrivalAnnouncement();
         try
         {
             bool accepted = await DisplayAlert("Confirm your arrival",

@@ -10,10 +10,17 @@ public sealed class ArrivalGuidancePolicy
 {
     public const double MaximumEvidenceAccuracyMeters = 20;
     public static readonly TimeSpan ProviderReferenceLifetime = TimeSpan.FromSeconds(15);
+    public const double MaximumAnnouncementDistanceMeters = 10;
+    private static readonly TimeSpan MinimumAnnouncementSampleGap = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan MaximumAnnouncementSampleGap = TimeSpan.FromSeconds(30);
     private readonly Dictionary<string, Observation> providers = new();
     private Observation? accepted;
     private Observation? confirmationObservation;
     private DateTimeOffset? latestConfirmationObservationAt;
+    private DateTimeOffset? firstAnnouncementObservationAt;
+    private DateTimeOffset? latestAnnouncementObservationAt;
+    private bool hasQualifiedAnnouncementEvidence;
+    private long? announcedDestinationVersion;
     private long destinationVersion;
     private GeoCoordinate? destination;
 
@@ -27,12 +34,26 @@ public sealed class ArrivalGuidancePolicy
     public Observation? GetConfirmationObservation(long trip, GeoCoordinate target) =>
         destinationVersion == trip && destination == target ? confirmationObservation : null;
 
+    public bool HasArrivalCue(long trip, GeoCoordinate target, DateTimeOffset now) =>
+        hasQualifiedAnnouncementEvidence && GetConfirmationObservation(trip, target) is { } observation &&
+        observation.ObservedAt == latestAnnouncementObservationAt && IsFresh(observation, now);
+
+    public bool TryClaimAnnouncement(long trip, GeoCoordinate target, DateTimeOffset now, bool voiceEnabled)
+    {
+        if (!voiceEnabled || announcedDestinationVersion == trip || !HasArrivalCue(trip, target, now))
+            return false;
+        announcedDestinationVersion = trip;
+        return true;
+    }
+
     public void Reset()
     {
         providers.Clear();
         accepted = null;
         confirmationObservation = null;
         latestConfirmationObservationAt = null;
+        firstAnnouncementObservationAt = latestAnnouncementObservationAt = null;
+        hasQualifiedAnnouncementEvidence = false;
         ConfirmationRevision++;
         destination = null;
         destinationVersion = 0;
@@ -58,6 +79,7 @@ public sealed class ArrivalGuidancePolicy
         LastEvidence = target.IsValid ? Qualify(observation, now, geographicHeld)
             : new(false, "destination coordinate is invalid", observation.Provider, observation.ObservedAt);
         UpdateConfirmationEvidence(observation, now);
+        UpdateAnnouncementEvidence(observation, target, now, majorRoadBarrier);
         if (!LastEvidence.IsAccepted)
         {
             double effectiveRadius = Math.Min(SafeZoneConfirmationService.MaximumAutomaticConfirmationRadiusMeters,
@@ -108,6 +130,37 @@ public sealed class ArrivalGuidancePolicy
         }
 
         latestConfirmationObservationAt = observation.ObservedAt;
+    }
+
+    private void UpdateAnnouncementEvidence(Observation observation, GeoCoordinate target, DateTimeOffset now,
+        bool majorRoadBarrier)
+    {
+        if (!IsFresh(observation, now) ||
+            latestAnnouncementObservationAt is { } latest && observation.ObservedAt < latest) return;
+
+        bool independent = observation.ObservedAt != latestAnnouncementObservationAt;
+        bool gapExpired = latestAnnouncementObservationAt is { } previous &&
+            observation.ObservedAt - previous > MaximumAnnouncementSampleGap;
+        latestAnnouncementObservationAt = observation.ObservedAt;
+        if (!LastEvidence.IsAccepted || confirmationObservation != observation ||
+            !UserArrivalConfirmationPolicy.CanOffer(observation.Coordinate, target, observation.AccuracyMeters,
+                observation.ObservedAt, now, majorRoadBarrier) ||
+            observation.Coordinate.DistanceTo(target) > MaximumAnnouncementDistanceMeters)
+        {
+            firstAnnouncementObservationAt = null;
+            hasQualifiedAnnouncementEvidence = false;
+            return;
+        }
+        if (!independent) return;
+        if (gapExpired || firstAnnouncementObservationAt is null)
+        {
+            firstAnnouncementObservationAt = observation.ObservedAt;
+            hasQualifiedAnnouncementEvidence = false;
+        }
+        else if (observation.ObservedAt - firstAnnouncementObservationAt.Value >= MinimumAnnouncementSampleGap)
+        {
+            hasQualifiedAnnouncementEvidence = true;
+        }
     }
 
     private static bool IsFresh(Observation observation, DateTimeOffset now)

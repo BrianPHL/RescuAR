@@ -448,8 +448,9 @@ namespace RescuAR.App.Views.Camera
 
         private bool cameraRouteAlignmentInitialized;
 
-        private readonly PresentedRouteCueConfirmation<TurnGuidanceFamily> turnConfirmation = new();
-        private long presentedTurnWindowVersion = -1;
+        private readonly PresentedRouteCueConfirmation<TurnGuidanceFamily> turnConfirmation = new(750_000_000);
+        private (RouteResult Route, long Trip, long Calibration, ARRouteRenderer.PresentedGuidanceSnapshot View)? turnPresentation;
+        private bool trackingBannerUsesPresentedRoute;
 
         private string lastLoggedTurnConsolidationSignature =
             string.Empty;
@@ -1253,6 +1254,7 @@ namespace RescuAR.App.Views.Camera
 
         private void RefreshArTrackingStatusBannerCore()
         {
+            trackingBannerUsesPresentedRoute = false;
             if (safeZoneConfirmed)
             {
                 arTrackingStatusBanner.IsVisible = false;
@@ -1734,28 +1736,32 @@ namespace RescuAR.App.Views.Camera
 
             }
 
-            if (arCameraMode && confidence.AllowsRouteGeometry &&
-                !routeStartupFirstVisibleLogged &&
-                routeStartupStartedAt.HasValue &&
-                routeStartupPublishedVersion >= 0 &&
-                route.Version >= routeStartupPublishedVersion)
+#endif
+            trackingBannerUsesPresentedRoute = true;
+        }
+
+        private void PresentArTrackingStatusBanner(ARRouteRenderer.PresentedGuidanceSnapshot? presented)
+        {
+            if (!trackingBannerUsesPresentedRoute) return;
+            var confidence = lastArGuidanceConfidence;
+            bool awaitingDraw = confidence.AllowsRouteGeometry && presented is null;
+#if ANDROID
+            if (presented is { RouteVisible: true } view &&
+                !routeStartupFirstVisibleLogged && routeStartupStartedAt.HasValue &&
+                routeStartupPublishedVersion >= 0 && view.RouteVersion >= routeStartupPublishedVersion)
             {
                 routeStartupFirstVisibleLogged = true;
-                Log.Info(
-                    RoutingLogTag,
-                    "ROUTE STARTUP FIRST VISIBLE: " +
-                    $"elapsed={(now - routeStartupStartedAt.Value).TotalMilliseconds:F0} ms, " +
-                    $"routeVersion={route.Version}, state={confidence.State}.");
+                Log.Info(RoutingLogTag, "ROUTE STARTUP FIRST VISIBLE: " +
+                    $"elapsed={(NavigationClock.UtcNow - routeStartupStartedAt.Value).TotalMilliseconds:F0} ms, " +
+                    $"routeVersion={view.RouteVersion}, frame={view.FrameTimestamp}, state={confidence.State}.");
             }
 #endif
-
             bool shouldShow =
-                arCameraMode &&
+                currentCameraModuleView == CameraModuleViewMode.ArCamera &&
                 !routeHazardBlocksGuidance &&
                 NavigationDestinationBridge.Current.IsAvailable &&
                 !lowLightFallbackActive &&
-                confidence.State !=
-                    ARGuidanceConfidencePolicy.GuidanceConfidenceState.Full;
+                (awaitingDraw || confidence.State != ARGuidanceConfidencePolicy.GuidanceConfidenceState.Full);
 
             arTrackingStatusBanner.IsVisible =
                 shouldShow;
@@ -1788,8 +1794,8 @@ namespace RescuAR.App.Views.Camera
                         ? "#B4232B"
                         : "#7A5700");
 
-            arTrackingStatusLabel.Text =
-                $"{offlineRouteHandoff.ProviderLabel(activeRoute)} · {confidence.DisplayMessage}";
+            string message = awaitingDraw ? "AR route display is recovering — follow text guidance" : confidence.DisplayMessage;
+            arTrackingStatusLabel.Text = $"{offlineRouteHandoff.ProviderLabel(activeRoute)} · {message}";
         }
 
         private ARGuidanceConfidencePolicy.GuidanceConfidenceSnapshot
@@ -1947,7 +1953,8 @@ namespace RescuAR.App.Views.Camera
                        ARCameraSpatialController.SpatialContinuityState.ShortHold;
         }
 
-        private void RefreshRouteLocatorCue(ARRouteRenderer.PresentedGuidanceSnapshot? presented)
+        private void RefreshRouteLocatorCue(ARRouteRenderer.PresentedGuidanceSnapshot? presented,
+            bool showArrivalCue = false)
         {
 #if RESCUAR_DIAGNOSTICS
             if (ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active)
@@ -1959,7 +1966,7 @@ namespace RescuAR.App.Views.Camera
                 return;
             }
 #endif
-            if (TryShowArrivalStatus() || TryShowRouteHazardStatus() || TryShowMldRecoveryState() ||
+            if (TryShowRouteHazardStatus() || TryShowArrivalStatus(showArrivalCue) || TryShowMldRecoveryState() ||
                 TryShowRoadApproachCue() || TryShowNavigationFallback())
             {
                 locatorConfirmation.Reset();
@@ -2040,8 +2047,7 @@ namespace RescuAR.App.Views.Camera
                     pageIsVisible && !cameraMapWindowStopped && !emergencyAdvisoryVisible &&
                     !safeZoneConfirmed && !routeHazardBlocksGuidance && destination.IsAvailable &&
                     destination.Version == trip && acceptedRoute is not null && progress.HasRoute;
-                bool hasCurrentPosition = canShowTurn && HasCurrentGuidancePosition(progress, NavigationClock.UtcNow);
-                if (hasCurrentPosition && !dynamicRerouteInProgress && !cameraPipelineTerminalFailureVisible &&
+                if (canShowTurn && !dynamicRerouteInProgress && !cameraPipelineTerminalFailureVisible &&
                     lastArGuidanceConfidence.AllowsRouteGeometry && !arPositionObservationHeld)
                 {
                     var window = ARRouteBridge.Current;
@@ -2051,12 +2057,23 @@ namespace RescuAR.App.Views.Camera
                         presented = view;
                 }
             }
-
             if (currentCameraModuleView == CameraModuleViewMode.Map2D)
             {
-                RefreshRouteLocatorCue(null);
+                PresentArTrackingStatusBanner(null);
+                var destination = NavigationDestinationBridge.Current;
+                RefreshRouteLocatorCue(null, CanPresentArrivalCue(destination, NavigationClock.UtcNow));
                 ClearPresentedTurnGuidance();
                 RefreshCameraMapNavigation();
+                return;
+            }
+            bool showArrivalCue = CanPresentArrivalCue(NavigationDestinationBridge.Current, NavigationClock.UtcNow);
+            if (TryShowArrivalCue(showArrivalCue))
+            {
+                PresentArTrackingStatusBanner(presented is { } arrivalView &&
+                    IsCurrentPresentedGuidance(acceptedRoute!, trip, arrivalView, confirmManeuver: false)
+                    ? arrivalView : null);
+                RefreshRouteLocatorCue(null, showArrivalCue: true);
+                ClearPresentedTurnGuidance();
                 return;
             }
 #if RESCUAR_DIAGNOSTICS
@@ -2065,6 +2082,7 @@ namespace RescuAR.App.Views.Camera
 #endif
             if (!canShowTurn || dynamicRerouteInProgress)
             {
+                PresentArTrackingStatusBanner(null);
                 RefreshRouteLocatorCue(null);
                 ClearPresentedTurnGuidance();
                 if (!string.IsNullOrEmpty(_lastSpokenInstruction)) CancelCameraInstructionSpeech();
@@ -2076,12 +2094,14 @@ namespace RescuAR.App.Views.Camera
             PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance = default;
             double horizon = double.NaN;
             bool hasPresentedTurn = presented is { RouteVisible: true, HasNavigableGeometry: true } visible &&
-                TryBuildPresentedTurnGuidance(acceptedRoute!, progress, visible, out guidance, out horizon);
+                HasCurrentGuidancePosition(progress, NavigationClock.UtcNow) &&
+                TryBuildPresentedTurnGuidance(acceptedRoute!, trip, progress, visible, out guidance, out horizon);
 
             // A draw or trip can change while evaluating the maneuver. Validate
             // both cues against the same presentation before updating the UI.
-            if (presented is { } prior && !IsCurrentPresentedGuidance(acceptedRoute!, trip, prior))
+            if (presented is { } prior && !IsCurrentPresentedGuidance(acceptedRoute!, trip, prior, hasPresentedTurn))
                 presented = null;
+            PresentArTrackingStatusBanner(presented);
             RefreshRouteLocatorCue(presented);
             if (presented.HasValue && hasPresentedTurn)
             {
@@ -2089,7 +2109,8 @@ namespace RescuAR.App.Views.Camera
                 SetTurnGuidanceVisible(true);
                 return;
             }
-            ClearPresentedTurnGuidance();
+            if (presented is not { RouteVisible: true } || !HasCurrentGuidancePosition(progress, NavigationClock.UtcNow))
+                ClearPresentedTurnGuidance();
             if (!TryShowGeographicRecoveryGuidance(acceptedRoute, trip))
             {
                 if (!string.IsNullOrEmpty(_lastSpokenInstruction)) CancelCameraInstructionSpeech();
@@ -2098,7 +2119,7 @@ namespace RescuAR.App.Views.Camera
         }
 
         private bool IsCurrentPresentedGuidance(RouteResult route, long trip,
-            ARRouteRenderer.PresentedGuidanceSnapshot prior)
+            ARRouteRenderer.PresentedGuidanceSnapshot prior, bool confirmManeuver)
         {
             lock (routeProgressFusionSync)
             {
@@ -2107,7 +2128,7 @@ namespace RescuAR.App.Views.Camera
                     !ReferenceEquals(route, activeRoute) || window.Version != prior.RouteVersion ||
                     arPositionObservationHeld || routeHazardBlocksGuidance || dynamicRerouteInProgress ||
                     safeZoneConfirmed || emergencyAdvisoryVisible ||
-                    !HasCurrentGuidancePosition(_routeProgressTracker.Current, NavigationClock.UtcNow) ||
+                    (confirmManeuver && !HasCurrentGuidancePosition(_routeProgressTracker.Current, NavigationClock.UtcNow)) ||
                     !ARRouteRenderer.TryGetPresentedGuidance(window, ARCameraPoseBridge.CurrentFrame, out var current))
                     return false;
 
@@ -2117,11 +2138,11 @@ namespace RescuAR.App.Views.Camera
                 if (current.Generation != prior.Generation || current.TrackingEpoch != prior.TrackingEpoch ||
                     current.WorldFrame != prior.WorldFrame || current.GroundReference != prior.GroundReference ||
                     current.RouteVisible != prior.RouteVisible || current.LocatorDirection != prior.LocatorDirection ||
-                    current.EnabledPointCount != prior.EnabledPointCount)
+                    current.EnabledPointCount != prior.EnabledPointCount || current.PermissionVersion != prior.PermissionVersion)
                     return false;
                 double limit = cameraAlignedWithVisibleRoute ? CameraRouteAlignmentExitDegrees : CameraRouteAlignmentEnterDegrees;
                 bool stillAligned = current.CameraToEntryHeadingDegrees is double angle && Math.Abs(angle) <= limit;
-                return !prior.RouteVisible || stillAligned == cameraAlignedWithVisibleRoute;
+                return !confirmManeuver || stillAligned == cameraAlignedWithVisibleRoute;
             }
         }
 
@@ -4618,6 +4639,7 @@ namespace RescuAR.App.Views.Camera
             activeDestinationName = destination.IsAvailable ? destination.Name : string.Empty;
             activeDestinationCoordinate = destination.IsAvailable ? destination.Coordinate : null;
             CancelCameraInstructionSpeech();
+            CancelArrivalAnnouncement();
             if (!destination.IsAvailable) cameraOpenDirectionsWhenReady = false;
 
             navigationSessionStartedAt =
@@ -6713,7 +6735,7 @@ namespace RescuAR.App.Views.Camera
             Dispatcher.Dispatch(RefreshTurnGuidancePanelForCurrentState);
 
         private bool TryBuildPresentedTurnGuidance(
-            RouteResult route, RouteProgressTracker.ProgressSnapshot progress,
+            RouteResult route, long trip, RouteProgressTracker.ProgressSnapshot progress,
             ARRouteRenderer.PresentedGuidanceSnapshot view,
             out PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance, out double horizon)
         {
@@ -6721,28 +6743,34 @@ namespace RescuAR.App.Views.Camera
                 with { RemainingRouteMeters = Math.Max(0.0, progress.RemainingMeters) };
             var visible = _turnGuidanceService.EvaluateVisibleRoute(view.Points, view.EnabledPointCount);
             horizon = visible.IsAvailable ? visible.VisibleHorizonMeters : double.NaN;
+            bool confirmed;
             lock (turnGuidanceSync)
             {
-                if (presentedTurnWindowVersion != view.RouteVersion)
+                long calibration = _headingAlignmentService.CalibrationRevision;
+                bool samePresentation = turnPresentation is { } previous &&
+                    ReferenceEquals(previous.Route, route) && previous.Trip == trip && previous.Calibration == calibration &&
+                    previous.View.Generation == view.Generation && previous.View.TrackingEpoch == view.TrackingEpoch &&
+                    previous.View.WorldFrame == view.WorldFrame && previous.View.GroundReference == view.GroundReference &&
+                    previous.View.PermissionVersion == view.PermissionVersion &&
+                    previous.View.CameraFrame.DisplayGeometry == view.CameraFrame.DisplayGeometry &&
+                    previous.View.CameraFrame.CameraZoomRatio == view.CameraFrame.CameraZoomRatio;
+                if (!samePresentation)
                 {
-                    presentedTurnWindowVersion = view.RouteVersion;
                     cameraRouteAlignmentInitialized = false;
+                    turnConfirmation.Reset();
                 }
+                turnPresentation = (route, trip, calibration, view);
 
                 lastVisibleTurnGuidance = visible;
                 lastCameraToRouteHeadingDegrees = view.CameraToEntryHeadingDegrees;
                 bool aligned = UpdateCameraRouteAlignment(view.CameraToEntryHeadingDegrees);
                 guidance = ConsolidateTurnGuidance(map, visible, aligned, out string reason);
-                if (!guidance.IsAvailable || guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.FollowRoute)
-                    turnConfirmation.Reset();
-                else if (guidance.Instruction != PedestrianTurnGuidanceService.TurnInstruction.Arrive &&
-                    !turnConfirmation.Observe(view.RouteVersion, view.FrameTimestamp, GetTurnGuidanceFamily(guidance.Instruction)))
-                {
-                    guidance = CreateCheckCyanRouteGuidance(guidance);
-                    reason += "; CHANGE_PENDING";
-                }
+                confirmed = guidance.IsAvailable && turnConfirmation.Observe(view.RouteVersion, view.FrameTimestamp,
+                    GetTurnGuidanceFamily(guidance.Instruction), continueAcrossWindow: samePresentation);
+                if (!guidance.IsAvailable) turnConfirmation.Reset();
+                if (!confirmed) reason += "; GEOGRAPHIC_GUIDANCE_PENDING_STABLE_AR_CUE";
 
-                lastTurnGuidance = guidance;
+                lastTurnGuidance = confirmed ? guidance : map;
                 lastTurnGuidanceConsolidationReason = reason;
 #if ANDROID
                 string signature = $"{map.Instruction}|{visible.Instruction}|{guidance.Instruction}|" +
@@ -6751,13 +6779,13 @@ namespace RescuAR.App.Views.Camera
                 {
                     LogDetailedDebug(TurnLogTag, $"TURN GUIDANCE CONSOLIDATED: mapInstruction={map.Instruction}, " +
                         $"cyanInstruction={visible.Instruction}, cyanHorizon={horizon:F1} m, cameraAligned={aligned}, " +
-                        $"finalInstruction={guidance.Instruction}, reason='{reason}', routeVersion={view.RouteVersion}, " +
+                        $"finalInstruction={lastTurnGuidance.Instruction}, reason='{reason}', routeVersion={view.RouteVersion}, " +
                         $"presentedFrame={view.FrameTimestamp}, remaining={guidance.RemainingRouteMeters:F1} m");
                     lastLoggedTurnConsolidationSignature = signature;
                 }
 #endif
             }
-            return guidance.IsAvailable;
+            return confirmed;
         }
 
         private PedestrianTurnGuidanceService.TurnGuidanceSnapshot
@@ -7006,13 +7034,14 @@ namespace RescuAR.App.Views.Camera
                         visibleRouteHorizonMeters +
                             2.0);
 
-            /*
-             * The Figma prototype uses a pale green corrective card for
-             * "Go back" while ordinary route instructions use the neutral
-             * translucent white card. Keep this strictly presentation-only;
-             * the underlying turn classifier and navigation thresholds are
-             * unchanged.
-             */
+            SetTurnGuidanceStyle(correctiveGuidance);
+
+            ApplyTurnGuidanceCopy(guidance, visibleRouteHorizonMeters, positionStatus,
+                positionHeld, turnBeyondVisibleCyanRoute, distanceText);
+        }
+
+        private void SetTurnGuidanceStyle(bool correctiveGuidance)
+        {
             if (correctiveGuidance)
             {
                 turnGuidancePanel.BackgroundColor =
@@ -7049,7 +7078,12 @@ namespace RescuAR.App.Views.Camera
                 turnChevronImage.Source =
                     "lucide_chevron_down_black.png";
             }
+        }
 
+        private void ApplyTurnGuidanceCopy(PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance,
+            double visibleRouteHorizonMeters, string? positionStatus, bool positionHeld,
+            bool turnBeyondVisibleCyanRoute, string distanceText)
+        {
             if (positionHeld)
             {
                 turnDirectionIconLabel.Source = "lucide_map_teal.png";
@@ -7113,7 +7147,7 @@ namespace RescuAR.App.Views.Camera
                     turnDirectionIconLabel.Source =
                         "lucide_circle_check_big_teal.png";
                     turnInstructionLabel.Text =
-                        "Safe zone is just ahead";
+                        guidance.RemainingRouteMeters < .5 ? "Near the end of the mapped route" : "Safe zone is just ahead";
                     break;
 
                 default:
@@ -7124,9 +7158,11 @@ namespace RescuAR.App.Views.Camera
                     break;
             }
 
-            turnDistanceLabel.Text = positionStatus is null
-                ? $"{Math.Max(0.0, guidance.RemainingRouteMeters):F0} m to {activeDestinationName ?? "selected evacuation center"}"
-                : $"{Math.Max(0.0, guidance.RemainingRouteMeters):F0} m remaining · {positionStatus}";
+            turnDistanceLabel.Text = guidance.RemainingRouteMeters < .5
+                ? (positionHeld ? "Position uncertain · check the map" : "Check the entrance and your position")
+                : positionStatus is null
+                    ? $"{Math.Max(0.0, guidance.RemainingRouteMeters):F0} m to {activeDestinationName ?? "selected evacuation center"}"
+                    : $"{Math.Max(0.0, guidance.RemainingRouteMeters):F0} m remaining · {positionStatus}";
 
             if (positionHeld || guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.FollowRoute)
             {
@@ -7221,7 +7257,7 @@ namespace RescuAR.App.Views.Camera
                     false;
 
                 turnConfirmation.Reset();
-                presentedTurnWindowVersion = -1;
+                turnPresentation = null;
 
                 lastLoggedTurnConsolidationSignature =
                     string.Empty;
@@ -7286,12 +7322,13 @@ namespace RescuAR.App.Views.Camera
             // displaying the initial unavailable decision.
             bool arrivalStatusChanged = !lastSafeZoneDecision.IsAvailable ||
                 lastSafeZoneDecision.IsCandidate != decision.IsCandidate ||
+                lastSafeZoneDecision.IsConfirmed != decision.IsConfirmed ||
                 lastSafeZoneDecision.ConfirmationCount != decision.ConfirmationCount ||
                 lastSafeZoneDecision.Reason != decision.Reason ||
                 Math.Round(lastSafeZoneDecision.DistanceToDestinationMeters) !=
                     Math.Round(decision.DistanceToDestinationMeters);
             lastSafeZoneDecision = decision;
-            if (arrivalStatusChanged && !decision.IsConfirmed)
+            if ((arrivalStatusChanged || arrivalCueVisible != arrivalCueEligibleAtLastObservation) && !userReported)
                 Dispatcher.Dispatch(RefreshCameraModuleDynamicUi);
 #if ANDROID
             if (!decision.IsConfirmed && (!decision.IsCandidate || decision.IsObservationHeld) && decision.IsAvailable &&
@@ -7355,6 +7392,7 @@ namespace RescuAR.App.Views.Camera
             LogReplayUserArrival(decision, eligible: true);
             safeZoneConfirmed =
                 true;
+            CancelArrivalAnnouncement();
             MldGuidanceBridge.MarkArrived(activeDestinationVersion);
             offlineRouteHandoff.Reset();
             arrivalWasUserReported = userReported;
@@ -11094,7 +11132,8 @@ namespace RescuAR.App.Views.Camera
             PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance,
             string fallbackDisplayText)
         {
-            if (_isVoiceMuted || !guidance.IsAvailable || !CanSpeakCurrentRoute()) return;
+            if (_isVoiceMuted || arrivalCueVisible || arrivalSpeechCancellation is not null ||
+                !guidance.IsAvailable || !CanSpeakCurrentRoute()) return;
 
             var now = DateTimeOffset.UtcNow;
             double rawDistance = double.IsFinite(guidance.DistanceToTurnMeters) && guidance.DistanceToTurnMeters > 0
@@ -11151,7 +11190,9 @@ namespace RescuAR.App.Views.Camera
             string fallbackDisplayText)
         {
             if (guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.Arrive)
-                return "Safe zone is just ahead";
+                return guidance.RemainingRouteMeters < .5
+                    ? "You are near the end of the mapped route. Check the entrance and your position."
+                    : "Safe zone is just ahead";
 
             if (guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.FollowRoute)
                 return string.IsNullOrWhiteSpace(guidance.DisplayText)
@@ -11208,6 +11249,7 @@ namespace RescuAR.App.Views.Camera
 
             if (_isVoiceMuted)
             {
+                CancelArrivalAnnouncement();
                 try
                 {
                     _ttsCancellation?.Cancel();

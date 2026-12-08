@@ -3,31 +3,38 @@ using System.Collections.Generic;
 
 namespace RescuAR.Navigation.Guidance;
 
-/// <summary>Confirms a cue using two distinct presentations of the same route window.</summary>
-public sealed class PresentedRouteCueConfirmation<TCue> where TCue : struct, Enum
+/// <summary>Confirms a cue using distinct camera presentations and optional dwell time.</summary>
+public sealed class PresentedRouteCueConfirmation<TCue>(long minimumStableNanoseconds = 0) where TCue : struct, Enum
 {
     private long routeVersion = -1;
     private long frameTimestamp;
+    private long candidateTimestamp;
     private TCue cue;
     private bool confirmed;
 
-    public bool Observe(long version, long timestamp, TCue candidate)
+    // A rolling window may continue the candidate only after the caller
+    // verifies that trip, route and alignment frame ownership still agree.
+    public bool Observe(long version, long timestamp, TCue candidate, bool continueAcrossWindow = false)
     {
-        if (version < 0 || timestamp <= 0 || version < routeVersion ||
-            (version == routeVersion && timestamp < frameTimestamp))
+        if (version < 0 || timestamp <= 0 || version < routeVersion || timestamp < frameTimestamp)
             return false;
 
-        if (version != routeVersion || !EqualityComparer<TCue>.Default.Equals(cue, candidate))
+        if (routeVersion < 0 || (version != routeVersion && !continueAcrossWindow) ||
+            !EqualityComparer<TCue>.Default.Equals(cue, candidate))
         {
             routeVersion = version;
-            frameTimestamp = timestamp;
+            candidateTimestamp = frameTimestamp = timestamp;
             cue = candidate;
             confirmed = false;
         }
-        else if (timestamp > frameTimestamp)
+        else
         {
-            frameTimestamp = timestamp;
-            confirmed = true;
+            routeVersion = version;
+            if (timestamp > frameTimestamp)
+            {
+                frameTimestamp = timestamp;
+                confirmed = timestamp - candidateTimestamp >= minimumStableNanoseconds;
+            }
         }
 
         return confirmed;
@@ -37,6 +44,7 @@ public sealed class PresentedRouteCueConfirmation<TCue> where TCue : struct, Enu
     {
         routeVersion = -1;
         frameTimestamp = 0;
+        candidateTimestamp = 0;
         confirmed = false;
     }
 }

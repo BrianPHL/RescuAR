@@ -98,8 +98,10 @@ geographic route, measured progress, and arrival eligibility remain independent
 of this display limit. Mapped walking geometry still needs physical alignment
 checks and can contain temporary obstacles.
 
-The Camera maneuver card and route locator use the window applied to a
-compatible presented camera frame. A screen-relative locator can help point
+The Camera banner, maneuver card and route locator use the window applied to a
+compatible presented camera frame. Geographic maneuvers continue during recovery.
+Returning to cyan maneuver cues requires distinct stable camera frames.
+A screen-relative locator can help point
 the phone toward the drawn route when it is outside the viewport. If the route
 is held or unavailable, the card uses geographic guidance and does not ask the
 user to follow invisible cyan geometry.
@@ -135,10 +137,11 @@ stale or from a different render generation. It never samples the single camera
 target during an unfinished conversion. Brief gaps retain the last presentation;
 sustained gaps show the existing camera overlay after two seconds of observed
 interruption, with a 2D Map fallback after 20 seconds. Recovery health uses
-completed camera draws as well as current textures, avoiding false covers when
-UI polling coincides with a conversion. An interrupted ARCore frame acquisition
-can trigger one serialized camera restart. Persistent or fatal failures expose
-the existing 2D fallback. Route changes do not restart ARCore. After tracking
+completed camera draws, with a separate check for a stalled acquisition worker.
+An interrupted acquisition or sustained loss of presentation can trigger one
+serialized camera restart. Persistent or fatal failures expose the existing 2D
+fallback. Recovery diagnostics retain the first and longest running blockers.
+Route changes do not restart ARCore. After tracking
 recovery or a world-frame change, the camera remains visible while route and
 ground overlays wait for a pose from the new tracking epoch and world frame.
 
@@ -153,8 +156,10 @@ access are held until the restriction graph is available; missing barrier data
 never authorizes check-in. GPS vicinity requires fresh, accurate independent
 observations within the configured boundary and remains informational. A new held
 or conflicting location observation revokes arrival eligibility, including for
-a dialog already open. Guidance continues until an eligible explicit user
-arrival action.
+a dialog already open. Close, independently qualified fixes can show a destination
+cue in AR and 2D and speak it once per trip when voice is enabled. The cue is based
+on measured geographic evidence. Rounded remaining route distance is for display.
+Guidance continues until an eligible explicit user arrival action.
 
 Camera currently owns this navigation state. Leaving Camera stops its progress
 loop. Shared background/map navigation is a separate change.

@@ -81,6 +81,9 @@ The structured stream includes:
   scoped policy resets and registration transfers, paired tracked
   motion and frame ownership, pre-fix progress, fusion decisions, accepted PDR
   advances, arrival observations and explicit user arrival choices.
+- Close arrival cue eligibility can be recomputed from arrival observations.
+  Diagnostic cue dispatch records indicate a spoken announcement was requested.
+  They do not capture the device's audible output.
 - Build identity, capture ID, monotonically increasing event sequence and
   checkpoint/drop records. Unavailable numeric values remain named JSON strings
   such as `"NaN"`; they are not converted into invented measurements.

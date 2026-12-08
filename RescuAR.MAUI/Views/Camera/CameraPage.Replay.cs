@@ -153,6 +153,14 @@ public partial class CameraPage
         });
 
     [Conditional("RESCUAR_DIAGNOSTICS")]
+    private void LogReplayArrivalCue(long trip, DateTimeOffset evaluatedAt) =>
+        NavigationReplayCapture.Record("arrival.cue", new
+        {
+            trip, evaluatedAtUtc = evaluatedAt,
+            view = currentCameraModuleView.ToString(), completesGuidance = false
+        });
+
+    [Conditional("RESCUAR_DIAGNOSTICS")]
     private void LogReplayUserArrival(SafeZoneConfirmationService.SafeZoneDecision decision,
         bool eligible) => NavigationReplayCapture.Record("arrival.user", new
         {

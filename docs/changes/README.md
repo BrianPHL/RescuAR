@@ -10,6 +10,7 @@ Records preserve what was changed and checked at that time. Consult the
 
 | Date (Asia/Manila) | Record | Scope |
 | --- | --- | --- |
+| 2026-12-08 | [Field test AR recovery and arrival feedback](2026-12-08-field-test-ar-recovery-and-arrival.md) | Camera and route recovery, guidance presentation, map loading, and automatic arrival cue |
 | 2026-12-07 | [AR camera visual redesign](2026-12-07-ar-camera-visual-redesign.md) | Compact AR Route and Flood Depth presentation and preserved 2D Map layout |
 | 2026-12-01 | [A* walking lines and synchronized AR guidance](2026-12-01-astar-walking-line-and-ar-guidance.md) | Walking-line evidence, applied-frame navigation cues, and device checks |
 | 2026-11-27 | [AR release gate and profiling](2026-11-27-ar-release-gate-and-profiling.md) | Focused build gate, exact APK verification and performance evidence |

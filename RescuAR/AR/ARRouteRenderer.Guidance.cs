@@ -15,6 +15,7 @@ public static partial class ARRouteRenderer
 
     private static IReadOnlyList<ArHorizontalRoutePoint> appliedGuidancePoints = [];
     private static PresentedGuidanceSnapshot presentedGuidance;
+    private static ARFrameMetadata lastCompletedGuidanceFrame;
     private static long lastGuidanceNotification = long.MinValue;
 
     // Raised outside the renderer lock. Consumers marshal updates to their UI thread.
@@ -33,7 +34,7 @@ public static partial class ARRouteRenderer
         long RouteVersion, ARFrameMetadata CameraFrame, long TrackingEpoch, long WorldFrame,
         long GroundReference, long PresentedAt, bool HasNavigableGeometry, bool RouteVisible,
         RouteLocatorDirection LocatorDirection, double? CameraToEntryHeadingDegrees,
-        IReadOnlyList<ArHorizontalRoutePoint> Points, int EnabledPointCount)
+        IReadOnlyList<ArHorizontalRoutePoint> Points, int EnabledPointCount, long PermissionVersion = 0)
     {
         public ARRenderGenerationToken Generation => CameraFrame.Generation;
         public long FrameTimestamp => CameraFrame.FrameTimestamp;
@@ -46,6 +47,7 @@ public static partial class ARRouteRenderer
 
         long now = Environment.TickCount64;
         if (guidance.HasNavigableGeometry && guidance.RouteVersion == route.Version &&
+            ARCameraSpatialController.CanPresentRouteGuidance(guidance.PermissionVersion) &&
             IsOwnedRouteWindow(route, frame) &&
             guidance.Generation == frame.Generation && guidance.TrackingEpoch == frame.TrackingEpoch &&
             guidance.WorldFrame == frame.WorldFrame && guidance.GroundReference == frame.Anchor.ReferenceGeneration &&
@@ -53,7 +55,8 @@ public static partial class ARRouteRenderer
             guidance.CameraFrame.CameraZoomRatio == frame.Metadata.CameraZoomRatio &&
             guidance.PresentedAt <= now &&
             guidance.CameraFrame.IsFresh(ARCameraTextureBridge.MaximumTextureAgeMilliseconds, now) &&
-            ARCameraPoseBridge.IsCurrentTrackingFrame(frame) && ARRouteBridge.Current.Version == route.Version)
+            ARCameraPoseBridge.IsCurrentTrackingFrame(frame) && ARRouteBridge.Current.Version == route.Version &&
+            (!MldGuidanceBridge.AppliesTo(route) || MldGuidanceBridge.CanRenderPath(route, frame, route.DestinationVersion)))
             return true;
 
         guidance = default;
@@ -70,7 +73,8 @@ public static partial class ARRouteRenderer
     // Draw-thread only. Project the same enabled ribbon and arrow slots as the scene.
     // Centerlines are clipped against the camera frustum; UI overlays can cover pixels.
     internal static PresentedGuidanceSnapshot CaptureGuidanceDraw(bool rootEnabled, Vector3 rootPosition,
-        ARRouteBridge.RouteSnapshot route, ARCameraPoseBridge.SpatialSnapshot frame, ARFrameMetadata cameraFrame)
+        ARRouteBridge.RouteSnapshot route, ARCameraPoseBridge.SpatialSnapshot frame, ARFrameMetadata cameraFrame,
+        long permissionVersion)
     {
         if (!rootEnabled || route.Version != appliedRouteVersion || appliedGuidancePoints.Count < 2 ||
             !IsOwnedRouteWindow(route, frame) ||
@@ -128,7 +132,8 @@ public static partial class ARRouteRenderer
         return new(route.Version, cameraFrame, frame.TrackingEpoch, frame.WorldFrame,
             frame.Anchor.ReferenceGeneration, 0, true, routeVisible,
             !routeVisible && hasLocatorTarget ? GetLocatorDirection(projector, locatorTarget) : RouteLocatorDirection.None,
-            GetEntryHeading(projector.Inverse, entryDelta), appliedGuidancePoints, enabledSegments + 1);
+            GetEntryHeading(projector.Inverse, entryDelta), appliedGuidancePoints, enabledSegments + 1,
+            permissionVersion);
     }
 
     private static NumericsVector3 ToNumerics(Vector3 point) => new(point.X, point.Y, point.Z);
@@ -174,20 +179,34 @@ public static partial class ARRouteRenderer
         {
             var previous = presentedGuidance;
             if (!ARRenderGenerationBridge.IsCurrent(cameraFrame.Generation) ||
-                (previous.Generation == cameraFrame.Generation && previous.FrameTimestamp > cameraFrame.FrameTimestamp))
+                (lastCompletedGuidanceFrame.Generation == cameraFrame.Generation &&
+                    lastCompletedGuidanceFrame.FrameTimestamp > cameraFrame.FrameTimestamp))
                 return;
 
-            presentedGuidance = drawn with { PresentedAt = now };
+            lastCompletedGuidanceFrame = cameraFrame;
+            if (drawn.HasNavigableGeometry && !ARCameraSpatialController.CanPresentRouteGuidance(drawn.PermissionVersion))
+                drawn = default;
+            presentedGuidance = drawn.HasNavigableGeometry ? drawn with { PresentedAt = now } : default;
             notify = previous.HasNavigableGeometry != drawn.HasNavigableGeometry ||
                 previous.RouteVersion != drawn.RouteVersion || previous.Generation != drawn.Generation ||
                 previous.TrackingEpoch != drawn.TrackingEpoch || previous.WorldFrame != drawn.WorldFrame ||
                 previous.GroundReference != drawn.GroundReference || previous.RouteVisible != drawn.RouteVisible ||
-                previous.LocatorDirection != drawn.LocatorDirection ||
+                previous.LocatorDirection != drawn.LocatorDirection || previous.EnabledPointCount != drawn.EnabledPointCount ||
                 drawn.HasNavigableGeometry && previous.FrameTimestamp != drawn.FrameTimestamp &&
                 now - lastGuidanceNotification >= GuidanceNotificationIntervalMilliseconds;
             if (notify) lastGuidanceNotification = now;
         }
         if (notify) PresentedGuidanceChanged?.Invoke();
+    }
+
+    internal static void SuppressPresentedGuidance()
+    {
+        lock (sync)
+        {
+            if (!presentedGuidance.HasNavigableGeometry) return;
+            presentedGuidance = default;
+        }
+        PresentedGuidanceChanged?.Invoke();
     }
 
     internal static void ExpireGuidanceDraw(long graphicsGeneration, long now)

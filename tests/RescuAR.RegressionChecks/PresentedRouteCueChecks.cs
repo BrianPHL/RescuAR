@@ -24,6 +24,19 @@ internal static class PresentedRouteCueChecks
         check(!confirmation.Observe(11, 106, Cue.Right),
             "losing qualified presentation clears directional cue confirmation");
 
+        const long oneFrame = 33_000_000;
+        const long stable = 750_000_000;
+        var pacedConfirmation = new PresentedRouteCueConfirmation<Cue>(stable);
+        check(!pacedConfirmation.Observe(20, oneFrame, Cue.Straight) &&
+            !pacedConfirmation.Observe(21, oneFrame, Cue.Straight, continueAcrossWindow: true) &&
+            !pacedConfirmation.Observe(21, 2 * oneFrame, Cue.Straight, continueAcrossWindow: true) &&
+            pacedConfirmation.Observe(22, oneFrame + stable, Cue.Straight, continueAcrossWindow: true),
+            "rolling windows can confirm the same maneuver only after distinct frames and sufficient dwell time");
+        check(!pacedConfirmation.Observe(22, 2 * oneFrame + stable, Cue.Right, continueAcrossWindow: true) &&
+            !pacedConfirmation.Observe(22, 3 * oneFrame + stable, Cue.Straight, continueAcrossWindow: true) &&
+            !pacedConfirmation.Observe(23, 3 * oneFrame + 2 * stable, Cue.Straight),
+            "a changed maneuver or unrelated window returns to unconfirmed geographic guidance");
+
         ArHorizontalRoutePoint[] shortCorner = [new(0, 0, 0), new(0, -2, 2), new(2, -2, 4)];
         var turns = new PedestrianTurnGuidanceService();
         var visibleTurn = turns.EvaluateVisibleRoute(shortCorner, enabledPointCount: 3);

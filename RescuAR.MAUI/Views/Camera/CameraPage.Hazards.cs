@@ -182,6 +182,7 @@ public partial class CameraPage
                 ClearRoadApproachCue();
                 SetTurnGuidanceVisible(false);
                 CancelCameraInstructionSpeech();
+                CancelArrivalAnnouncement();
                 if (!IsCurrentHazardPrefix(ARRouteBridge.Current))
                 {
                     ARCameraSpatialController.SetRouteRenderingEnabled(false, "clipping route before the reported hazard");

@@ -306,15 +306,20 @@ public static class NavigationDecisionReplay
                     {
                         var reading = Read<Reading>(data, "reading");
                         var target = Read<GeoCoordinate>(data, "destination");
+                        var evaluatedAt = Date(data, "evaluatedAtUtc");
                         var decision = state.Arrival.Evaluate(state.Vicinity,
                             new(reading.Coordinate, reading.AccuracyMeters, reading.Provider, reading.ObservationTimeUtc),
                             target, Number(data, "radiusMeters"), Number(data, "remainingMeters"),
-                            Date(data, "evaluatedAtUtc"), trip, Boolean(data, "majorRoadBarrier"), Boolean(data, "geographicHeld"));
+                            evaluatedAt, trip, Boolean(data, "majorRoadBarrier"), Boolean(data, "geographicHeld"));
                         Add(new { computed = decision, evidence = state.Arrival.LastEvidence,
+                            arrivalCueEligible = state.Arrival.HasArrivalCue(trip, target, evaluatedAt),
                             completesGuidance = ArrivalGuidancePolicy.ShouldComplete(decision, false, false),
                             recorded = data.GetProperty("decision").Clone() });
                         break;
                     }
+                    case "arrival.cue":
+                        Add(new { speechRequested = true, completesGuidance = false, view = Text(data, "view") });
+                        break;
                     case "arrival.user":
                         Add(new { userReported = true, completesGuidance = Boolean(data, "eligible") &&
                             Read<SafeZoneConfirmationService.SafeZoneDecision>(data, "decision").IsConfirmed });

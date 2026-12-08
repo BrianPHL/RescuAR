@@ -45,6 +45,22 @@ public static class ARCameraSpatialController
      */
     private static bool routeRenderingEnabled =
         true;
+    private static long routeGuidancePresentationVersion;
+
+    internal static long RouteGuidancePresentationVersion
+    {
+        get
+        {
+            lock (sync) return routeGuidancePresentationVersion;
+        }
+    }
+
+    internal static bool CanPresentRouteGuidance(long version)
+    {
+        lock (sync)
+            return version == routeGuidancePresentationVersion && routeRenderingEnabled &&
+                !routeRecoveryRebasePending && !pendingWorldCorrectionRequest.IsPending;
+    }
 
     private static Entity? floodDepthEntity;
     private static Transform3D? floodDepthTransform;
@@ -580,8 +596,10 @@ public static class ARCameraSpatialController
 
             routeRenderingEnabled =
                 enabled;
+            if (changed && !enabled) routeGuidancePresentationVersion++;
         }
 
+        if (changed && !enabled) ARRouteRenderer.SuppressPresentedGuidance();
         if (!changed)
         {
             return;
@@ -698,6 +716,7 @@ public static class ARCameraSpatialController
         Entity? route;
         Transform3D? routeRootTransform;
         bool routeRenderingAllowed;
+        long routeGuidanceVersion;
 
         Entity? floodDepthRoot;
         Transform3D? floodDepthRootTransform;
@@ -732,6 +751,7 @@ public static class ARCameraSpatialController
 
             routeRenderingAllowed =
                 routeRenderingEnabled;
+            routeGuidanceVersion = routeGuidancePresentationVersion;
 
             floodDepthRoot =
                 floodDepthEntity;
@@ -783,9 +803,8 @@ public static class ARCameraSpatialController
         long destinationVersion = NavigationDestinationBridge.Current.Version;
         bool currentWindow = mappedWindow.Version == rendererRouteVersion &&
             (mappedWindow.DestinationVersion == 0 || mappedWindow.DestinationVersion == destinationVersion);
-        routeRenderingAllowed = currentWindow && (MldGuidanceBridge.AppliesTo(mappedWindow)
-            ? MldGuidanceBridge.CanRenderPath(mappedWindow, frame, destinationVersion)
-            : routeRenderingAllowed);
+        routeRenderingAllowed &= currentWindow && (!MldGuidanceBridge.AppliesTo(mappedWindow) ||
+            MldGuidanceBridge.CanRenderPath(mappedWindow, frame, destinationVersion));
 
         if (anchor.IsAvailable &&
             anchor.ReferenceGeneration != appliedGroundReferenceGeneration)
@@ -1100,7 +1119,7 @@ public static class ARCameraSpatialController
             routeGroundHeightPlausible &&
             !routeAlignmentCorrectionPending &&
             routeRootHorizontalLocked &&
-            routeRenderingAllowed)
+            routeRenderingAllowed && CanPresentRouteGuidance(routeGuidanceVersion))
         {
             routeRootTransform.Position =
                 new Vector3(
@@ -1218,7 +1237,7 @@ public static class ARCameraSpatialController
         ARRouteRenderer.PublishVisibility(route.IsEnabled, routeRootTransform.Position, frame);
         var guidance = ARRouteRenderer.CaptureGuidanceDraw(
             route.IsEnabled && trackingValid && headingTrusted && !roadDiagnostic.Active,
-            routeRootTransform.Position, mappedWindow, frame, cameraFrame);
+            routeRootTransform.Position, mappedWindow, frame, cameraFrame, routeGuidanceVersion);
 
         LogVisualContinuityHoldIfChanged(
             trackingValid,
@@ -1480,7 +1499,9 @@ public static class ARCameraSpatialController
                     anchor.PositionX,
                     anchor.PositionZ,
                     yawCorrection ? yawDriftDegrees : 0);
+            routeGuidancePresentationVersion++;
         }
+        ARRouteRenderer.SuppressPresentedGuidance();
 
         lastWorldCorrectionRequestedRouteVersion =
             routeVersion;
@@ -1556,8 +1577,10 @@ public static class ARCameraSpatialController
 
             routeRecoveryRebasePending =
                 pending;
+            if (changed && pending) routeGuidancePresentationVersion++;
         }
 
+        if (changed && pending) ARRouteRenderer.SuppressPresentedGuidance();
         if (changed)
         {
             AndroidLog.Debug(

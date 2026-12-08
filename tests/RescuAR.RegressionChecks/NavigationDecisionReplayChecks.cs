@@ -118,6 +118,7 @@ internal static class NavigationDecisionReplayChecks
         var report = NavigationDecisionReplay.Run(lines);
         var last = Result(report.Events.Last());
         check(report.Issues.Count == 0 && last.GetProperty("computed").GetProperty("isConfirmed").GetBoolean() &&
+            !last.GetProperty("arrivalCueEligible").GetBoolean() &&
             !last.GetProperty("completesGuidance").GetBoolean(),
             "decision replay: repeated fresh 23–24-metre vicinity observations with no route stay informational and never complete guidance");
         Add(lines, "policy.reset", new { trip = 1, reason = "same destination restarted", arrival = true });
@@ -130,6 +131,24 @@ internal static class NavigationDecisionReplayChecks
         check(reset.Issues.Count == 0 && !afterReset.GetProperty("computed").GetProperty("isConfirmed").GetBoolean() &&
             afterReset.GetProperty("computed").GetProperty("confirmationCount").GetInt32() == 1,
             "decision replay: same-trip arrival resets remove the old informational confirmation before another observation");
+
+        var cueLines = Start();
+        foreach (int seconds in new[] { 0, 4 })
+        {
+            Add(cueLines, "arrival.observation", new { trip = 1,
+                reading = Reading(C(6), 7.5, "gps", At.AddSeconds(seconds)),
+                destination = C(0), radiusMeters = 30, remainingMeters = double.PositiveInfinity,
+                evaluatedAtUtc = At.AddSeconds(seconds), majorRoadBarrier = false, geographicHeld = false,
+                decision = SafeZoneConfirmationService.SafeZoneDecision.Unavailable });
+        }
+        Add(cueLines, "arrival.cue", new { trip = 1, evaluatedAtUtc = At.AddSeconds(4), view = "Map2D", completesGuidance = false });
+        var cueReport = NavigationDecisionReplay.Run(cueLines);
+        var qualified = Result(cueReport.Events[^2]);
+        var spoken = Result(cueReport.Events[^1]);
+        check(cueReport.Issues.Count == 0 && qualified.GetProperty("arrivalCueEligible").GetBoolean() &&
+            !qualified.GetProperty("completesGuidance").GetBoolean() &&
+            spoken.GetProperty("speechRequested").GetBoolean() && !spoken.GetProperty("completesGuidance").GetBoolean(),
+            "decision replay: close evidence and the recorded speech request remain separate from guidance completion");
     }
 
     private static void StartupAndResetOrdering(Action<bool, string> check)

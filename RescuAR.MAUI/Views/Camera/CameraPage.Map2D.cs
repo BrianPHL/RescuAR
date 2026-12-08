@@ -276,6 +276,7 @@ public partial class CameraPage
         CancelRouteRequest("Camera window stopped or page exited.");
         StopRouteProgress("Camera window stopped or page exited.");
         CancelCameraInstructionSpeech();
+        CancelArrivalAnnouncement();
         RefreshCameraStartupPresentation();
     }
 }

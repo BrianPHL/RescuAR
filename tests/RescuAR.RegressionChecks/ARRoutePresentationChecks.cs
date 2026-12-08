@@ -17,10 +17,14 @@ internal static class ARRoutePresentationChecks
             BindingFlags.Static | BindingFlags.NonPublic)!;
         var expireDraw = typeof(ARRouteRenderer).GetMethod("ExpireGuidanceDraw",
             BindingFlags.Static | BindingFlags.NonPublic)!;
+        var permissionVersion = typeof(ARCameraSpatialController).GetProperty("RouteGuidancePresentationVersion",
+            BindingFlags.Static | BindingFlags.NonPublic)!;
         ArHorizontalRoutePoint[] points = [new(0, -1, 0), new(0, -4, 3)];
         try
         {
             ARRenderGenerationBridge.Activate(generation);
+            ARCameraSpatialController.SetRouteRenderingEnabled(true, "presentation fixture");
+            ARCameraSpatialController.SetRouteRecoveryRebasePending(false, "presentation fixture");
             ARCameraPoseBridge.Clear();
             ARTrackingStateBridge.Clear();
             NavigationDestinationBridge.Set("Presentation fixture", new(14.6, 121.0));
@@ -51,7 +55,8 @@ internal static class ARRoutePresentationChecks
                 "a published local window cannot drive cues until a completed draw supplies it");
             var drawn = new ARRouteRenderer.PresentedGuidanceSnapshot(published.Version, camera,
                 frame.TrackingEpoch, frame.WorldFrame, frame.Anchor.ReferenceGeneration, 0, true, true,
-                ARRouteRenderer.RouteLocatorDirection.None, 0, points, points.Length);
+                ARRouteRenderer.RouteLocatorDirection.None, 0, points, points.Length,
+                (long)permissionVersion.GetValue(null)!);
             completeDraw.Invoke(null, [drawn, camera, Environment.TickCount64]);
             check(ARRouteRenderer.TryGetPresentedGuidance(published, frame, out var current) &&
                 current.FrameTimestamp == camera.FrameTimestamp && current.EnabledPointCount == points.Length,
@@ -62,6 +67,24 @@ internal static class ARRoutePresentationChecks
             expireDraw.Invoke(null, [generation.GraphicsGeneration, camera.AcquiredAtMonotonicMilliseconds + 751]);
             check(!ARRouteRenderer.TryGetPresentedGuidance(published, frame, out _),
                 "a skipped draw invalidates guidance after the camera acquisition budget expires");
+            completeDraw.Invoke(null, [drawn, camera, Environment.TickCount64]);
+            ARCameraSpatialController.SetRouteRenderingEnabled(false, "presentation interrupted");
+            check(!ARRouteRenderer.TryGetPresentedGuidance(published, frame, out _),
+                "a hard rendering hold removes the previous completed guidance immediately");
+            ARCameraSpatialController.SetRouteRenderingEnabled(true, "presentation resumed");
+            completeDraw.Invoke(null, [drawn, camera, Environment.TickCount64]);
+            check(!ARRouteRenderer.TryGetPresentedGuidance(published, frame, out _),
+                "a draw still in flight from before suppression cannot restore cues when permission returns");
+            drawn = drawn with { PermissionVersion = (long)permissionVersion.GetValue(null)! };
+            completeDraw.Invoke(null, [drawn, camera, Environment.TickCount64]);
+            check(ARRouteRenderer.TryGetPresentedGuidance(published, frame, out _),
+                "a completed draw admitted after resuming restores the cues");
+            ARCameraSpatialController.SetRouteRecoveryRebasePending(true, "world placement requires revalidation");
+            ARCameraSpatialController.SetRouteRecoveryRebasePending(false, "world placement recovered");
+            completeDraw.Invoke(null, [drawn, camera, Environment.TickCount64]);
+            check(!ARRouteRenderer.TryGetPresentedGuidance(published, frame, out _),
+                "a draw from before an alignment rebase cannot restore cues after the rebase ends");
+            drawn = drawn with { PermissionVersion = (long)permissionVersion.GetValue(null)! };
             completeDraw.Invoke(null, [drawn, camera, Environment.TickCount64]);
             var newRoute = Publish("different geographic route", trip);
             check(newRoute.Version > published.Version &&

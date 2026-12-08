@@ -57,6 +57,11 @@ package must explicitly use `RescuArDiagnosticBuild=false` and be checked with
 - When a fresh held or conflicting fix arrives, the arrival action must become
   unavailable. If the confirmation dialog is already open, accepting it must
   leave the route active. A later qualified fix can enable a new confirmation.
+- The close arrival cue uses fresh, consistent position observations for the
+  selected destination and verified mapped access. The rounded remaining route
+  distance is a separate display value. Expect one spoken cue per trip with
+  voice enabled, shared across AR and 2D. The card still appears with voice muted.
+  Guidance continues until the user confirms at the entrance.
 - Live tracked visual continuity is bounded by time, distance and frame/route
   ownership; it does not create geographic progress or arrival evidence.
 - A* floor guidance stops where mapped walking geometry ends. On unsupported
@@ -131,9 +136,12 @@ a matching screen recording and logs for each trial.
    accepted replacement geometry. Record origin/destination and observed detour in
    private field evidence rather than public issue text.
 5. Approach the destination and wait for two distinct qualifying observations.
-   Expect informational vicinity only when its precision/radius/barrier rules pass.
-   Guidance must continue. Use the user-arrival option when eligible and expect
-   only that explicit action to complete guidance.
+   Expect informational vicinity first and a single automatic cue when close
+   arrival evidence qualifies. Switch between AR and 2D and check that the cue
+   does not repeat. Repeat with voice muted and check that the card still appears.
+   Check that approximate 0 m with poor GPS or across a mapped barrier does not
+   announce arrival. Keep guiding or confirm at the entrance and check that only
+   confirmation completes the trip.
 6. Retest camera entry/exit, ground and flood features with baseline Depth policy.
    Record any separate Depth/occlusion experiment as a different configuration.
 7. Start online MLD, then disable **all** internet transports while staying on the
@@ -161,11 +169,19 @@ a matching screen recording and logs for each trial.
     frames after recovery or the 2D fallback if recovery is exhausted. During
     rapid exit/re-entry, verify one Vulkan cleanup acknowledgement per retired
     graphics generation and no frames from that generation afterwards.
+    Check that the selected tab matches its contents during a rapid AR/2D switch.
+    Open 2D with a slow or unavailable basemap and check that route instructions
+    remain visible while the map status describes the missing detail.
 12. On a Depth-capable device allowed by the baseline policy, pan quickly with
     flood and route overlays active and briefly interrupt tracking. During the
     interruption, expect old occlusion and placement to drop out until compatible
     camera, pose and Depth data return. Record mask misalignment, camera gaps or
     image exhaustion.
+13. Repeat a mapped walking segment with and without a parked vehicle nearby.
+    Record whether the ribbon follows the same mapped line in both trials and
+    whether it draws over the vehicle in the obstructed trial. Keep the Depth
+    configuration the same. Record device temperature if a camera interruption
+    recurs during ordinary use.
 
 After a trial, collect existing device evidence from the repository root:
 
