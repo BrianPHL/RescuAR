@@ -367,6 +367,8 @@
                     <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
                         <Label x:Name="mapRouteStatsLabel" Text="Calculating route…" TextColor="#17363D" FontSize="14.5" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" />
                         <Label x:Name="mapRouteDestinationNameLabel" Text="To: Evacuation Center" TextColor="#5D7377" FontSize="12.5" LineBreakMode="TailTruncation" />
+                        <Label x:Name="mapRouteBasemapStatusLabel" IsVisible="False" TextColor="#5D7377"
+                               FontSize="12.5" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" />
                     </VerticalStackLayout>
 
                     <!-- Action Pills: Steps & Stop -->

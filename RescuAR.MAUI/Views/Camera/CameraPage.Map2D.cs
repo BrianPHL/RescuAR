@@ -73,10 +73,12 @@ public partial class CameraPage
             cameraBasemapHasContent = true;
             cameraBasemapDeadline?.Stop();
         }
-        cameraMapStatusLabel.Text = cameraBasemapHasContent ? cameraBasemapSourceStatus :
-            Environment.TickCount64 - cameraBasemapOpenedAt < 8_000
-                ? "Loading map details…"
-                : "Map details unavailable.";
+        string status = Environment.TickCount64 - cameraBasemapOpenedAt < 8_000
+            ? "Loading map details…"
+            : "Map details unavailable.";
+        cameraMapStatusLabel.Text = cameraBasemapHasContent ? cameraBasemapSourceStatus : status;
+        mapRouteBasemapStatusLabel.Text = cameraBasemapHasContent ? string.Empty : status;
+        mapRouteBasemapStatusLabel.IsVisible = !cameraBasemapHasContent;
     }
 
     private void DeactivateCameraBasemap()
@@ -88,6 +90,7 @@ public partial class CameraPage
         cameraBasemapSourceStatus = string.Empty;
         cameraBasemapDeadline?.Stop();
         cameraBasemap?.Deactivate();
+        mapRouteBasemapStatusLabel.IsVisible = false;
     }
 
     private void StartCameraShelterDirectory()
