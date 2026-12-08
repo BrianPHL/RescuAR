@@ -327,12 +327,18 @@ public static class NavigationDecisionReplay
                         Add(new { computed = decision, evidence = state.Arrival.LastEvidence,
                             arrivalCueEligible = state.Arrival.HasArrivalCue(trip, target, evaluatedAt),
                             announcementEvidenceQualified = state.Arrival.HasArrivalAnnouncementEvidence(trip, target, evaluatedAt),
+                            entranceReminderEligible = state.Arrival.HasEntranceReminder(trip, target, evaluatedAt),
                             completesGuidance = ArrivalGuidancePolicy.ShouldComplete(decision, false, false),
                             recorded = data.GetProperty("decision").Clone() });
                         break;
                     }
                     case "arrival.cue":
-                        Add(new { speechRequested = true, completesGuidance = false, view = Text(data, "view") });
+                        Add(new { speechRequested = true, completesGuidance = false, view = Text(data, "view"),
+                            utteranceId = data.TryGetProperty("utteranceId", out var utteranceId) ? utteranceId.GetString() : null });
+                        break;
+                    case "arrival.speech":
+                        Add(new { utteranceId = Text(data, "utteranceId"), recordedPhase = Text(data, "phase"),
+                            detail = Text(data, "detail"), completesGuidance = false });
                         break;
                     case "arrival.user":
                         Add(new { userReported = true, completesGuidance = Boolean(data, "eligible") &&

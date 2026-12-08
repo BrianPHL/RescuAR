@@ -141,15 +141,23 @@ internal static class NavigationDecisionReplayChecks
                 evaluatedAtUtc = At.AddSeconds(seconds), majorRoadBarrier = false, geographicHeld = false,
                 decision = SafeZoneConfirmationService.SafeZoneDecision.Unavailable });
         }
-        Add(cueLines, "arrival.cue", new { trip = 1, evaluatedAtUtc = At.AddSeconds(4), view = "Map2D", completesGuidance = false });
+        const string utteranceId = "0123456789abcdef0123456789abcdef";
+        Add(cueLines, "arrival.cue", new { trip = 1, evaluatedAtUtc = At.AddSeconds(4), view = "Map2D", utteranceId, completesGuidance = false });
         Add(cueLines, "arrival.observation", new { trip = 1, reading = Reading(C(12.77), 2, "gps", At.AddSeconds(8)),
             destination = C(0), radiusMeters = 30, remainingMeters = 0,
             evaluatedAtUtc = At.AddSeconds(8), majorRoadBarrier = false,
             geographicHeld = false, decision = SafeZoneConfirmationService.SafeZoneDecision.Unavailable });
+        Add(cueLines, "arrival.observation", new { trip = 1, reading = Reading(C(13.18), 1.3, "gps", At.AddSeconds(9)),
+            destination = C(0), radiusMeters = 30, remainingMeters = 0,
+            evaluatedAtUtc = At.AddSeconds(9), majorRoadBarrier = false,
+            geographicHeld = false, decision = SafeZoneConfirmationService.SafeZoneDecision.Unavailable });
+        Add(cueLines, "arrival.speech", new { trip = 1, utteranceId, phase = "completed", detail = (string?)null });
         var cueReport = NavigationDecisionReplay.Run(cueLines);
-        var qualified = Result(cueReport.Events[^3]);
-        var spoken = Result(cueReport.Events[^2]);
-        var retained = Result(cueReport.Events[^1]);
+        var qualified = Result(cueReport.Events[^5]);
+        var spoken = Result(cueReport.Events[^4]);
+        var retained = Result(cueReport.Events[^3]);
+        var reminder = Result(cueReport.Events[^2]);
+        var recordedSpeech = Result(cueReport.Events[^1]);
         check(cueReport.Issues.Count == 0 && qualified.GetProperty("arrivalCueEligible").GetBoolean() &&
             qualified.GetProperty("announcementEvidenceQualified").GetBoolean() &&
             !qualified.GetProperty("completesGuidance").GetBoolean() &&
@@ -159,6 +167,21 @@ internal static class NavigationDecisionReplayChecks
             !retained.GetProperty("announcementEvidenceQualified").GetBoolean() &&
             !retained.GetProperty("completesGuidance").GetBoolean(),
             "decision replay: a fresh 12.77 m position retains visual feedback without a new speech vote or trip completion");
+        var legacyLines = Start();
+        Add(legacyLines, "arrival.cue", new { trip = 1, evaluatedAtUtc = At, view = "ArCamera", completesGuidance = false });
+        var legacy = NavigationDecisionReplay.Run(legacyLines);
+        check(legacy.Issues.Count == 0 && Result(legacy.Events[^1]).GetProperty("speechRequested").GetBoolean() &&
+            Result(legacy.Events[^1]).GetProperty("utteranceId").ValueKind == JsonValueKind.Null &&
+            !legacy.Events.Any(e => e.Kind == "arrival.speech"),
+            "decision replay: old dispatch-only records cannot manufacture Android playback callbacks");
+        check(!reminder.GetProperty("arrivalCueEligible").GetBoolean() && reminder.GetProperty("entranceReminderEligible").GetBoolean() &&
+            !reminder.GetProperty("announcementEvidenceQualified").GetBoolean() && !reminder.GetProperty("completesGuidance").GetBoolean(),
+            "decision replay: the field's 13.18 m fix changes the arrival card to an entrance reminder without completing guidance");
+        check(spoken.GetProperty("utteranceId").GetString() == utteranceId &&
+            recordedSpeech.GetProperty("utteranceId").GetString() == utteranceId &&
+            recordedSpeech.GetProperty("recordedPhase").GetString() == "completed" &&
+            !recordedSpeech.GetProperty("completesGuidance").GetBoolean(),
+            "decision replay: Android callback outcomes are recorded evidence owned by a single arrival utterance");
     }
 
     private static void StartupAndResetOrdering(Action<bool, string> check)

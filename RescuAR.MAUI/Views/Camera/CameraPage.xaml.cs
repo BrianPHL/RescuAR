@@ -1960,7 +1960,7 @@ namespace RescuAR.App.Views.Camera
         }
 
         private void RefreshRouteLocatorCue(ARRouteRenderer.PresentedGuidanceSnapshot? presented,
-            bool showArrivalCue = false)
+            ArrivalCard arrivalCard = ArrivalCard.None)
         {
 #if RESCUAR_DIAGNOSTICS
             if (ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active)
@@ -1972,7 +1972,7 @@ namespace RescuAR.App.Views.Camera
                 return;
             }
 #endif
-            if (TryShowRouteHazardStatus() || TryShowArrivalStatus(showArrivalCue) || TryShowMldRecoveryState() ||
+            if (TryShowRouteHazardStatus() || TryShowArrivalStatus(arrivalCard) || TryShowMldRecoveryState() ||
                 TryShowRoadApproachCue() || TryShowNavigationFallback())
             {
                 locatorConfirmation.Reset();
@@ -2070,18 +2070,18 @@ namespace RescuAR.App.Views.Camera
             {
                 PresentArTrackingStatusBanner(null);
                 var destination = NavigationDestinationBridge.Current;
-                RefreshRouteLocatorCue(null, CanPresentArrivalCue(destination, NavigationClock.UtcNow));
+                RefreshRouteLocatorCue(null, GetArrivalCard(destination, NavigationClock.UtcNow));
                 ClearPresentedTurnGuidance();
                 RefreshCameraMapNavigation();
                 return;
             }
-            bool showArrivalCue = CanPresentArrivalCue(NavigationDestinationBridge.Current, NavigationClock.UtcNow);
-            if (TryShowArrivalCue(showArrivalCue))
+            var arrivalCard = GetArrivalCard(NavigationDestinationBridge.Current, NavigationClock.UtcNow);
+            if (TryShowArrivalCue(arrivalCard))
             {
                 PresentArTrackingStatusBanner(presented is { } arrivalView &&
                     IsCurrentPresentedGuidance(acceptedRoute!, trip, arrivalView, confirmManeuver: false)
                     ? arrivalView : null);
-                RefreshRouteLocatorCue(null, showArrivalCue: true);
+                RefreshRouteLocatorCue(null, arrivalCard);
                 ClearPresentedTurnGuidance();
                 return;
             }
@@ -7344,7 +7344,7 @@ namespace RescuAR.App.Views.Camera
                 Math.Round(lastSafeZoneDecision.DistanceToDestinationMeters) !=
                     Math.Round(decision.DistanceToDestinationMeters);
             lastSafeZoneDecision = decision;
-            if ((arrivalStatusChanged || arrivalCueVisible != arrivalCueEligibleAtLastObservation) && !userReported)
+            if ((arrivalStatusChanged || visibleArrivalCard != arrivalCardAtLastObservation) && !userReported)
                 Dispatcher.Dispatch(RefreshCameraModuleDynamicUi);
 #if ANDROID
             if (!decision.IsConfirmed && (!decision.IsCandidate || decision.IsObservationHeld) && decision.IsAvailable &&
@@ -11148,7 +11148,7 @@ namespace RescuAR.App.Views.Camera
             PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance,
             string fallbackDisplayText)
         {
-            if (_isVoiceMuted || arrivalCueVisible || arrivalSpeechCancellation is not null ||
+            if (_isVoiceMuted || visibleArrivalCard != ArrivalCard.None || arrivalSpeechCancellation is not null ||
                 !guidance.IsAvailable || !CanSpeakCurrentRoute()) return;
 
             var now = DateTimeOffset.UtcNow;
@@ -11245,14 +11245,24 @@ namespace RescuAR.App.Views.Camera
         private async Task SpeakTurnInstructionAsync(string text)
         {
             if (_isVoiceMuted || string.IsNullOrWhiteSpace(text) || !CanSpeakCurrentRoute()) return;
+            var request = new CancellationTokenSource();
             try
             {
                 _ttsCancellation?.Cancel();
-                _ttsCancellation?.Dispose();
-                _ttsCancellation = new CancellationTokenSource();
-                await TextToSpeech.Default.SpeakAsync(text, cancelToken: _ttsCancellation.Token);
+                _ttsCancellation = request;
+#if ANDROID
+                await RescuAR.MAUI.Platforms.Android.Services.AndroidCameraSpeech.SpeakAsync(text,
+                    Guid.NewGuid().ToString("N"), request.Token);
+#else
+                await TextToSpeech.Default.SpeakAsync(text, cancelToken: request.Token);
+#endif
             }
             catch { }
+            finally
+            {
+                if (ReferenceEquals(_ttsCancellation, request)) _ttsCancellation = null;
+                request.Dispose();
+            }
         }
 
         private void OnVoiceGuidanceToggleClicked(object? sender, EventArgs e)

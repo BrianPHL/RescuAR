@@ -5,6 +5,9 @@ using RescuAR.MAUI.Services.Location;
 using RescuAR.Navigation.Guidance;
 using RescuAR.Navigation.Hazards;
 using RescuAR.Navigation.State;
+#if ANDROID
+using RescuAR.MAUI.Platforms.Android.Services;
+#endif
 
 namespace RescuAR.App.Views.Camera;
 
@@ -17,11 +20,16 @@ public partial class CameraPage
     private long activeDestinationVersion;
     private string arrivalNoticeCategory = "HIDDEN";
     private readonly ArrivalGuidancePolicy arrivalGuidance = new();
-    private bool arrivalCueVisible;
-    private volatile bool arrivalCueEligibleAtLastObservation;
+    private volatile ArrivalCard arrivalCardAtLastObservation;
     private CancellationTokenSource? arrivalSpeechCancellation;
+    private long? failedArrivalSpeechTrip;
     private const string ArrivalCueTitle = "You appear to be at your destination";
+    private const string EntranceReminderTitle = "Check the destination entrance";
     private const string ArrivalCueDetail = "Confirm when you’re at the entrance.";
+    private ArrivalCard visibleArrivalCard;
+
+    private enum ArrivalCard { None, CloseCue, EntranceReminder }
+
     private string ArrivalStatusSource => safeZoneConfirmed ? "USER_REPORTED" :
         lastSafeZoneDecision.IsConfirmed && !lastSafeZoneDecision.IsObservationHeld
             ? "GPS_VICINITY_GUIDANCE_ACTIVE" : "UNCONFIRMED";
@@ -39,7 +47,7 @@ public partial class CameraPage
             var decision = arrivalGuidance.Evaluate(_safeZoneConfirmationService,
                 new(reading.Coordinate, reading.AccuracyMeters, reading.Provider, reading.ObservationTime),
                 destination, radius, remaining, evaluatedAt, trip, majorRoadBarrier, geographicHeld);
-            arrivalCueEligibleAtLastObservation = arrivalGuidance.HasArrivalCue(trip, selectedDestination.Coordinate, evaluatedAt);
+            arrivalCardAtLastObservation = ReadArrivalCardEvidence(selectedDestination, evaluatedAt);
             LogReplayArrivalObservation(reading, destination, radius, remaining, majorRoadBarrier,
                 trip, geographicHeld, decision, evaluatedAt);
             return decision;
@@ -58,7 +66,7 @@ public partial class CameraPage
         lock (routeProgressFusionSync)
         {
             arrivalGuidance.Reset();
-            arrivalCueEligibleAtLastObservation = false;
+            arrivalCardAtLastObservation = ArrivalCard.None;
         }
     }
 
@@ -85,7 +93,7 @@ public partial class CameraPage
         if (!pageIsVisible || cameraMapWindowStopped || safeZoneConfirmed || emergencyAdvisoryVisible ||
             currentCameraModuleView == CameraModuleViewMode.FloodDepth || !destination.IsAvailable ||
             activeDestinationVersion != destination.Version || activeDestinationCoordinate != destination.Coordinate ||
-            !arrivalCueEligibleAtLastObservation || _activeRouteUsesCustom2DOrigin || dynamicRerouteInProgress ||
+            _activeRouteUsesCustom2DOrigin || dynamicRerouteInProgress ||
             routeHazardBlocksGuidance) return false;
 #if RESCUAR_DIAGNOSTICS
         if (currentCameraModuleView == CameraModuleViewMode.ArCamera &&
@@ -94,36 +102,43 @@ public partial class CameraPage
         return !RouteHazardGeometry.IsDestinationExcluded(destination.Coordinate, _hazardReroutingService.GetRouteHazards());
     }
 
-    private bool CanPresentArrivalCue(NavigationDestinationBridge.DestinationSnapshot destination,
+    private ArrivalCard GetArrivalCard(NavigationDestinationBridge.DestinationSnapshot destination,
         DateTimeOffset now)
     {
         lock (routeProgressFusionSync)
         {
-            return arrivalGuidance.HasArrivalCue(destination.Version, destination.Coordinate, now) &&
-                CanUseArrivalCue(destination) && TryGetUserArrivalReading(destination, out _);
+            ArrivalCard card = ReadArrivalCardEvidence(destination, now);
+            return card != ArrivalCard.None && CanUseArrivalCue(destination) &&
+                TryGetUserArrivalReading(destination, out _) ? card : ArrivalCard.None;
         }
     }
 
-    private bool TryShowArrivalCue(bool eligible)
+    private ArrivalCard ReadArrivalCardEvidence(NavigationDestinationBridge.DestinationSnapshot destination, DateTimeOffset now) =>
+        arrivalGuidance.HasArrivalCue(destination.Version, destination.Coordinate, now) ? ArrivalCard.CloseCue :
+        arrivalGuidance.HasEntranceReminder(destination.Version, destination.Coordinate, now)
+            ? ArrivalCard.EntranceReminder : ArrivalCard.None;
+
+    private bool TryShowArrivalCue(ArrivalCard card)
     {
-        bool wasVisible = arrivalCueVisible;
-        arrivalCueVisible = eligible;
-        if (!eligible)
+        bool changed = visibleArrivalCard != card;
+        visibleArrivalCard = card;
+        if (card != ArrivalCard.CloseCue && arrivalSpeechCancellation is not null &&
+            (arrivalCardAtLastObservation != ArrivalCard.CloseCue || !CanUseArrivalCue(NavigationDestinationBridge.Current)))
+            CancelArrivalAnnouncement();
+        if (card == ArrivalCard.None) return false;
+
+        if (changed)
         {
-            // The live card needs fresh GPS. Allow a cue already speaking to
-            // finish across ordinary sample expiry unless newer evidence or
-            // a trip/view change disqualifies it.
-            if (arrivalSpeechCancellation is not null && !CanUseArrivalCue(NavigationDestinationBridge.Current))
-                CancelArrivalAnnouncement();
-            return false;
+            CancelCameraInstructionSpeech();
+            SetTurnGuidanceStyle(correctiveGuidance: false);
         }
 
-        if (!wasVisible) SetTurnGuidanceStyle(correctiveGuidance: false);
-        turnDirectionIconLabel.Source = "lucide_circle_check_big_teal.png";
-        turnInstructionLabel.Text = ArrivalCueTitle;
+        turnDirectionIconLabel.Source = card == ArrivalCard.CloseCue ? "lucide_circle_check_big_teal.png" : "lucide_map_teal.png";
+        turnInstructionLabel.Text = card == ArrivalCard.CloseCue ? ArrivalCueTitle : EntranceReminderTitle;
         turnDistanceLabel.Text = ArrivalCueDetail;
         SetTurnGuidanceVisible(true);
-        if (!_isVoiceMuted && !userArrivalPromptOpen) _ = AnnounceArrivalAsync();
+        if (card == ArrivalCard.CloseCue && !_isVoiceMuted && !userArrivalPromptOpen)
+            _ = AnnounceArrivalAsync();
         return true;
     }
 
@@ -133,29 +148,74 @@ public partial class CameraPage
         var now = NavigationClock.UtcNow;
         lock (routeProgressFusionSync)
         {
-            if (_isVoiceMuted || userArrivalPromptOpen || !CanPresentArrivalCue(destination, now) ||
+            if (_isVoiceMuted || userArrivalPromptOpen || arrivalSpeechCancellation is not null ||
+                failedArrivalSpeechTrip == destination.Version || GetArrivalCard(destination, now) != ArrivalCard.CloseCue ||
                 NavigationDestinationBridge.Current != destination ||
-                !arrivalGuidance.TryClaimAnnouncement(destination.Version, destination.Coordinate, now, !_isVoiceMuted))
+                !arrivalGuidance.CanClaimAnnouncement(destination.Version, destination.Coordinate, now, !_isVoiceMuted))
                 return;
         }
 
         CancelCameraInstructionSpeech();
         var cancellation = new CancellationTokenSource();
         arrivalSpeechCancellation = cancellation;
+        var token = cancellation.Token;
+        string utteranceId = Guid.NewGuid().ToString("N");
+        bool queued = false;
+        bool claimed = false;
+        bool failed = false;
         try
         {
-            LogReplayArrivalCue(destination.Version, now);
-            await TextToSpeech.Default.SpeakAsync($"{ArrivalCueTitle}. {ArrivalCueDetail}", cancelToken: cancellation.Token);
+            LogArrivalSpeech("requested");
+#if ANDROID
+            await AndroidCameraSpeech.SpeakAsync($"{ArrivalCueTitle}. {ArrivalCueDetail}", utteranceId,
+                token, LogArrivalSpeech,
+                () => MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    var currentTime = NavigationClock.UtcNow;
+                    lock (routeProgressFusionSync)
+                    {
+                        claimed = !token.IsCancellationRequested && !_isVoiceMuted && !userArrivalPromptOpen &&
+                            GetArrivalCard(destination, currentTime) == ArrivalCard.CloseCue &&
+                            arrivalGuidance.TryClaimAnnouncement(destination.Version, destination.Coordinate, currentTime, voiceEnabled: true);
+                        if (claimed) LogReplayArrivalCue(destination.Version, currentTime, utteranceId);
+                        return claimed;
+                    }
+                }));
+#else
+            lock (routeProgressFusionSync)
+                claimed = arrivalGuidance.TryClaimAnnouncement(destination.Version, destination.Coordinate, now, voiceEnabled: true);
+            if (!claimed) return;
+            LogReplayArrivalCue(destination.Version, now, utteranceId);
+            await TextToSpeech.Default.SpeakAsync($"{ArrivalCueTitle}. {ArrivalCueDetail}", cancelToken: token);
+            queued = true;
+            LogArrivalSpeech(cancellation.IsCancellationRequested ? "cancelled" : "provider_returned");
+#endif
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            LogArrivalSpeech("cancelled");
+        }
         catch (Exception exception)
         {
-            AndroidLog.Warn(SafeZoneLogTag, $"Arrival announcement failed: {exception.GetType().Name}.");
+            LogArrivalSpeech("error", exception.GetType().Name);
         }
         finally
         {
+            if (claimed && !queued)
+                lock (routeProgressFusionSync) arrivalGuidance.ReleaseUnqueuedAnnouncement(destination.Version);
+            if (failed) failedArrivalSpeechTrip = destination.Version;
             if (ReferenceEquals(arrivalSpeechCancellation, cancellation)) arrivalSpeechCancellation = null;
             cancellation.Dispose();
+        }
+
+        void LogArrivalSpeech(string phase, string? detail = null)
+        {
+            if (phase == "queued") queued = true;
+            if (phase == "error") failed = true;
+            string message = $"NAV_ARRIVAL_SPEECH trip={destination.Version}; id={utteranceId}; phase={phase}; detail={detail ?? "none"}.";
+            if (phase == "error") AndroidLog.Warn(SafeZoneLogTag, message);
+            else AndroidLog.Info(SafeZoneLogTag, message);
+            LogReplayArrivalSpeech(destination.Version, utteranceId, phase, detail);
         }
     }
 

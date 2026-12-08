@@ -509,7 +509,7 @@ public partial class CameraPage
     private void RefreshCameraMapTurnGuidance(RouteResult? route)
     {
         var destination = NavigationDestinationBridge.Current;
-        if (TryShowArrivalCue(CanPresentArrivalCue(destination, NavigationClock.UtcNow))) return;
+        if (TryShowArrivalCue(GetArrivalCard(destination, NavigationClock.UtcNow))) return;
         if (_activeRouteUsesCustom2DOrigin)
         {
             if (route is null || dynamicRerouteInProgress || emergencyAdvisoryVisible || safeZoneConfirmed)

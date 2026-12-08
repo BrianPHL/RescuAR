@@ -153,6 +153,12 @@ internal static class ArrivalGuidanceChecks
             policy.TryClaimAnnouncement(10, C(0), at.AddSeconds(14), voiceEnabled: true) &&
             !policy.TryClaimAnnouncement(10, C(0), at.AddSeconds(14), voiceEnabled: true),
             "arrival cue: mute leaves the visual cue and one spoken claim is shared across repeated mode refreshes");
+        policy.ReleaseUnqueuedAnnouncement(11);
+        check(!policy.CanClaimAnnouncement(10, C(0), at.AddSeconds(14), voiceEnabled: true),
+            "arrival cue: another trip cannot release the owned utterance");
+        policy.ReleaseUnqueuedAnnouncement(10);
+        check(policy.TryClaimAnnouncement(10, C(0), at.AddSeconds(14), voiceEnabled: true),
+            "arrival cue: readiness can be retried when cancellation prevented the claimed utterance from queuing");
 
         Observe(6, 18, held: true);
         Observe(6, 18);
@@ -191,7 +197,8 @@ internal static class ArrivalGuidanceChecks
 
         Observe(12, 0);
         Observe(12, 4);
-        check(!Visible(4), "arrival display: the exit margin cannot qualify a new close cue");
+        check(!Visible(4) && !policy.HasEntranceReminder(trip, destination, at.AddSeconds(4)),
+            "arrival display: the exit margin alone cannot activate an arrival or entrance card");
         Observe(9, 5);
         Observe(9, 8);
         Observe(10.76, 9);
@@ -199,18 +206,25 @@ internal static class ArrivalGuidanceChecks
         check(Visible(11) && !policy.HasArrivalAnnouncementEvidence(trip, destination, at.AddSeconds(11)) &&
             !policy.TryClaimAnnouncement(trip, destination, at.AddSeconds(11), voiceEnabled: true),
             "arrival display: fresh fixes around the entrance retain a qualified card but cannot create a new spoken cue outside 10 m");
-        Observe(13.1, 12);
+        Observe(13.18, 12);
+        check(!Visible(12) && policy.HasEntranceReminder(trip, destination, at.AddSeconds(12)) &&
+            !policy.HasArrivalAnnouncementEvidence(trip, destination, at.AddSeconds(12)),
+            "arrival display: the field's 13.18 m fix switches to a quieter entrance reminder without reannouncing");
         Observe(12, 13);
-        check(!Visible(13), "arrival display: leaving the exit margin clears the card until close evidence qualifies again");
+        check(!Visible(13) && policy.HasEntranceReminder(trip, destination, at.AddSeconds(13)) &&
+            !policy.HasEntranceReminder(trip, destination, at.AddSeconds(19)),
+            "arrival display: a fresh manual-eligible fix retains the reminder after exit, and staleness clears it");
 
         Observe(9, 14);
         Observe(8, 17);
         Observe(12, 18, barrier: true);
-        check(!Visible(18), "arrival display: a mapped barrier immediately revokes a retained card");
+        check(!Visible(18) && !policy.HasEntranceReminder(trip, destination, at.AddSeconds(18)),
+            "arrival display: a mapped barrier immediately revokes either arrival card");
         Observe(8, 19);
         Observe(8, 22);
         Observe(12, 23, held: true);
-        check(!Visible(23), "arrival display: a held fix immediately revokes a retained card");
+        check(!Visible(23) && !policy.HasEntranceReminder(trip, destination, at.AddSeconds(23)),
+            "arrival display: a held fix immediately revokes either arrival card");
         Observe(8, 24);
         Observe(8, 27);
         Observe(12, 28, accuracy: 15.5);
@@ -221,5 +235,12 @@ internal static class ArrivalGuidanceChecks
         check(Visible(32) && !Visible(38), "arrival display: the original fix freshness applies inside the exit margin");
         Observe(12, 39);
         check(!Visible(39), "arrival display: a new fix in the exit margin cannot reopen an expired card");
+        Observe(15.1, 40);
+        check(!policy.HasEntranceReminder(trip, destination, at.AddSeconds(40)),
+            "arrival display: the reminder cannot survive a fix beyond the manual confirmation radius");
+        Observe(12, 41);
+        policy.Reset();
+        check(!policy.HasEntranceReminder(trip, destination, at.AddSeconds(41)),
+            "arrival display: restarting the route clears the previous arrival card history");
     }
 }

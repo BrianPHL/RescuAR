@@ -198,13 +198,14 @@ public partial class CameraPage
         return true;
     }
 
-    private bool TryShowArrivalStatus(bool showArrivalCue)
+    private bool TryShowArrivalStatus(ArrivalCard card)
     {
         var destination = NavigationDestinationBridge.Current;
         var decision = lastSafeZoneDecision;
-        if (showArrivalCue)
+        if (card != ArrivalCard.None)
         {
-            arrivalNoticeCategory = "ARRIVAL_CUE_IN_MANEUVER_CARD";
+            arrivalNoticeCategory = card == ArrivalCard.CloseCue
+                ? "ARRIVAL_CUE_IN_MANEUVER_CARD" : "ENTRANCE_REMINDER_IN_MANEUVER_CARD";
             routeLocatorPanel.IsVisible = false;
             LogNavigationUiState();
             return true;

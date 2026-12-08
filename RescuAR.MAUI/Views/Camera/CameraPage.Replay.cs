@@ -153,12 +153,16 @@ public partial class CameraPage
         });
 
     [Conditional("RESCUAR_DIAGNOSTICS")]
-    private void LogReplayArrivalCue(long trip, DateTimeOffset evaluatedAt) =>
+    private void LogReplayArrivalCue(long trip, DateTimeOffset evaluatedAt, string utteranceId) =>
         NavigationReplayCapture.Record("arrival.cue", new
         {
-            trip, evaluatedAtUtc = evaluatedAt,
+            trip, evaluatedAtUtc = evaluatedAt, utteranceId,
             view = currentCameraModuleView.ToString(), completesGuidance = false
         });
+
+    [Conditional("RESCUAR_DIAGNOSTICS")]
+    private static void LogReplayArrivalSpeech(long trip, string utteranceId, string phase, string? detail) =>
+        NavigationReplayCapture.Record("arrival.speech", new { trip, utteranceId, phase, detail });
 
     [Conditional("RESCUAR_DIAGNOSTICS")]
     private void LogReplayUserArrival(SafeZoneConfirmationService.SafeZoneDecision decision,
