@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Text.Json;
 
@@ -6,7 +7,12 @@ namespace RescuAR.MAUI.Services.Navigation;
 /// <summary>Reads an indexed PNG tile package directly, with no network or tile extraction.</summary>
 public sealed class OfflineTileArchive : IDisposable
 {
+    private const int MaxMemoryCachedTiles = 96;
+    private static readonly byte[] PngSignature = { 137, 80, 78, 71, 13, 10, 26, 10 };
+
     private readonly ZipArchive archive;
+    private readonly Dictionary<(int Z, int X, int Y), ZipArchiveEntry> entryIndex = new();
+    private readonly ConcurrentDictionary<(int Z, int X, int Y), byte[]> memoryCache = new();
     private readonly object sync = new();
     public OfflineMapManifest Manifest { get; }
 
@@ -25,6 +31,28 @@ public sealed class OfflineTileArchive : IDisposable
                 bounds[0] < -180 || bounds[2] > 180 || bounds[1] < -85.05112878 || bounds[3] > 85.05112878 ||
                 bounds[0] >= bounds[2] || bounds[1] >= bounds[3])
                 throw new InvalidDataException("Unsupported offline map format or coverage.");
+
+            // Build O(1) tile lookup table once so panning/zooming does zero string allocations or linear scans.
+            foreach (var item in archive.Entries)
+            {
+                if (!item.FullName.StartsWith("tiles/", StringComparison.Ordinal) ||
+                    !item.FullName.EndsWith(".png", StringComparison.Ordinal))
+                    continue;
+
+                ReadOnlySpan<char> span = item.FullName.AsSpan(6, item.FullName.Length - 10);
+                int firstSlash = span.IndexOf('/');
+                if (firstSlash <= 0) continue;
+                int secondSlash = span[(firstSlash + 1)..].IndexOf('/');
+                if (secondSlash <= 0) continue;
+                secondSlash += firstSlash + 1;
+
+                if (int.TryParse(span[..firstSlash], out int z) &&
+                    int.TryParse(span[(firstSlash + 1)..secondSlash], out int x) &&
+                    int.TryParse(span[(secondSlash + 1)..], out int y))
+                {
+                    entryIndex[(z, x, y)] = item;
+                }
+            }
         }
         catch { archive.Dispose(); throw; }
     }
@@ -34,7 +62,7 @@ public sealed class OfflineTileArchive : IDisposable
     public bool HasTile(int zoom, int column, int row)
     {
         if (!Index(zoom, column, row)) return false;
-        lock (sync) return archive.GetEntry($"tiles/{zoom}/{column}/{row}.png") is not null;
+        return entryIndex.ContainsKey((zoom, column, row));
     }
     public bool Covers(double longitude, double latitude, int zoom)
     {
@@ -47,24 +75,32 @@ public sealed class OfflineTileArchive : IDisposable
     }
     public byte[]? ReadTile(int zoom, int column, int row)
     {
-        if (zoom < Manifest.MinZoom || zoom > Manifest.MaxZoom || column < 0 || row < 0 ||
-            column >= (1 << zoom) || row >= (1 << zoom)) return null;
+        if (!Index(zoom, column, row)) return null;
+        var key = (zoom, column, row);
+        if (memoryCache.TryGetValue(key, out var cached)) return cached;
+        if (!entryIndex.TryGetValue(key, out var entry)) return null;
+
+        byte[] bytes;
         lock (sync)
         {
-            var entry = archive.GetEntry($"tiles/{zoom}/{column}/{row}.png");
-            if (entry is null) return null; // Outside coverage: no fabricated tile or remote fallback.
+            if (memoryCache.TryGetValue(key, out cached)) return cached;
             if (entry.Length is < 8 or > 2_097_152) throw new InvalidDataException("Invalid offline tile size.");
+            int length = (int)entry.Length;
+            bytes = new byte[length];
             using var input = entry.Open();
-            using var output = new MemoryStream((int)entry.Length);
-            input.CopyTo(output);
-            var bytes = output.ToArray();
-            if (!bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
-                throw new InvalidDataException("Offline tile is not PNG.");
-            return bytes;
+            input.ReadExactly(bytes, 0, length);
         }
+
+        if (!bytes.AsSpan(0, 8).SequenceEqual(PngSignature))
+            throw new InvalidDataException("Offline tile is not PNG.");
+
+        if (memoryCache.Count >= MaxMemoryCachedTiles)
+            memoryCache.Clear();
+        memoryCache[key] = bytes;
+        return bytes;
     }
 
-    public void Dispose() { lock (sync) archive.Dispose(); }
+    public void Dispose() { lock (sync) { memoryCache.Clear(); archive.Dispose(); } }
 }
 
 public sealed record OfflineMapManifest(int Version, string Format, string Scheme, int MinZoom,

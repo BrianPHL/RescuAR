@@ -28,31 +28,54 @@
         <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
             <VerticalStackLayout Padding="20,20,20,24" Spacing="16">
 
-                <!-- Mint Illustration Container -->
+                <!-- Mint Illustration Container with Crisp Vector Permission Icon -->
                 <Border BackgroundColor="#E5F3F0"
                         Stroke="#DFEAE7"
                         StrokeThickness="1"
                         StrokeShape="RoundRectangle 20"
                         HeightRequest="210">
-                    <Border BackgroundColor="#FFFFFF"
-                            Stroke="#DFEAE7"
-                            StrokeThickness="1"
-                            StrokeShape="RoundRectangle 36"
-                            WidthRequest="72"
-                            HeightRequest="72"
-                            HorizontalOptions="Center"
-                            VerticalOptions="Center">
-                        <Border.Shadow>
-                            <Shadow Brush="#17363D" Offset="0,4" Radius="12" Opacity="0.06" />
-                        </Border.Shadow>
-                        <Path Data="{Binding WatermarkPath}"
-                              Fill="#00848E"
-                              Aspect="Uniform"
-                              HorizontalOptions="Center"
-                              VerticalOptions="Center"
-                              WidthRequest="32"
-                              HeightRequest="32" />
-                    </Border>
+                    <Grid>
+                        <!-- Step badge top-right -->
+                        <Border BackgroundColor="#FFFFFF"
+                                Stroke="#DFEAE7"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 12"
+                                Padding="10,4"
+                                HorizontalOptions="End"
+                                VerticalOptions="Start"
+                                Margin="0,14,14,0">
+                            <Label Text="{Binding StepProgressText}"
+                                   FontSize="11"
+                                   FontFamily="OpenSansSemibold"
+                                   TextColor="#00747D" />
+                        </Border>
+
+                        <!-- Soft outer halo ring + crisp white icon circle -->
+                        <Border BackgroundColor="#D2EBE6"
+                                StrokeThickness="0"
+                                StrokeShape="RoundRectangle 52"
+                                WidthRequest="104"
+                                HeightRequest="104"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center">
+                            <Border BackgroundColor="#FFFFFF"
+                                    Stroke="#CBE6E1"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 40"
+                                    WidthRequest="80"
+                                    HeightRequest="80"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Center">
+                                <Path Data="{Binding WatermarkGeometry}"
+                                      Fill="#00747D"
+                                      Aspect="Uniform"
+                                      HorizontalOptions="Center"
+                                      VerticalOptions="Center"
+                                      WidthRequest="38"
+                                      HeightRequest="38" />
+                            </Border>
+                        </Border>
+                    </Grid>
                 </Border>
 
                 <!-- Heading & Description -->
@@ -75,22 +98,39 @@
                            LineHeight="1.4" />
                 </VerticalStackLayout>
 
-                <!-- Info Callout Card -->
+                <!-- Info Callout Card with Shield Icon -->
                 <Border BackgroundColor="#EBF4FF"
                         StrokeThickness="0"
                         StrokeShape="RoundRectangle 16"
                         Padding="16">
-                    <VerticalStackLayout Spacing="4">
-                        <Label Text="You stay in control"
-                               FontSize="13"
-                               FontFamily="OpenSansSemibold"
-                               TextColor="#245B87" />
-                        <Label Text="You can review or change this permission anytime in your device settings."
-                               FontSize="13"
-                               FontFamily="OpenSansRegular"
-                               TextColor="#245B87"
-                               LineHeight="1.35" />
-                    </VerticalStackLayout>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalOptions="Center">
+                        <Border Grid.Column="0"
+                                BackgroundColor="#D8EAFF"
+                                StrokeThickness="0"
+                                StrokeShape="RoundRectangle 12"
+                                WidthRequest="38"
+                                HeightRequest="38"
+                                VerticalOptions="Start">
+                            <Path Data="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9L10,17Z"
+                                  Fill="#245B87"
+                                  WidthRequest="19"
+                                  HeightRequest="19"
+                                  Aspect="Uniform"
+                                  HorizontalOptions="Center"
+                                  VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="You stay in control"
+                                   FontSize="13"
+                                   FontFamily="OpenSansSemibold"
+                                   TextColor="#245B87" />
+                            <Label Text="You can review or change this permission anytime in your device settings."
+                                   FontSize="13"
+                                   FontFamily="OpenSansRegular"
+                                   TextColor="#245B87"
+                                   LineHeight="1.35" />
+                        </VerticalStackLayout>
+                    </Grid>
                 </Border>
 
             </VerticalStackLayout>

@@ -33,7 +33,14 @@ namespace RescuAR.App.ViewModels.Dashboard
 
     public partial class AdvisoryFeedViewModel : ObservableObject
     {
+        private const int InitialPageSize = 5;
+        private const int ScrollBatchSize = 1;
+
         private readonly AdvisoryService _advisoryService;
+        private readonly HashSet<string> _loadedIds = new(StringComparer.OrdinalIgnoreCase);
+        private int _nextServerOffset;
+        private bool _hasMoreFromServer = true;
+        private bool _isLoadingPage;
 
         [ObservableProperty]
         private string selectedCategory = "All";
@@ -43,6 +50,9 @@ namespace RescuAR.App.ViewModels.Dashboard
 
         [ObservableProperty]
         private string lastUpdatedText = "Last updated just now";
+
+        [ObservableProperty]
+        private bool isLoadingMore;
 
         public ObservableCollection<CategoryChipItem> CategoryChips { get; } = new();
         public ObservableCollection<CategoryChipItem> StatusChips { get; } = new();
@@ -77,14 +87,91 @@ namespace RescuAR.App.ViewModels.Dashboard
             }
         }
 
+        private bool MatchesCategory(DisasterAdvisory item)
+        {
+            if (string.IsNullOrWhiteSpace(SelectedCategory) ||
+                SelectedCategory.Equals("All", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            return string.Equals(item.Category, SelectedCategory, StringComparison.OrdinalIgnoreCase);
+        }
+
         [RelayCommand]
         public async Task LoadAdvisoriesAsync()
         {
-            var items = await _advisoryService.GetAdvisoriesAsync();
-            DisplayedAdvisories.Clear();
-            foreach (var item in items)
+            if (_isLoadingPage) return;
+            _isLoadingPage = true;
+            try
             {
-                DisplayedAdvisories.Add(item);
+                var (items, hasMore, _) = await Task.Run(() => _advisoryService.GetAdvisoriesPageAsync(0, InitialPageSize));
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    _loadedIds.Clear();
+                    DisplayedAdvisories.Clear();
+                    foreach (var item in items)
+                    {
+                        if (item is null) continue;
+                        if (!string.IsNullOrWhiteSpace(item.Id) && !_loadedIds.Add(item.Id)) continue;
+                        if (MatchesCategory(item))
+                        {
+                            DisplayedAdvisories.Add(item);
+                        }
+                    }
+                    _nextServerOffset = items.Count;
+                    _hasMoreFromServer = hasMore;
+                });
+            }
+            finally
+            {
+                _isLoadingPage = false;
+            }
+        }
+
+        [RelayCommand]
+        public async Task LoadNextAdvisoryAsync()
+        {
+            if (_isLoadingPage || !_hasMoreFromServer) return;
+            _isLoadingPage = true;
+            IsLoadingMore = true;
+            try
+            {
+                const int maxProbes = 10;
+                int probes = 0;
+                while (_hasMoreFromServer && probes < maxProbes)
+                {
+                    probes++;
+                    int offset = _nextServerOffset;
+                    var (items, hasMore, _) = await Task.Run(() => _advisoryService.GetAdvisoriesPageAsync(offset, ScrollBatchSize));
+                    _nextServerOffset += items.Count;
+                    _hasMoreFromServer = hasMore && items.Count > 0;
+                    if (items.Count == 0)
+                    {
+                        _hasMoreFromServer = false;
+                        break;
+                    }
+
+                    bool added = false;
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                    {
+                        foreach (var item in items)
+                        {
+                            if (item is null) continue;
+                            if (!string.IsNullOrWhiteSpace(item.Id) && !_loadedIds.Add(item.Id)) continue;
+                            if (MatchesCategory(item))
+                            {
+                                DisplayedAdvisories.Add(item);
+                                added = true;
+                            }
+                        }
+                    });
+                    if (added) break;
+                }
+            }
+            finally
+            {
+                IsLoadingMore = false;
+                _isLoadingPage = false;
             }
         }
 

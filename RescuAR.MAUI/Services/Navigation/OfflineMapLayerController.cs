@@ -16,7 +16,19 @@ public sealed class OfflineMapLayerController
     {
         this.status = status;
         session = new(DetailedOfflineMapService.CreateLayersAsync,
-            (map, layers) => { map.Layers.Insert(Math.Min(insertionIndex, map.Layers.Count), layers); map.Refresh(); },
+            (map, layers) =>
+            {
+                int onlineIndex = -1;
+                int idx = 0;
+                foreach (var existing in map.Layers)
+                {
+                    if (existing.Name == "Online basemap") { onlineIndex = idx; break; }
+                    idx++;
+                }
+                int targetIndex = onlineIndex >= 0 ? onlineIndex : Math.Min(insertionIndex, map.Layers.Count);
+                map.Layers.Insert(targetIndex, layers);
+                map.Refresh();
+            },
             (map, layers) => { foreach (var layer in layers) map.Layers.Remove(layer); map.Refresh(); },
             layer => { layer.Enabled = false; layer.Dispose(); }, Changed);
     }
@@ -50,7 +62,7 @@ public sealed class OfflineMapLayerController
             MainThread.BeginInvokeOnMainThread(async () => { if (subscribed) await session.RefreshAsync(AppPreferences.IsEnabled(setting)); });
     }
     private void Invalidated() { coverageRequest++; session.Invalidate(); }
-    private void ViewportChanged(object? sender, EventArgs args) => MainThread.BeginInvokeOnMainThread(async () => await UpdateCoverageAsync());
+    private void ViewportChanged(object? sender, EventArgs args) => _ = UpdateCoverageDebouncedAsync();
     private void Changed(OfflineDisplayState state)
     {
         coverageRequest++;
@@ -63,24 +75,42 @@ public sealed class OfflineMapLayerController
             OfflineDisplayState.Ready => "Offline map ready · checking coverage…",
             _ => ""
         });
-        if (state == OfflineDisplayState.Ready) _ = UpdateCoverageAsync();
+        if (state == OfflineDisplayState.Ready) _ = UpdateCoverageDebouncedAsync(delayMs: 0);
     }
-    private async Task UpdateCoverageAsync()
+    private async Task UpdateCoverageDebouncedAsync(int delayMs = 350)
     {
         if (session.State != OfflineDisplayState.Ready || session.Map is not { } map) return;
-        var viewport = map.Navigator.Viewport;
-        if (!double.IsFinite(viewport.Resolution) || viewport.Resolution <= 0) return;
-        var token = session.Token; long current = ++coverageRequest;
-        var (longitude, latitude) = Mapsui.Projections.SphericalMercator.ToLonLat(viewport.CenterX, viewport.CenterY);
-        int zoom = (int)Math.Round(Math.Log2(156543.03392804097 / viewport.Resolution));
+        var token = session.Token;
+        long current = ++coverageRequest;
         try
         {
-            bool covered = await OfflineMapRuntime.Cache.CoversAsync(longitude, latitude, zoom, token);
+            if (delayMs > 0)
+            {
+                await Task.Delay(delayMs, token).ConfigureAwait(false);
+            }
             if (token.IsCancellationRequested || current != coverageRequest || session.Map != map || session.State != OfflineDisplayState.Ready) return;
-            status(covered ? "Offline map · Marikina detail"
-                : "Outside packaged detail · basic offline roads.");
+
+            var viewport = map.Navigator.Viewport;
+            if (!double.IsFinite(viewport.Resolution) || viewport.Resolution <= 0) return;
+            var (longitude, latitude) = Mapsui.Projections.SphericalMercator.ToLonLat(viewport.CenterX, viewport.CenterY);
+            int zoom = (int)Math.Round(Math.Log2(156543.03392804097 / viewport.Resolution));
+
+            bool covered = await OfflineMapRuntime.Cache.CoversAsync(longitude, latitude, zoom, token).ConfigureAwait(false);
+            if (token.IsCancellationRequested || current != coverageRequest || session.Map != map || session.State != OfflineDisplayState.Ready) return;
+            string message = covered ? "Offline map · Marikina detail" : "Outside packaged detail · basic offline roads.";
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (current == coverageRequest && session.State == OfflineDisplayState.Ready) status(message);
+            });
         }
         catch (OperationCanceledException) { }
-        catch { if (current == coverageRequest && session.State == OfflineDisplayState.Ready) status("Offline coverage unavailable · basic offline roads."); }
+        catch
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (current == coverageRequest && session.State == OfflineDisplayState.Ready)
+                    status("Offline coverage unavailable · basic offline roads.");
+            });
+        }
     }
 }

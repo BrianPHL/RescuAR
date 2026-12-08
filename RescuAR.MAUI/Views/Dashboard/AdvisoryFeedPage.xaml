@@ -95,177 +95,189 @@
             </Grid>
         </Border>
 
-        <!-- Scrollable Body Content -->
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Spacing="18" Padding="16,16,16,32">
+        <!-- Virtualized Scrollable Body Content (First 5 on load, then 1-by-1 on scroll) -->
+        <CollectionView Grid.Row="1"
+                        ItemsSource="{Binding DisplayedAdvisories}"
+                        SelectionMode="None"
+                        VerticalScrollBarVisibility="Never"
+                        RemainingItemsThreshold="1"
+                        RemainingItemsThresholdReachedCommand="{Binding LoadNextAdvisoryCommand}">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="16" />
+            </CollectionView.ItemsLayout>
 
-                <!-- Title & Breadcrumbs Section -->
-                <VerticalStackLayout Spacing="4">
-                    <Label Text="Home / Updates" TextColor="#64748B" FontSize="13" FontAttributes="Bold" />
-                    <Label Text="Disaster Updates" TextColor="#0F172A" FontSize="26" FontAttributes="Bold" />
-                    <Label Text="Official disaster alerts and verified agency advisories." TextColor="#475569" FontSize="14" />
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="18" Padding="16,16,16,16">
+
+                    <!-- Title & Breadcrumbs Section -->
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Home / Updates" TextColor="#64748B" FontSize="13" FontAttributes="Bold" />
+                        <Label Text="Disaster Updates" TextColor="#0F172A" FontSize="26" FontAttributes="Bold" />
+                        <Label Text="Official disaster alerts and verified agency advisories." TextColor="#475569" FontSize="14" />
+                    </VerticalStackLayout>
+
+                    <!-- Active Monitoring Hero Card (Unified Teal Brand Palette #0A8491) -->
+                    <Border StrokeShape="RoundRectangle 18"
+                            StrokeThickness="0"
+                            BackgroundColor="#0A8491"
+                            Padding="18">
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <VerticalStackLayout Grid.Column="0" Spacing="8">
+                                <Border StrokeShape="RoundRectangle 12"
+                                        BackgroundColor="#065F69"
+                                        Padding="10,5"
+                                        HorizontalOptions="Start"
+                                        StrokeThickness="0">
+                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                        <Ellipse WidthRequest="6" HeightRequest="6" Fill="#4ADE80" VerticalOptions="Center" />
+                                        <Label Text="Active Monitoring" TextColor="#FFFFFF" FontSize="11" FontAttributes="Bold" VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </Border>
+
+                                <Label Text="Within 5 km of your location." TextColor="#FFFFFF" FontSize="16" FontAttributes="Bold" />
+                                <Label Text="{Binding LastUpdatedText}" TextColor="#E0F2FE" FontSize="12" />
+                            </VerticalStackLayout>
+
+                            <!-- Signal Waves Icon -->
+                            <Path Grid.Column="1"
+                                  Data="M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A9,9 0 0,0 21,12A9,9 0 0,0 12,3Z"
+                                  Fill="#CCFBF1"
+                                  WidthRequest="44"
+                                  HeightRequest="44"
+                                  Aspect="Uniform"
+                                  VerticalOptions="Center"
+                                  HorizontalOptions="End" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Categories Section -->
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Categories" TextColor="#64748B" FontSize="13" FontAttributes="Bold" />
+                        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                            <HorizontalStackLayout BindableLayout.ItemsSource="{Binding CategoryChips}" Spacing="8">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CategoryChipItem">
+                                        <Border StrokeShape="RoundRectangle 12"
+                                                StrokeThickness="1"
+                                                Stroke="{Binding BorderColor}"
+                                                BackgroundColor="{Binding BgColor}"
+                                                Padding="16,8">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer 
+                                                    Command="{Binding Source={x:Reference DashboardAdvisoryPageRoot}, Path=ViewModel.SelectCategoryCommand, x:DataType=local:AdvisoryFeedPage}"
+                                                    CommandParameter="{Binding Name}" />
+                                            </Border.GestureRecognizers>
+                                            <Label Text="{Binding Name}" TextColor="{Binding TextColor}" FontSize="13" FontAttributes="Bold" />
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </HorizontalStackLayout>
+                        </ScrollView>
+                    </VerticalStackLayout>
+
+                    <!-- Status Section -->
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Status" TextColor="#64748B" FontSize="13" FontAttributes="Bold" />
+                        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                            <HorizontalStackLayout BindableLayout.ItemsSource="{Binding StatusChips}" Spacing="8">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CategoryChipItem">
+                                        <Border StrokeShape="RoundRectangle 12"
+                                                StrokeThickness="1"
+                                                Stroke="{Binding BorderColor}"
+                                                BackgroundColor="{Binding BgColor}"
+                                                Padding="16,8">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer 
+                                                    Command="{Binding Source={x:Reference DashboardAdvisoryPageRoot}, Path=ViewModel.SelectStatusCommand, x:DataType=local:AdvisoryFeedPage}"
+                                                    CommandParameter="{Binding Name}" />
+                                            </Border.GestureRecognizers>
+                                            <Label Text="{Binding Name}" TextColor="{Binding TextColor}" FontSize="13" FontAttributes="Bold" />
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </HorizontalStackLayout>
+                        </ScrollView>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
+            </CollectionView.Header>
 
-                <!-- Active Monitoring Hero Card (Unified Teal Brand Palette #0A8491) -->
-                <Border StrokeShape="RoundRectangle 18"
-                        StrokeThickness="0"
-                        BackgroundColor="#0A8491"
-                        Padding="18">
-                    <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                        <VerticalStackLayout Grid.Column="0" Spacing="8">
-                            <Border StrokeShape="RoundRectangle 12"
-                                    BackgroundColor="#065F69"
-                                    Padding="10,5"
-                                    HorizontalOptions="Start"
-                                    StrokeThickness="0">
-                                <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                                    <Ellipse WidthRequest="6" HeightRequest="6" Fill="#4ADE80" VerticalOptions="Center" />
-                                    <Label Text="Active Monitoring" TextColor="#FFFFFF" FontSize="11" FontAttributes="Bold" VerticalOptions="Center" />
-                                </HorizontalStackLayout>
-                            </Border>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:DisasterAdvisory">
+                    <Border Margin="16,0"
+                            StrokeShape="RoundRectangle 16"
+                            StrokeThickness="1"
+                            Stroke="#E2E8F0"
+                            BackgroundColor="#FFFFFF"
+                            Padding="16">
+                        <VerticalStackLayout Spacing="12">
+                            <!-- Badges Pill Row -->
+                            <HorizontalStackLayout Spacing="6">
+                                <!-- Severity Pill -->
+                                <Border StrokeShape="RoundRectangle 12" BackgroundColor="{Binding AlertBadgeBg}" Padding="10,4" StrokeThickness="0">
+                                    <Label Text="{Binding Severity}" TextColor="{Binding AlertBadgeText}" FontSize="11" FontAttributes="Bold" />
+                                </Border>
+                                <!-- Category Pill -->
+                                <Border StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" Padding="10,4">
+                                    <Label Text="{Binding Category}" TextColor="#0F172A" FontSize="11" FontAttributes="Bold" />
+                                </Border>
+                                <!-- Type Tag Pill -->
+                                <Border StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" Padding="10,4">
+                                    <Label Text="Advisory" TextColor="#0F172A" FontSize="11" />
+                                </Border>
+                                <!-- Status Pill -->
+                                <Border StrokeShape="RoundRectangle 12" BackgroundColor="#DCFCE7" Padding="10,4" StrokeThickness="0">
+                                    <Label Text="Active" TextColor="#166534" FontSize="11" FontAttributes="Bold" />
+                                </Border>
+                            </HorizontalStackLayout>
 
-                            <Label Text="Within 5 km of your location." TextColor="#FFFFFF" FontSize="16" FontAttributes="Bold" />
-                            <Label Text="{Binding LastUpdatedText}" TextColor="#E0F2FE" FontSize="12" />
+                            <!-- Main Title -->
+                            <Label Text="{Binding Title}" TextColor="#0F172A" FontSize="18" FontAttributes="Bold" LineBreakMode="WordWrap" />
+
+                            <!-- Description (if present) -->
+                            <Label Text="{Binding DisplayMessage}"
+                                   TextColor="#475569"
+                                   FontSize="13"
+                                   LineBreakMode="WordWrap" />
+
+                            <!-- Key-Value Details Grid -->
+                            <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="6">
+                                <Label Grid.Row="0" Grid.Column="0" Text="Affected Area" TextColor="#64748B" FontSize="13" />
+                                <Label Grid.Row="0" Grid.Column="1" Text="{Binding AffectedArea}" TextColor="#0F172A" FontSize="13" FontAttributes="Bold" HorizontalOptions="End" />
+
+                                <Label Grid.Row="1" Grid.Column="0" Text="Issued by" TextColor="#64748B" FontSize="13" />
+                                <Label Grid.Row="1" Grid.Column="1" Text="Not provided" TextColor="#0F172A" FontSize="13" FontAttributes="Bold" HorizontalOptions="End" />
+
+                                <Label Grid.Row="2" Grid.Column="0" Text="Issued at" TextColor="#64748B" FontSize="13" />
+                                <Label Grid.Row="2" Grid.Column="1" Text="{Binding CreatedAtText}" TextColor="#0F172A" FontSize="13" FontAttributes="Bold" HorizontalOptions="End" />
+                            </Grid>
+
+                            <!-- View Details Action Link -->
+                            <HorizontalStackLayout Spacing="4" Margin="0,4,0,0">
+                                <HorizontalStackLayout.GestureRecognizers>
+                                    <TapGestureRecognizer 
+                                        Command="{Binding Source={x:Reference DashboardAdvisoryPageRoot}, Path=ViewModel.ViewDetailsCommand, x:DataType=local:AdvisoryFeedPage}"
+                                        CommandParameter="{Binding .}" />
+                                </HorizontalStackLayout.GestureRecognizers>
+                                <Label Text="View details  ❯" TextColor="#0A8491" FontSize="14" FontAttributes="Bold" />
+                            </HorizontalStackLayout>
                         </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
 
-                        <!-- Signal Waves Icon -->
-                        <Path Grid.Column="1"
-                              Data="M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12,7A5,5 0 0,0 7,12A5,5 0 0,0 12,17A5,5 0 0,0 17,12A5,5 0 0,0 12,7M12,3A9,9 0 0,0 3,12A9,9 0 0,0 12,21A9,9 0 0,0 21,12A9,9 0 0,0 12,3Z"
-                              Fill="#CCFBF1"
-                              WidthRequest="44"
-                              HeightRequest="44"
-                              Aspect="Uniform"
-                              VerticalOptions="Center"
-                              HorizontalOptions="End" />
-                    </Grid>
-                </Border>
-
-                <!-- Categories Section -->
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Categories" TextColor="#64748B" FontSize="13" FontAttributes="Bold" />
-                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-                        <HorizontalStackLayout BindableLayout.ItemsSource="{Binding CategoryChips}" Spacing="8">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="vm:CategoryChipItem">
-                                    <Border StrokeShape="RoundRectangle 12"
-                                            StrokeThickness="1"
-                                            Stroke="{Binding BorderColor}"
-                                            BackgroundColor="{Binding BgColor}"
-                                            Padding="16,8">
-                                        <Border.GestureRecognizers>
-                                            <TapGestureRecognizer 
-                                                Command="{Binding Source={x:Reference DashboardAdvisoryPageRoot}, Path=ViewModel.SelectCategoryCommand, x:DataType=local:AdvisoryFeedPage}"
-                                                CommandParameter="{Binding Name}" />
-                                        </Border.GestureRecognizers>
-                                        <Label Text="{Binding Name}" TextColor="{Binding TextColor}" FontSize="13" FontAttributes="Bold" />
-                                    </Border>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
-                        </HorizontalStackLayout>
-                    </ScrollView>
+            <CollectionView.Footer>
+                <VerticalStackLayout Spacing="8" Padding="16,12,16,32" HorizontalOptions="Center">
+                    <HorizontalStackLayout IsVisible="{Binding IsLoadingMore}" Spacing="8" HorizontalOptions="Center" VerticalOptions="Center">
+                        <ActivityIndicator IsRunning="{Binding IsLoadingMore}" Color="#0A8491" WidthRequest="18" HeightRequest="18" />
+                        <Label Text="Loading next advisory…" TextColor="#64748B" FontSize="12" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="6" HorizontalOptions="Center">
+                        <Ellipse WidthRequest="6" HeightRequest="6" Fill="#15803D" VerticalOptions="Center" />
+                        <Label Text="Alerts are updating in real time." TextColor="#64748B" FontSize="12" />
+                    </HorizontalStackLayout>
                 </VerticalStackLayout>
-
-                <!-- Status Section -->
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Status" TextColor="#64748B" FontSize="13" FontAttributes="Bold" />
-                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-                        <HorizontalStackLayout BindableLayout.ItemsSource="{Binding StatusChips}" Spacing="8">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="vm:CategoryChipItem">
-                                    <Border StrokeShape="RoundRectangle 12"
-                                            StrokeThickness="1"
-                                            Stroke="{Binding BorderColor}"
-                                            BackgroundColor="{Binding BgColor}"
-                                            Padding="16,8">
-                                        <Border.GestureRecognizers>
-                                            <TapGestureRecognizer 
-                                                Command="{Binding Source={x:Reference DashboardAdvisoryPageRoot}, Path=ViewModel.SelectStatusCommand, x:DataType=local:AdvisoryFeedPage}"
-                                                CommandParameter="{Binding Name}" />
-                                        </Border.GestureRecognizers>
-                                        <Label Text="{Binding Name}" TextColor="{Binding TextColor}" FontSize="13" FontAttributes="Bold" />
-                                    </Border>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
-                        </HorizontalStackLayout>
-                    </ScrollView>
-                </VerticalStackLayout>
-
-                <!-- Advisory Feed List -->
-                <VerticalStackLayout BindableLayout.ItemsSource="{Binding DisplayedAdvisories}" Spacing="16">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="models:DisasterAdvisory">
-                            <Border StrokeShape="RoundRectangle 16"
-                                    StrokeThickness="1"
-                                    Stroke="#E2E8F0"
-                                    BackgroundColor="#FFFFFF"
-                                    Padding="16">
-                                <Border.Shadow>
-                                    <Shadow Brush="#000000" Offset="0,4" Radius="8" Opacity="0.04" />
-                                </Border.Shadow>
-                                <VerticalStackLayout Spacing="12">
-                                    <!-- Badges Pill Row -->
-                                    <HorizontalStackLayout Spacing="6">
-                                        <!-- Severity Pill -->
-                                        <Border StrokeShape="RoundRectangle 12" BackgroundColor="{Binding AlertBadgeBg}" Padding="10,4" StrokeThickness="0">
-                                            <Label Text="{Binding Severity}" TextColor="{Binding AlertBadgeText}" FontSize="11" FontAttributes="Bold" />
-                                        </Border>
-                                        <!-- Category Pill -->
-                                        <Border StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" Padding="10,4">
-                                            <Label Text="{Binding Category}" TextColor="#0F172A" FontSize="11" FontAttributes="Bold" />
-                                        </Border>
-                                        <!-- Type Tag Pill -->
-                                        <Border StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Stroke="#E2E8F0" StrokeThickness="1" Padding="10,4">
-                                            <Label Text="Advisory" TextColor="#0F172A" FontSize="11" />
-                                        </Border>
-                                        <!-- Status Pill -->
-                                        <Border StrokeShape="RoundRectangle 12" BackgroundColor="#DCFCE7" Padding="10,4" StrokeThickness="0">
-                                            <Label Text="Active" TextColor="#166534" FontSize="11" FontAttributes="Bold" />
-                                        </Border>
-                                    </HorizontalStackLayout>
-
-                                    <!-- Main Title -->
-                                    <Label Text="{Binding Title}" TextColor="#0F172A" FontSize="18" FontAttributes="Bold" LineBreakMode="WordWrap" />
-
-                                    <!-- Description (if present) -->
-                                    <Label Text="{Binding DisplayMessage}"
-                                           TextColor="#475569"
-                                           FontSize="13"
-                                           LineBreakMode="WordWrap" />
-
-                                    <!-- Key-Value Details Grid -->
-                                    <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="6">
-                                        <Label Grid.Row="0" Grid.Column="0" Text="Affected Area" TextColor="#64748B" FontSize="13" />
-                                        <Label Grid.Row="0" Grid.Column="1" Text="{Binding AffectedArea}" TextColor="#0F172A" FontSize="13" FontAttributes="Bold" HorizontalOptions="End" />
-
-                                        <Label Grid.Row="1" Grid.Column="0" Text="Issued by" TextColor="#64748B" FontSize="13" />
-                                        <Label Grid.Row="1" Grid.Column="1" Text="Not provided" TextColor="#0F172A" FontSize="13" FontAttributes="Bold" HorizontalOptions="End" />
-
-                                        <Label Grid.Row="2" Grid.Column="0" Text="Issued at" TextColor="#64748B" FontSize="13" />
-                                        <Label Grid.Row="2" Grid.Column="1" Text="{Binding CreatedAtText}" TextColor="#0F172A" FontSize="13" FontAttributes="Bold" HorizontalOptions="End" />
-                                    </Grid>
-
-                                    <!-- View Details Action Link -->
-                                    <HorizontalStackLayout Spacing="4" Margin="0,4,0,0">
-                                        <HorizontalStackLayout.GestureRecognizers>
-                                            <TapGestureRecognizer 
-                                                Command="{Binding Source={x:Reference DashboardAdvisoryPageRoot}, Path=ViewModel.ViewDetailsCommand, x:DataType=local:AdvisoryFeedPage}"
-                                                CommandParameter="{Binding .}" />
-                                        </HorizontalStackLayout.GestureRecognizers>
-                                        <Label Text="View details  ❯" TextColor="#0A8491" FontSize="14" FontAttributes="Bold" />
-                                    </HorizontalStackLayout>
-                                </VerticalStackLayout>
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
-
-                <!-- Footer note -->
-                <HorizontalStackLayout Spacing="6" HorizontalOptions="Center" Margin="0,8,0,16">
-                    <Ellipse WidthRequest="6" HeightRequest="6" Fill="#15803D" VerticalOptions="Center" />
-                    <Label Text="Alerts are updating in real time." TextColor="#64748B" FontSize="12" />
-                </HorizontalStackLayout>
-
-            </VerticalStackLayout>
-        </ScrollView>
+            </CollectionView.Footer>
+        </CollectionView>
     </Grid>
 </ContentPage>

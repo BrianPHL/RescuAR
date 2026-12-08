@@ -52,6 +52,17 @@ public static class MauiProgram
 
 #if ANDROID
 
+        Microsoft.Maui.Handlers.ButtonHandler.Mapper.AppendToMapping("FixButtonTextClipping", (handler, view) =>
+        {
+            var platformButton = handler.PlatformView;
+            platformButton.SetIncludeFontPadding(false);
+            platformButton.InsetTop = 0;
+            platformButton.InsetBottom = 0;
+            platformButton.SetMinHeight(0);
+            platformButton.SetMinimumHeight(0);
+            platformButton.Gravity = Android.Views.GravityFlags.Center;
+        });
+
         builder.Services.AddSingleton<
             IArCoreService,
             Platforms.Android.Services.ArCoreService>();

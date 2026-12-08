@@ -58,180 +58,196 @@
                 </Grid>
             </Border>
 
-            <!-- 2. SCROLLABLE ADVISORIES FEED -->
+            <!-- 2. SCROLLABLE ADVISORIES FEED (Virtualized: First 5 on load, then 1-by-1 on scroll) -->
             <RefreshView Grid.Row="1" IsRefreshing="{Binding IsRefreshing}" Command="{Binding RefreshAdvisoriesCommand}" RefreshColor="#00747D">
-                <ScrollView VerticalScrollBarVisibility="Never">
-                    <VerticalStackLayout Padding="20,14,20,28" Spacing="16">
+                <CollectionView ItemsSource="{Binding Advisories}"
+                                SelectionMode="None"
+                                VerticalScrollBarVisibility="Never"
+                                RemainingItemsThreshold="1"
+                                RemainingItemsThresholdReachedCommand="{Binding LoadNextAdvisoryCommand}">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="12" />
+                    </CollectionView.ItemsLayout>
 
-                        <!-- Segmented Switcher: Community | Official advisories -->
-                        <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="4">
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-                                <Border Grid.Column="0" BackgroundColor="Transparent" StrokeThickness="0" StrokeShape="RoundRectangle 10" HeightRequest="38">
-                                    <Border.GestureRecognizers>
-                                        <TapGestureRecognizer Command="{Binding BackCommand}" />
-                                    </Border.GestureRecognizers>
-                                    <Label Text="Community" TextColor="#5D7377" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
-                                </Border>
+                    <CollectionView.Header>
+                        <VerticalStackLayout Padding="20,14,20,12" Spacing="16">
 
-                                <Border Grid.Column="1" BackgroundColor="#00747D" StrokeThickness="0" StrokeShape="RoundRectangle 10" HeightRequest="38">
-                                    <Label Text="Official advisories" TextColor="#FFFFFF" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
-                                </Border>
-                            </Grid>
-                        </Border>
-
-                        <!-- Filter Pills (Figma All / Critical / Standby) -->
-                        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-                            <HorizontalStackLayout Spacing="8">
-                                <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14,7">
-                                    <Border.Triggers>
-                                        <DataTrigger TargetType="Border" Binding="{Binding SelectedFilter}" Value="All">
-                                            <Setter Property="BackgroundColor" Value="#00747D" />
-                                            <Setter Property="Stroke" Value="#00747D" />
-                                        </DataTrigger>
-                                    </Border.Triggers>
-                                    <Border.GestureRecognizers>
-                                        <TapGestureRecognizer Command="{Binding SelectFilterCommand}" CommandParameter="All" />
-                                    </Border.GestureRecognizers>
-                                    <Label Text="All" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold">
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label" Binding="{Binding SelectedFilter}" Value="All">
-                                                <Setter Property="TextColor" Value="#FFFFFF" />
-                                            </DataTrigger>
-                                        </Label.Triggers>
-                                    </Label>
-                                </Border>
-
-                                <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14,7">
-                                    <Border.Triggers>
-                                        <DataTrigger TargetType="Border" Binding="{Binding SelectedFilter}" Value="Critical">
-                                            <Setter Property="BackgroundColor" Value="#A32830" />
-                                            <Setter Property="Stroke" Value="#A32830" />
-                                        </DataTrigger>
-                                    </Border.Triggers>
-                                    <Border.GestureRecognizers>
-                                        <TapGestureRecognizer Command="{Binding SelectFilterCommand}" CommandParameter="Critical" />
-                                    </Border.GestureRecognizers>
-                                    <Label Text="Critical &amp; Warnings" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold">
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label" Binding="{Binding SelectedFilter}" Value="Critical">
-                                                <Setter Property="TextColor" Value="#FFFFFF" />
-                                            </DataTrigger>
-                                        </Label.Triggers>
-                                    </Label>
-                                </Border>
-
-                                <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14,7">
-                                    <Border.Triggers>
-                                        <DataTrigger TargetType="Border" Binding="{Binding SelectedFilter}" Value="Standby">
-                                            <Setter Property="BackgroundColor" Value="#00747D" />
-                                            <Setter Property="Stroke" Value="#00747D" />
-                                        </DataTrigger>
-                                    </Border.Triggers>
-                                    <Border.GestureRecognizers>
-                                        <TapGestureRecognizer Command="{Binding SelectFilterCommand}" CommandParameter="Standby" />
-                                    </Border.GestureRecognizers>
-                                    <Label Text="Standby &amp; Normal" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold">
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label" Binding="{Binding SelectedFilter}" Value="Standby">
-                                                <Setter Property="TextColor" Value="#FFFFFF" />
-                                            </DataTrigger>
-                                        </Label.Triggers>
-                                    </Label>
-                                </Border>
-                            </HorizontalStackLayout>
-                        </ScrollView>
-
-                        <!-- Photographic Deep-Teal Marikina River Hero Banner (Figma 06) -->
-                        <Border StrokeThickness="0" StrokeShape="RoundRectangle 20" BackgroundColor="#084B52" HeightRequest="154" Padding="0">
-                            <Grid HeightRequest="154" IsClippedToBounds="True">
-                                <Image Source="carousel_flood_history.png" Aspect="AspectFill" HeightRequest="154" HorizontalOptions="Fill" VerticalOptions="Center" />
-                                <Grid HorizontalOptions="Fill" VerticalOptions="Fill" InputTransparent="True">
-                                    <Grid.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                            <GradientStop Color="#D4084B52" Offset="0.0" />
-                                            <GradientStop Color="#BE0A525A" Offset="0.55" />
-                                            <GradientStop Color="#AB123D44" Offset="1.0" />
-                                        </LinearGradientBrush>
-                                    </Grid.Background>
-                                </Grid>
-
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="18,16">
-                                    <VerticalStackLayout Grid.Column="0" Spacing="5" VerticalOptions="Center">
-                                        <Label Text="{Binding CurrentAlertStatus}" TextColor="#E6FFFFFF" FontSize="11" FontFamily="OpenSansSemibold" TextTransform="Uppercase" CharacterSpacing="0.5" LineBreakMode="TailTruncation" />
-                                        <Label Text="Stay alert.&#10;Be ready to act." TextColor="#FFFFFF" FontSize="22" FontFamily="OpenSansSemibold" LineHeight="1.15" />
-                                        <Label Text="{Binding CurrentDateTimeText, StringFormat='MCDRRMO · {0}'}" TextColor="#D7ECE9" FontSize="12" />
-                                    </VerticalStackLayout>
-
-                                    <Border Grid.Column="1" BackgroundColor="#26FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="12,8" VerticalOptions="Center">
-                                        <VerticalStackLayout Spacing="2" HorizontalOptions="Center">
-                                            <Label Text="WATER LEVEL" TextColor="#D7ECE9" FontSize="9" FontFamily="OpenSansSemibold" HorizontalOptions="Center" />
-                                            <Label Text="{Binding LatestWaterLevelText}" TextColor="#FFFFFF" FontSize="17" FontFamily="OpenSansSemibold" HorizontalOptions="Center" />
-                                        </VerticalStackLayout>
-                                    </Border>
-                                </Grid>
-                            </Grid>
-                        </Border>
-
-                        <!-- Section Heading -->
-                        <Label Text="Latest official updates" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" Margin="0,2,0,-4" />
-
-                        <!-- Advisories List -->
-                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Advisories}" Spacing="12">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="models:DisasterAdvisory">
-                                    <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 16" BackgroundColor="#FFFFFF" Padding="16">
+                            <!-- Segmented Switcher: Community | Official advisories -->
+                            <Border BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 14" Padding="4">
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                                    <Border Grid.Column="0" BackgroundColor="Transparent" StrokeThickness="0" StrokeShape="RoundRectangle 10" HeightRequest="38">
                                         <Border.GestureRecognizers>
-                                            <TapGestureRecognizer
-                                                Command="{Binding Source={x:Reference AdvisoryPageRoot}, Path=ViewModel.ShowAdvisoryDetailCommand, x:DataType=local:AdvisoryFeedPage}"
-                                                CommandParameter="{Binding .}" />
+                                            <TapGestureRecognizer Command="{Binding BackCommand}" />
                                         </Border.GestureRecognizers>
+                                        <Label Text="Community" TextColor="#5D7377" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
 
-                                        <VerticalStackLayout Spacing="10">
-                                            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                                                <HorizontalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
-                                                    <Border BackgroundColor="{Binding AlertBadgeBg}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="9,4">
-                                                        <HorizontalStackLayout Spacing="5" VerticalOptions="Center">
-                                                            <Path Data="{Binding CategoryGeometry}" Fill="{Binding AlertBadgeText}" WidthRequest="12" HeightRequest="12" Aspect="Uniform" VerticalOptions="Center" />
-                                                            <Label Text="{Binding DisplayAlertLevelText}" TextColor="{Binding AlertBadgeText}" FontSize="10" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                                                        </HorizontalStackLayout>
-                                                    </Border>
-                                                    <Border IsVisible="{Binding ShowWaterLevel}" BackgroundColor="#EBF4FF" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4">
-                                                        <Label Text="{Binding WaterLevelText}" TextColor="#245B87" FontSize="10" FontFamily="OpenSansSemibold" />
-                                                    </Border>
+                                    <Border Grid.Column="1" BackgroundColor="#00747D" StrokeThickness="0" StrokeShape="RoundRectangle 10" HeightRequest="38">
+                                        <Label Text="Official advisories" TextColor="#FFFFFF" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <!-- Filter Pills (Figma All / Critical / Standby) -->
+                            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                                <HorizontalStackLayout Spacing="8">
+                                    <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14,7">
+                                        <Border.Triggers>
+                                            <DataTrigger TargetType="Border" Binding="{Binding SelectedFilter}" Value="All">
+                                                <Setter Property="BackgroundColor" Value="#00747D" />
+                                                <Setter Property="Stroke" Value="#00747D" />
+                                            </DataTrigger>
+                                        </Border.Triggers>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding SelectFilterCommand}" CommandParameter="All" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="All" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding SelectedFilter}" Value="All">
+                                                    <Setter Property="TextColor" Value="#FFFFFF" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </Border>
+
+                                    <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14,7">
+                                        <Border.Triggers>
+                                            <DataTrigger TargetType="Border" Binding="{Binding SelectedFilter}" Value="Critical">
+                                                <Setter Property="BackgroundColor" Value="#A32830" />
+                                                <Setter Property="Stroke" Value="#A32830" />
+                                            </DataTrigger>
+                                        </Border.Triggers>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding SelectFilterCommand}" CommandParameter="Critical" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="Critical &amp; Warnings" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding SelectedFilter}" Value="Critical">
+                                                    <Setter Property="TextColor" Value="#FFFFFF" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </Border>
+
+                                    <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#FFFFFF" Padding="14,7">
+                                        <Border.Triggers>
+                                            <DataTrigger TargetType="Border" Binding="{Binding SelectedFilter}" Value="Standby">
+                                                <Setter Property="BackgroundColor" Value="#00747D" />
+                                                <Setter Property="Stroke" Value="#00747D" />
+                                            </DataTrigger>
+                                        </Border.Triggers>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding SelectFilterCommand}" CommandParameter="Standby" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="Standby &amp; Normal" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding SelectedFilter}" Value="Standby">
+                                                    <Setter Property="TextColor" Value="#FFFFFF" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </Border>
+                                </HorizontalStackLayout>
+                            </ScrollView>
+
+                            <!-- Photographic Deep-Teal Marikina River Hero Banner (Figma 06) -->
+                            <Border StrokeThickness="0" StrokeShape="RoundRectangle 20" BackgroundColor="#084B52" HeightRequest="154" Padding="0">
+                                <Grid HeightRequest="154" IsClippedToBounds="True">
+                                    <Image Source="carousel_flood_history.png" Aspect="AspectFill" HeightRequest="154" HorizontalOptions="Fill" VerticalOptions="Center" />
+                                    <Grid HorizontalOptions="Fill" VerticalOptions="Fill" InputTransparent="True">
+                                        <Grid.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#D4084B52" Offset="0.0" />
+                                                <GradientStop Color="#BE0A525A" Offset="0.55" />
+                                                <GradientStop Color="#AB123D44" Offset="1.0" />
+                                            </LinearGradientBrush>
+                                        </Grid.Background>
+                                    </Grid>
+
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="18,16">
+                                        <VerticalStackLayout Grid.Column="0" Spacing="5" VerticalOptions="Center">
+                                            <Label Text="{Binding CurrentAlertStatus}" TextColor="#E6FFFFFF" FontSize="11" FontFamily="OpenSansSemibold" TextTransform="Uppercase" CharacterSpacing="0.5" LineBreakMode="TailTruncation" />
+                                            <Label Text="Stay alert.&#10;Be ready to act." TextColor="#FFFFFF" FontSize="22" FontFamily="OpenSansSemibold" LineHeight="1.15" />
+                                            <Label Text="{Binding CurrentDateTimeText, StringFormat='MCDRRMO · {0}'}" TextColor="#D7ECE9" FontSize="12" />
+                                        </VerticalStackLayout>
+
+                                        <Border Grid.Column="1" BackgroundColor="#26FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="12,8" VerticalOptions="Center">
+                                            <VerticalStackLayout Spacing="2" HorizontalOptions="Center">
+                                                <Label Text="WATER LEVEL" TextColor="#D7ECE9" FontSize="9" FontFamily="OpenSansSemibold" HorizontalOptions="Center" />
+                                                <Label Text="{Binding LatestWaterLevelText}" TextColor="#FFFFFF" FontSize="17" FontFamily="OpenSansSemibold" HorizontalOptions="Center" />
+                                            </VerticalStackLayout>
+                                        </Border>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <!-- Section Heading -->
+                            <Label Text="Latest official updates" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" Margin="0,2,0,-4" />
+                        </VerticalStackLayout>
+                    </CollectionView.Header>
+
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="models:DisasterAdvisory">
+                            <Border Margin="20,0" StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 16" BackgroundColor="#FFFFFF" Padding="16">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer
+                                        Command="{Binding Source={x:Reference AdvisoryPageRoot}, Path=ViewModel.ShowAdvisoryDetailCommand, x:DataType=local:AdvisoryFeedPage}"
+                                        CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+
+                                <VerticalStackLayout Spacing="10">
+                                    <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                                        <HorizontalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
+                                            <Border BackgroundColor="{Binding AlertBadgeBg}" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="9,4">
+                                                <HorizontalStackLayout Spacing="5" VerticalOptions="Center">
+                                                    <Path Data="{Binding CategoryGeometry}" Fill="{Binding AlertBadgeText}" WidthRequest="12" HeightRequest="12" Aspect="Uniform" VerticalOptions="Center" />
+                                                    <Label Text="{Binding DisplayAlertLevelText}" TextColor="{Binding AlertBadgeText}" FontSize="10" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                                                 </HorizontalStackLayout>
-                                                <Label Grid.Column="1" Text="{Binding TimeAgoText}" TextColor="#5D7377" FontSize="11" VerticalOptions="Center" />
-                                            </Grid>
-
-                                            <Label Text="{Binding DisplayTitleText}" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" />
-                                            <Label Text="{Binding DisplayMessageText}" TextColor="#5D7377" FontSize="13" LineHeight="1.35" LineBreakMode="WordWrap" MaxLines="3" />
-
-                                            <!-- Recommended Action Callout -->
-                                            <Border IsVisible="{Binding HasActionPlan}" BackgroundColor="#FFF1D3" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="12,10">
-                                                <VerticalStackLayout Spacing="3">
-                                                    <Label Text="{Binding ActionPlanHeaderTagText}" TextColor="#7A4A00" FontSize="11" FontFamily="OpenSansSemibold" />
-                                                    <Label Text="{Binding DisplayActionPlanText}" TextColor="#7A4A00" FontSize="12" LineBreakMode="WordWrap" />
-                                                </VerticalStackLayout>
                                             </Border>
+                                            <Border IsVisible="{Binding ShowWaterLevel}" BackgroundColor="#EBF4FF" StrokeThickness="0" StrokeShape="RoundRectangle 8" Padding="8,4">
+                                                <Label Text="{Binding WaterLevelText}" TextColor="#245B87" FontSize="10" FontFamily="OpenSansSemibold" />
+                                            </Border>
+                                        </HorizontalStackLayout>
+                                        <Label Grid.Column="1" Text="{Binding TimeAgoText}" TextColor="#5D7377" FontSize="11" VerticalOptions="Center" />
+                                    </Grid>
 
-                                            <!-- Affected Area + Safe Centers Link -->
-                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalOptions="Center" Margin="0,2,0,0">
-                                                <Label Grid.Column="0" Text="{Binding DisplayAffectedAreaText}" TextColor="#5D7377" FontSize="12" LineBreakMode="TailTruncation" MaxLines="1" VerticalOptions="Center" />
-                                                <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
-                                                    <HorizontalStackLayout.GestureRecognizers>
-                                                        <TapGestureRecognizer Command="{Binding Source={x:Reference AdvisoryPageRoot}, Path=ViewModel.NavigateToEvacuationCentersCommand, x:DataType=local:AdvisoryFeedPage}" />
-                                                    </HorizontalStackLayout.GestureRecognizers>
-                                                    <Label Text="Safe centers" TextColor="#00747D" FontSize="12" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                                                    <Path Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" Fill="#00747D" WidthRequest="13" HeightRequest="13" Aspect="Uniform" VerticalOptions="Center" />
-                                                </HorizontalStackLayout>
-                                            </Grid>
+                                    <Label Text="{Binding DisplayTitleText}" TextColor="#17363D" FontSize="16" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" />
+                                    <Label Text="{Binding DisplayMessageText}" TextColor="#5D7377" FontSize="13" LineHeight="1.35" LineBreakMode="WordWrap" MaxLines="3" />
+
+                                    <!-- Recommended Action Callout -->
+                                    <Border IsVisible="{Binding HasActionPlan}" BackgroundColor="#FFF1D3" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="12,10">
+                                        <VerticalStackLayout Spacing="3">
+                                            <Label Text="{Binding ActionPlanHeaderTagText}" TextColor="#7A4A00" FontSize="11" FontFamily="OpenSansSemibold" />
+                                            <Label Text="{Binding DisplayActionPlanText}" TextColor="#7A4A00" FontSize="12" LineBreakMode="WordWrap" />
                                         </VerticalStackLayout>
                                     </Border>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
-                        </VerticalStackLayout>
 
-                    </VerticalStackLayout>
-                </ScrollView>
+                                    <!-- Affected Area + Safe Centers Link -->
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" VerticalOptions="Center" Margin="0,2,0,0">
+                                        <Label Grid.Column="0" Text="{Binding DisplayAffectedAreaText}" TextColor="#5D7377" FontSize="12" LineBreakMode="TailTruncation" MaxLines="1" VerticalOptions="Center" />
+                                        <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                            <HorizontalStackLayout.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding Source={x:Reference AdvisoryPageRoot}, Path=ViewModel.NavigateToEvacuationCentersCommand, x:DataType=local:AdvisoryFeedPage}" />
+                                            </HorizontalStackLayout.GestureRecognizers>
+                                            <Label Text="Safe centers" TextColor="#00747D" FontSize="12" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                                            <Path Data="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z" Fill="#00747D" WidthRequest="13" HeightRequest="13" Aspect="Uniform" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+
+                    <CollectionView.Footer>
+                        <VerticalStackLayout Padding="20,14,20,28" Spacing="6" HorizontalOptions="Center">
+                            <HorizontalStackLayout IsVisible="{Binding IsLoadingMore}" Spacing="8" HorizontalOptions="Center" VerticalOptions="Center">
+                                <ActivityIndicator IsRunning="{Binding IsLoadingMore}" Color="#00747D" WidthRequest="18" HeightRequest="18" />
+                                <Label Text="Loading next advisory…" TextColor="#5D7377" FontSize="12" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <Label IsVisible="{Binding ShowAllLoadedFooter}" Text="You're all caught up on advisories." TextColor="#5D7377" FontSize="12" HorizontalOptions="Center" />
+                        </VerticalStackLayout>
+                    </CollectionView.Footer>
+                </CollectionView>
             </RefreshView>
         </Grid>
 

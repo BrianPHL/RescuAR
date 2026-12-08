@@ -113,11 +113,21 @@ public partial class CameraPage
             : "No evacuation centers match your search.";
     }
 
+    private string _lastCameraShelterPinsSignature = string.Empty;
+
     private void RefreshCameraShelterPins()
     {
         if (CameraMapControl?.Map is not { } map) return;
-        var features = new List<Mapsui.Nts.GeometryFeature>();
-        foreach (var shelter in EvacuationCenterRepository.GetEvacuationCenters())
+        var shelters = EvacuationCenterRepository.GetEvacuationCenters();
+        string sig = string.Join(";", shelters.Select(s => $"{s.Id}:{s.Name}:{Math.Round(s.Latitude, 5)},{Math.Round(s.Longitude, 5)}"));
+        var existingLayer = map.Layers.OfType<Mapsui.Layers.MemoryLayer>()
+            .FirstOrDefault(item => item.Name == "Camera2DShelterDirectory");
+        if (existingLayer is not null && string.Equals(sig, _lastCameraShelterPinsSignature, StringComparison.Ordinal))
+            return;
+        _lastCameraShelterPinsSignature = sig;
+
+        var features = new List<Mapsui.Nts.GeometryFeature>(shelters.Count);
+        foreach (var shelter in shelters)
         {
             var (x, y) = Mapsui.Projections.SphericalMercator.FromLonLat(shelter.Longitude, shelter.Latitude);
             var feature = new Mapsui.Nts.GeometryFeature(new NetTopologySuite.Geometries.Point(x, y));

@@ -54,12 +54,38 @@ public partial class SafetyCircleViewModel : ObservableObject
     [ObservableProperty] private string mapStatus = "Loading offline map…";
     private OfflineBasemapController? basemap;
     private bool mapInitialized;
+    private string _lastDefaultBasemapStatus = "Loading offline map…";
+
+    [ObservableProperty]
+    private bool _isSatelliteMap;
+
+    [ObservableProperty]
+    private bool _isMapTypeSheetOpen;
+
+    public bool IsDefaultMap => !IsSatelliteMap;
+
+    public string MapAttributionText => IsSatelliteMap
+        ? "© Esri, Maxar, Earthstar Geographics · Street labels"
+        : "© OpenStreetMap contributors · Made with Maperitive";
+
+    private Mapsui.Tiling.Layers.TileLayer? _satelliteImageryLayer;
+    private Mapsui.Tiling.Layers.TileLayer? _satelliteRoadsLayer;
+    private Mapsui.Tiling.Layers.TileLayer? _satellitePlacesLayer;
+
+    partial void OnIsSatelliteMapChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsDefaultMap));
+        OnPropertyChanged(nameof(MapAttributionText));
+    }
 
     [ObservableProperty]
     private string _selectedCircleName = "Select a Circle";
 
     [ObservableProperty]
     private bool _isPeopleSheetOpen = false;
+
+    [ObservableProperty]
+    private bool _isMembersSheetExpanded = true;
 
     [ObservableProperty]
     private bool _isCircleDropdownOpen = false;
@@ -108,6 +134,10 @@ public partial class SafetyCircleViewModel : ObservableObject
         _safetyCircleService = safetyCircleService;
 
         _isTutorialPopupVisible = !Preferences.Default.Get("HasSeenSafetyCircleTutorial", false);
+        _isSatelliteMap = string.Equals(
+            Preferences.Default.Get("SafetyCircleMapType", "Default"),
+            "Satellite",
+            StringComparison.OrdinalIgnoreCase);
 
         _locationTimer = Application.Current?.Dispatcher?.CreateTimer()
             ?? throw new InvalidOperationException("MAUI dispatcher is not available.");
@@ -691,6 +721,9 @@ public partial class SafetyCircleViewModel : ObservableObject
         if (_streetNameCache.TryGetValue(cacheKey, out var cached))
             return cached;
 
+        if (Microsoft.Maui.Networking.Connectivity.Current.NetworkAccess != Microsoft.Maui.Networking.NetworkAccess.Internet)
+            return "Near Current Location";
+
         try
         {
             var placemarks = await Geocoding.Default.GetPlacemarksAsync(new Microsoft.Maui.Devices.Sensors.Location(lat, lon));
@@ -732,6 +765,7 @@ public partial class SafetyCircleViewModel : ObservableObject
                     mapControl.Map = Map;
                 }
                 await basemap!.ActivateAsync(Map);
+                ApplyMapTypeLayers();
                 if (!string.IsNullOrEmpty(_currentCircleId))
                 {
                     _locationTimer.Start();
@@ -752,8 +786,17 @@ public partial class SafetyCircleViewModel : ObservableObject
             Map = map;
             mapControl.Map = map;
             mapInitialized = true;
-            basemap = new(message => MapStatus = message);
+            basemap = new(message =>
+            {
+                _lastDefaultBasemapStatus = message;
+                if (!IsSatelliteMap)
+                {
+                    MapStatus = message;
+                }
+            });
+            basemap.SetSuppressedForCustomOverlay(IsSatelliteMap);
             await basemap.ActivateAsync(map);
+            ApplyMapTypeLayers();
         }
         catch (Exception ex)
         {
@@ -763,10 +806,94 @@ public partial class SafetyCircleViewModel : ObservableObject
         }
     }
 
+    private void ApplyMapTypeLayers()
+    {
+        if (Map is null) return;
+
+        try
+        {
+            basemap?.SetSuppressedForCustomOverlay(IsSatelliteMap);
+
+            if (IsSatelliteMap)
+            {
+                _satelliteImageryLayer ??= MapBaseLayer.CreateSatelliteImageryLayer("SafetyCircleSatelliteImagery");
+                _satelliteRoadsLayer ??= MapBaseLayer.CreateSatelliteRoadsLabelLayer("SafetyCircleSatelliteRoads");
+                _satellitePlacesLayer ??= MapBaseLayer.CreateSatellitePlacesLabelLayer("SafetyCircleSatellitePlaces");
+
+                if (!Map.Layers.Contains(_satelliteImageryLayer)) Map.Layers.Add(_satelliteImageryLayer);
+                if (!Map.Layers.Contains(_satelliteRoadsLayer)) Map.Layers.Add(_satelliteRoadsLayer);
+                if (!Map.Layers.Contains(_satellitePlacesLayer)) Map.Layers.Add(_satellitePlacesLayer);
+
+                _satelliteImageryLayer.Enabled = true;
+                _satelliteRoadsLayer.Enabled = true;
+                _satellitePlacesLayer.Enabled = true;
+
+                // Ensure circle member pins always stay on top of satellite tiles
+                var pinsLayer = Map.Layers.FirstOrDefault(l => l.Name == "MapPins");
+                if (pinsLayer != null)
+                {
+                    Map.Layers.Remove(pinsLayer);
+                    Map.Layers.Add(pinsLayer);
+                }
+
+                bool isOnline = Microsoft.Maui.Networking.Connectivity.Current.NetworkAccess ==
+                                Microsoft.Maui.Networking.NetworkAccess.Internet;
+                MapStatus = isOnline
+                    ? "Satellite map · Street labels enabled."
+                    : "Satellite map (cached tiles) · offline roads below.";
+            }
+            else
+            {
+                if (_satelliteImageryLayer != null) _satelliteImageryLayer.Enabled = false;
+                if (_satelliteRoadsLayer != null) _satelliteRoadsLayer.Enabled = false;
+                if (_satellitePlacesLayer != null) _satellitePlacesLayer.Enabled = false;
+
+                MapStatus = _lastDefaultBasemapStatus;
+            }
+
+            Map.Refresh();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"ApplyMapTypeLayers error: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleMapTypeSheet()
+    {
+        IsMapTypeSheetOpen = !IsMapTypeSheetOpen;
+        if (IsMapTypeSheetOpen)
+        {
+            IsCircleDropdownOpen = false;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectDefaultMap()
+    {
+        IsSatelliteMap = false;
+        IsMapTypeSheetOpen = false;
+        Preferences.Default.Set("SafetyCircleMapType", "Default");
+        ApplyMapTypeLayers();
+    }
+
+    [RelayCommand]
+    private void SelectSatelliteMap()
+    {
+        IsSatelliteMap = true;
+        IsMapTypeSheetOpen = false;
+        Preferences.Default.Set("SafetyCircleMapType", "Satellite");
+        ApplyMapTypeLayers();
+    }
+
     public void DeactivateMap()
     {
         _isMapActive = false;
         _locationTimer.Stop();
+        if (_satelliteImageryLayer != null) _satelliteImageryLayer.Enabled = false;
+        if (_satelliteRoadsLayer != null) _satelliteRoadsLayer.Enabled = false;
+        if (_satellitePlacesLayer != null) _satellitePlacesLayer.Enabled = false;
         basemap?.Deactivate();
     }
 
@@ -883,6 +1010,17 @@ public partial class SafetyCircleViewModel : ObservableObject
         var (x, y) = Mapsui.Projections.SphericalMercator.FromLonLat(member.Longitude, member.Latitude);
         Map.Navigator?.CenterOnAndZoomTo(new MPoint(x, y), 22);
     }
+    [RelayCommand]
+    private void ToggleMembersSheet()
+    {
+        IsMembersSheetExpanded = !IsMembersSheetExpanded;
+        if (IsMembersSheetExpanded)
+        {
+            IsCircleDropdownOpen = false;
+            IsMapTypeSheetOpen = false;
+        }
+    }
+
     private void TogglePeopleSheet()
     {
         IsPeopleSheetOpen = !IsPeopleSheetOpen;

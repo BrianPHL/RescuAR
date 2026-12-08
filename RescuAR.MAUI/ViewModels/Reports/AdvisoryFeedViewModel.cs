@@ -13,13 +13,26 @@ namespace RescuAR.App.ViewModels.Reports;
 
 public partial class AdvisoryFeedViewModel : ObservableObject
 {
+    private const int InitialPageSize = 5;
+    private const int ScrollBatchSize = 1;
+
     private readonly AdvisoryService _advisoryService;
-    private List<DisasterAdvisory> _allAdvisories = new();
+    private readonly List<DisasterAdvisory> _loadedAdvisories = new();
+    private readonly HashSet<string> _loadedIds = new(StringComparer.OrdinalIgnoreCase);
+    private int _nextServerOffset;
+    private bool _hasMoreFromServer = true;
+    private bool _isLoadingPage;
 
     public ObservableCollection<DisasterAdvisory> Advisories { get; } = new();
 
     [ObservableProperty]
     private bool isRefreshing;
+    [ObservableProperty]
+    private bool isLoadingMore;
+    [ObservableProperty]
+    private bool hasMoreAdvisories;
+    [ObservableProperty]
+    private bool showAllLoadedFooter;
     [ObservableProperty]
     private string selectedFilter = "All";
     [ObservableProperty]
@@ -131,14 +144,107 @@ public partial class AdvisoryFeedViewModel : ObservableObject
 
     private async Task LoadAdvisoriesAsync()
     {
+        if (_isLoadingPage) return;
+        _isLoadingPage = true;
         try
         {
-            _allAdvisories = await _advisoryService.GetAdvisoriesAsync() ?? new List<DisasterAdvisory>();
-            ApplyFilter();
+            var (items, hasMore, _) = await Task.Run(() => _advisoryService.GetAdvisoriesPageAsync(0, InitialPageSize));
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                _loadedAdvisories.Clear();
+                _loadedIds.Clear();
+                Advisories.Clear();
+
+                foreach (var item in items)
+                {
+                    if (item is null) continue;
+                    if (!string.IsNullOrWhiteSpace(item.Id) && !_loadedIds.Add(item.Id)) continue;
+                    _loadedAdvisories.Add(item);
+                    if (MatchesFilter(item))
+                    {
+                        Advisories.Add(item);
+                    }
+                }
+
+                _nextServerOffset = items.Count;
+                _hasMoreFromServer = hasMore;
+                HasMoreAdvisories = _hasMoreFromServer;
+                ShowAllLoadedFooter = !_hasMoreFromServer && Advisories.Count > 0;
+            });
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"LoadAdvisoriesAsync error: {ex.Message}");
+        }
+        finally
+        {
+            _isLoadingPage = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task LoadNextAdvisoryAsync()
+    {
+        if (_isLoadingPage || !_hasMoreFromServer) return;
+        _isLoadingPage = true;
+        IsLoadingMore = true;
+
+        try
+        {
+            const int maxFilterProbes = 10;
+            int probes = 0;
+
+            while (_hasMoreFromServer && probes < maxFilterProbes)
+            {
+                probes++;
+                int offset = _nextServerOffset;
+                var (items, hasMore, _) = await Task.Run(() => _advisoryService.GetAdvisoriesPageAsync(offset, ScrollBatchSize));
+
+                _nextServerOffset += items.Count;
+                _hasMoreFromServer = hasMore && items.Count > 0;
+
+                if (items.Count == 0)
+                {
+                    _hasMoreFromServer = false;
+                    break;
+                }
+
+                bool appendedVisibleItem = false;
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    foreach (var item in items)
+                    {
+                        if (item is null) continue;
+                        if (!string.IsNullOrWhiteSpace(item.Id) && !_loadedIds.Add(item.Id)) continue;
+                        _loadedAdvisories.Add(item);
+                        if (MatchesFilter(item))
+                        {
+                            Advisories.Add(item);
+                            appendedVisibleItem = true;
+                        }
+                    }
+
+                    HasMoreAdvisories = _hasMoreFromServer;
+                    ShowAllLoadedFooter = !_hasMoreFromServer && Advisories.Count > 0;
+                });
+
+                if (appendedVisibleItem)
+                {
+                    break;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"LoadNextAdvisoryAsync error: {ex.Message}");
+        }
+        finally
+        {
+            IsLoadingMore = false;
+            HasMoreAdvisories = _hasMoreFromServer;
+            ShowAllLoadedFooter = !_hasMoreFromServer && Advisories.Count > 0;
+            _isLoadingPage = false;
         }
     }
 
@@ -149,6 +255,18 @@ public partial class AdvisoryFeedViewModel : ObservableObject
         ApplyFilter();
     }
 
+    private bool MatchesFilter(DisasterAdvisory item) => SelectedFilter switch
+    {
+        "Critical" =>
+            item.DisplayAlertLevel.Equals("Critical", StringComparison.OrdinalIgnoreCase) ||
+            item.DisplayAlertLevel.Equals("Warning", StringComparison.OrdinalIgnoreCase) ||
+            item.DisplayAlertLevel.Equals("High", StringComparison.OrdinalIgnoreCase),
+        "Standby" =>
+            item.DisplayAlertLevel.Equals("Standby", StringComparison.OrdinalIgnoreCase) ||
+            item.DisplayAlertLevel.Equals("Low", StringComparison.OrdinalIgnoreCase),
+        _ => true
+    };
+
     private void ApplyFilter()
     {
         try
@@ -157,25 +275,7 @@ public partial class AdvisoryFeedViewModel : ObservableObject
             {
                 try
                 {
-                    if (_allAdvisories == null)
-                    {
-                        Advisories.Clear();
-                        return;
-                    }
-
-                    var filtered = SelectedFilter switch
-                    {
-                        "Critical" => _allAdvisories.Where(x => x != null && (
-                            x.DisplayAlertLevel.Equals("Critical", StringComparison.OrdinalIgnoreCase) ||
-                            x.DisplayAlertLevel.Equals("Warning", StringComparison.OrdinalIgnoreCase) ||
-                            x.DisplayAlertLevel.Equals("High", StringComparison.OrdinalIgnoreCase)
-                        )).ToList(),
-                        "Standby" => _allAdvisories.Where(x => x != null && (
-                            x.DisplayAlertLevel.Equals("Standby", StringComparison.OrdinalIgnoreCase) ||
-                            x.DisplayAlertLevel.Equals("Low", StringComparison.OrdinalIgnoreCase)
-                        )).ToList(),
-                        _ => _allAdvisories.Where(x => x != null).ToList()
-                    };
+                    var filtered = _loadedAdvisories.Where(x => x != null && MatchesFilter(x)).ToList();
 
                     if (Advisories.Count == filtered.Count && Advisories.SequenceEqual(filtered))
                     {
@@ -186,6 +286,13 @@ public partial class AdvisoryFeedViewModel : ObservableObject
                     foreach (var item in filtered)
                     {
                         Advisories.Add(item);
+                    }
+
+                    ShowAllLoadedFooter = !_hasMoreFromServer && Advisories.Count > 0;
+
+                    if (Advisories.Count == 0 && _hasMoreFromServer)
+                    {
+                        _ = LoadNextAdvisoryAsync();
                     }
                 }
                 catch (Exception ex)

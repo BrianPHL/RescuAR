@@ -96,7 +96,7 @@
                         </VerticalStackLayout>
                         <Label Text="{Binding AvatarStatus}" IsVisible="{Binding HasAvatarStatus}" TextColor="#D1EFEA" FontSize="12" />
                         <ActivityIndicator IsRunning="{Binding IsAvatarBusy}" IsVisible="{Binding IsAvatarBusy}" Color="#FFFFFF" HorizontalOptions="Start" />
-                        <Button Text="Retry photo upload" Command="{Binding RetryPhotoSyncCommand}" IsVisible="{Binding CanSyncAvatar}" TextColor="#084B52" BackgroundColor="#FFFFFF" CornerRadius="12" HeightRequest="38" FontSize="12" FontFamily="OpenSansSemibold" />
+                        <Button Text="Retry photo upload" Command="{Binding RetryPhotoSyncCommand}" IsVisible="{Binding CanSyncAvatar}" TextColor="#084B52" BackgroundColor="#FFFFFF" CornerRadius="12" HeightRequest="40" Padding="12,0" FontSize="12" FontFamily="OpenSansSemibold" />
                     </VerticalStackLayout>
                 </Border>
 

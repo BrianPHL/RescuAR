@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
+using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Devices.Sensors;
 using Microsoft.Maui.Storage;
 
@@ -26,11 +27,25 @@ namespace RescuAR.App.ViewModels.Authentication
     {
         private readonly IServiceProvider _serviceProvider;
 
-        // SVG Icons for Watermarks
+        // Crisp SVG vector paths for each permission onboarding step
         private const string CameraWatermark = "M12,17.5C10.07,17.5 8.5,15.93 8.5,14C8.5,12.07 10.07,10.5 12,10.5C13.93,10.5 15.5,12.07 15.5,14C15.5,15.93 13.93,17.5 12,17.5M9,2L7.17,4H4A2,2 0 0,0 2,6V20A2,2 0 0,0 4,22H20A2,2 0 0,0 22,20V6A2,2 0 0,0 20,4H16.83L15,2H9M12,7A7,7 0 0,1 19,14A7,7 0 0,1 12,21A7,7 0 0,1 5,14A7,7 0 0,1 12,7Z";
-        private const string LocationWatermark = "M12,2C8.13,2 5,5.13 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9C19,5.13 15.87,2 12,2M12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5M12,0C6.48,0 2,4.48 2,10C2,17.5 12,24 12,24C12,24 22,17.5 22,10C22,4.48 17.52,0 12,0Z";
-        private const string GyroscopeWatermark = "M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 19.32,9H16.14C15.42,7.21 13.88,5.77 12,5.21V4M12,6.72C13.23,7.2 14.23,8.19 14.71,9.42H9.29C9.77,8.19 10.77,7.2 12,6.72M4.68,15H7.86C8.58,16.79 10.12,18.23 12,18.79V20A8,8 0 0,1 4.68,15M12,17.28C10.77,16.8 9.77,15.81 9.29,14.58H14.71C14.23,15.81 13.23,16.8 12,17.28M7.86,9H4.68A8,8 0 0,1 12,4V5.21C10.12,5.77 8.58,7.21 7.86,9M12,18.79C13.88,18.23 15.42,16.79 16.14,15H19.32A8,8 0 0,1 12,20V18.79Z";
-        private const string NotificationWatermark = "M12,2A2,2 0 0,0 10,4A7,7 0 0,0 5,11V16L3,18V19H21V18L19,16V11A7,7 0 0,0 14,4A2,2 0 0,0 12,2M12,22A2,2 0 0,0 14,20H10A2,2 0 0,0 12,22M12,6A5,5 0 0,1 17,11V17H7V11A5,5 0 0,1 12,6Z";
+        private const string LocationWatermark = "M12,2C8.13,2 5,5.13 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9C19,5.13 15.87,2 12,2M12,11.5A2.5,2.5 0 0,1 9.5,9A2.5,2.5 0 0,1 12,6.5A2.5,2.5 0 0,1 14.5,9A2.5,2.5 0 0,1 12,11.5Z";
+        private const string GyroscopeWatermark = "M12,2A10,10 0 1,0 22,12A10,10 0 0,0 12,2M14.19,14.19L6,18L9.81,9.81L18,6L14.19,14.19M12,10.9A1.1,1.1 0 1,0 13.1,12A1.1,1.1 0 0,0 12,10.9Z";
+        private const string NotificationWatermark = "M12,22A2,2 0 0,0 14,20H10A2,2 0 0,0 12,22M18,16V11C18,7.93 16.36,5.36 13.5,4.68V4A1.5,1.5 0 0,0 12,2.5A1.5,1.5 0 0,0 10.5,4V4.68C7.63,5.36 6,7.92 6,11V16L4,18V19H20V18L18,16Z";
+
+        private static readonly PathGeometryConverter GeometryConverter = new();
+
+        private static Geometry? ParseGeometry(string pathData)
+        {
+            try
+            {
+                return (Geometry?)GeometryConverter.ConvertFromInvariantString(pathData);
+            }
+            catch
+            {
+                return null;
+            }
+        }
 
         [ObservableProperty]
         private PermissionStep _currentStep = PermissionStep.Camera;
@@ -49,6 +64,12 @@ namespace RescuAR.App.ViewModels.Authentication
 
         [ObservableProperty]
         private string _watermarkPath = CameraWatermark;
+
+        [ObservableProperty]
+        private Geometry? _watermarkGeometry = ParseGeometry(CameraWatermark);
+
+        [ObservableProperty]
+        private string _stepProgressText = "Step 1 of 4";
 
         [ObservableProperty]
         private bool _isBusy = false;
@@ -76,6 +97,8 @@ namespace RescuAR.App.ViewModels.Authentication
                     Description = "Augmented Reality uses your camera to guide you to verified evacuation centers during emergencies.";
                     ActionButtonText = "Allow Camera Access";
                     WatermarkPath = CameraWatermark;
+                    WatermarkGeometry = ParseGeometry(CameraWatermark);
+                    StepProgressText = "Step 1 of 4";
                     break;
 
                 case PermissionStep.Location:
@@ -84,6 +107,8 @@ namespace RescuAR.App.ViewModels.Authentication
                     Description = "Location is used to determine safe routes and nearby evacuation centers. Required for navigation accuracy.";
                     ActionButtonText = "Allow Location Access";
                     WatermarkPath = LocationWatermark;
+                    WatermarkGeometry = ParseGeometry(LocationWatermark);
+                    StepProgressText = "Step 2 of 4";
                     break;
 
                 case PermissionStep.MotionAndOrientation:
@@ -92,6 +117,8 @@ namespace RescuAR.App.ViewModels.Authentication
                     Description = "Motion sensors align AR guidance with your real-world surroundings for accurate directional instructions.";
                     ActionButtonText = "Allow Motion & Orientation Access";
                     WatermarkPath = GyroscopeWatermark;
+                    WatermarkGeometry = ParseGeometry(GyroscopeWatermark);
+                    StepProgressText = "Step 3 of 4";
                     break;
 
                 case PermissionStep.Notifications:
@@ -100,6 +127,8 @@ namespace RescuAR.App.ViewModels.Authentication
                     Description = "Receive verified earthquake alerts and safety updates in real time. Internet required.";
                     ActionButtonText = "Enable Notifications";
                     WatermarkPath = NotificationWatermark;
+                    WatermarkGeometry = ParseGeometry(NotificationWatermark);
+                    StepProgressText = "Step 4 of 4";
                     break;
             }
         }

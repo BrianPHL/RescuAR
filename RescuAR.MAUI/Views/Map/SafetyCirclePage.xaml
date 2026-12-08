@@ -63,7 +63,7 @@
                     MaximumWidthRequest="280">
                 <VerticalStackLayout Spacing="1">
                     <Label Text="{Binding MapStatus}" FontSize="10" FontFamily="OpenSansSemibold" TextColor="#17363D" />
-                    <Label Text="© OpenStreetMap contributors · Made with Maperitive" FontSize="9" TextColor="#5D7377" />
+                    <Label Text="{Binding MapAttributionText}" FontSize="9" TextColor="#5D7377" />
                 </VerticalStackLayout>
             </Border>
 
@@ -90,6 +90,127 @@
                           Fill="#5D7377" Aspect="Uniform" WidthRequest="14" HeightRequest="14" VerticalOptions="Center" />
                 </HorizontalStackLayout>
             </Border>
+
+            <!-- Floating Map Type / Layers Button (Top-Right, Google Maps style) -->
+            <Border BackgroundColor="#FFFFFF"
+                    Stroke="#DFEAE7"
+                    StrokeThickness="1"
+                    WidthRequest="44"
+                    HeightRequest="44"
+                    HorizontalOptions="End"
+                    VerticalOptions="Start"
+                    Margin="0,14,16,0"
+                    ZIndex="25"
+                    StrokeShape="RoundRectangle 22">
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding IsSatelliteMap}" Value="True">
+                        <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                        <Setter Property="Stroke" Value="#00747D" />
+                        <Setter Property="StrokeThickness" Value="1.5" />
+                    </DataTrigger>
+                </Border.Triggers>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ToggleMapTypeSheetCommand}" />
+                </Border.GestureRecognizers>
+                <Path Data="M12,16L19.36,10.27L21,9L12,2L3,9L4.63,10.27M12,18.54L4.62,12.81L3,14.07L12,21.07L21,14.07L19.37,12.8L12,18.54Z"
+                      Fill="#17363D"
+                      Aspect="Uniform"
+                      WidthRequest="20"
+                      HeightRequest="20"
+                      HorizontalOptions="Center"
+                      VerticalOptions="Center">
+                    <Path.Triggers>
+                        <DataTrigger TargetType="Path" Binding="{Binding IsSatelliteMap}" Value="True">
+                            <Setter Property="Fill" Value="#00747D" />
+                        </DataTrigger>
+                    </Path.Triggers>
+                </Path>
+            </Border>
+
+            <!-- Map Type Picker Overlay (2 Options: Default | Satellite) -->
+            <Grid IsVisible="{Binding IsMapTypeSheetOpen}" ZIndex="52">
+                <Grid BackgroundColor="#6617363D">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ToggleMapTypeSheetCommand}" />
+                    </Grid.GestureRecognizers>
+                </Grid>
+
+                <Border BackgroundColor="#FFFFFF"
+                        Stroke="#DFEAE7"
+                        StrokeThickness="1"
+                        HorizontalOptions="End"
+                        VerticalOptions="Start"
+                        Margin="16,66,16,0"
+                        Padding="16"
+                        WidthRequest="270"
+                        StrokeShape="RoundRectangle 20">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <Label Text="Map type" TextColor="#17363D" FontSize="15" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                            <Border Grid.Column="1" BackgroundColor="#F4F8F7" StrokeThickness="0" StrokeShape="RoundRectangle 14" WidthRequest="28" HeightRequest="28">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding ToggleMapTypeSheetCommand}" />
+                                </Border.GestureRecognizers>
+                                <Label Text="✕" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <!-- Option 1: Default Map -->
+                            <Border Grid.Column="0"
+                                    Padding="10"
+                                    BackgroundColor="#F4F8F7"
+                                    Stroke="#DFEAE7"
+                                    StrokeThickness="1.5"
+                                    StrokeShape="RoundRectangle 14">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsDefaultMap}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                                        <Setter Property="Stroke" Value="#00747D" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectDefaultMapCommand}" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout Spacing="6" HorizontalOptions="Center">
+                                    <Border WidthRequest="52" HeightRequest="52" BackgroundColor="#FFFFFF" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 12" HorizontalOptions="Center">
+                                        <Path Data="M15,19L9,16.89V5L15,7.11M20.5,3C20.44,3 20.39,3 20.34,3L15,5.1L9,3L3.36,4.9C3.15,4.97 3,5.15 3,5.38V20.5A0.5,0.5 0 0,0 3.5,21C3.55,21 3.61,21 3.66,20.97L9,18.9L15,21L20.64,19.1C20.85,19 21,18.85 21,18.62V3.5A0.5,0.5 0 0,0 20.5,3Z"
+                                              Fill="#00747D" WidthRequest="24" HeightRequest="24" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <Label Text="Default" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" />
+                                    <Label Text="Streets &amp; offline" TextColor="#5D7377" FontSize="10.5" HorizontalOptions="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <!-- Option 2: Satellite Map -->
+                            <Border Grid.Column="1"
+                                    Padding="10"
+                                    BackgroundColor="#F4F8F7"
+                                    Stroke="#DFEAE7"
+                                    StrokeThickness="1.5"
+                                    StrokeShape="RoundRectangle 14">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsSatelliteMap}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="#E5F3F0" />
+                                        <Setter Property="Stroke" Value="#00747D" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding SelectSatelliteMapCommand}" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout Spacing="6" HorizontalOptions="Center">
+                                    <Border WidthRequest="52" HeightRequest="52" BackgroundColor="#0E3B43" Stroke="#084B52" StrokeThickness="1" StrokeShape="RoundRectangle 12" HorizontalOptions="Center">
+                                        <Path Data="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,19.93C7.05,19.44 4,16.08 4,12C4,11.38 4.08,10.78 4.21,10.21L9,15V16A2,2 0 0,0 11,18M17.9,17.39C17.64,16.58 16.9,16 16,16H15V13A1,1 0 0,0 14,12H8V10H10A1,1 0 0,0 11,9V7H13A2,2 0 0,0 15,5V4.59C17.93,5.77 20,8.64 20,12C20,14.08 19.2,15.97 17.9,17.39Z"
+                                              Fill="#7FE3D6" WidthRequest="26" HeightRequest="26" Aspect="Uniform" HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <Label Text="Satellite" TextColor="#17363D" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="Center" />
+                                    <Label Text="Aerial &amp; labels" TextColor="#5D7377" FontSize="10.5" HorizontalOptions="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
 
             <!-- Circle Switcher Overlay Modal -->
             <Grid IsVisible="{Binding IsCircleDropdownOpen}" ZIndex="50">
@@ -180,7 +301,8 @@
                                     FontSize="13"
                                     FontFamily="OpenSansSemibold"
                                     CornerRadius="12"
-                                    HeightRequest="42" />
+                                    Padding="12,0"
+                                    HeightRequest="44" />
                             <Button Grid.Column="1"
                                     Text="Join circle"
                                     Command="{Binding JoinCircleCommand}"
@@ -191,7 +313,8 @@
                                     FontSize="13"
                                     FontFamily="OpenSansSemibold"
                                     CornerRadius="12"
-                                    HeightRequest="42" />
+                                    Padding="12,0"
+                                    HeightRequest="44" />
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
@@ -208,6 +331,11 @@
                     WidthRequest="42"
                     ZIndex="25"
                     StrokeShape="RoundRectangle 14">
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding IsMembersSheetExpanded}" Value="False">
+                        <Setter Property="Margin" Value="16,0,0,84" />
+                    </DataTrigger>
+                </Border.Triggers>
                 <VerticalStackLayout Spacing="0">
                     <Border BackgroundColor="Transparent" StrokeThickness="0" HeightRequest="38">
                         <Border.GestureRecognizers>
@@ -243,6 +371,11 @@
                     VerticalOptions="End"
                     ZIndex="25"
                     StrokeShape="RoundRectangle 18">
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding IsMembersSheetExpanded}" Value="False">
+                        <Setter Property="Margin" Value="16,0,16,84" />
+                    </DataTrigger>
+                </Border.Triggers>
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding OpenChatCommand}" />
                 </Border.GestureRecognizers>
@@ -250,30 +383,65 @@
                       Fill="#FFFFFF" Aspect="Uniform" WidthRequest="22" HeightRequest="22" HorizontalOptions="Center" VerticalOptions="Center" />
             </Border>
 
-            <!-- PEOPLE / CIRCLE MEMBERS BOTTOM SHEET -->
+            <!-- PEOPLE / CIRCLE MEMBERS BOTTOM SHEET (Collapsible via handle / chevron button) -->
             <Border BackgroundColor="#FFFFFF"
                     Stroke="#DFEAE7"
                     StrokeThickness="1"
                     HorizontalOptions="Fill"
                     VerticalOptions="End"
                     HeightRequest="232"
-                    Padding="20,10,20,8"
+                    Padding="20,6,20,8"
                     ZIndex="20"
                     StrokeShape="RoundRectangle 24,24,0,0">
-                <Grid RowDefinitions="Auto, Auto, *">
-                    <!-- Drag Handle -->
-                    <BoxView Grid.Row="0" WidthRequest="40" HeightRequest="4" CornerRadius="2" Color="#DFEAE7" HorizontalOptions="Center" Margin="0,0,0,10" />
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding IsMembersSheetExpanded}" Value="False">
+                        <Setter Property="HeightRequest" Value="72" />
+                    </DataTrigger>
+                </Border.Triggers>
+                <Grid RowDefinitions="Auto, *">
+                    <!-- Tappable Handle + Section Header (Tap to Hide / View Circle Members) -->
+                    <VerticalStackLayout Grid.Row="0" Spacing="6" Padding="0,2,0,6">
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ToggleMembersSheetCommand}" />
+                        </VerticalStackLayout.GestureRecognizers>
 
-                    <!-- Section Header -->
-                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,8" VerticalOptions="Center">
-                        <Label Grid.Column="0" Text="Circle members" TextColor="#17363D" FontSize="17" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                        <Border Grid.Column="1" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,4" VerticalOptions="Center">
-                            <Label Text="{Binding CircleMembers.Count, StringFormat='{0} active'}" TextColor="#00747D" FontSize="11" FontFamily="OpenSansSemibold" />
-                        </Border>
-                    </Grid>
+                        <!-- Drag Handle Pill -->
+                        <BoxView WidthRequest="44" HeightRequest="4" CornerRadius="2" Color="#CBE6E1" HorizontalOptions="Center" />
+
+                        <!-- Section Header with Active Count & Up/Down Chevron Button -->
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                            <Label Grid.Column="0" Text="Circle members" TextColor="#17363D" FontSize="17" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                            <Border Grid.Column="1" BackgroundColor="#E5F3F0" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,4" VerticalOptions="Center">
+                                <Label Text="{Binding CircleMembers.Count, StringFormat='{0} active'}" TextColor="#00747D" FontSize="11" FontFamily="OpenSansSemibold" />
+                            </Border>
+                            <Border Grid.Column="2"
+                                    BackgroundColor="#F4F8F7"
+                                    Stroke="#DFEAE7"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 16"
+                                    WidthRequest="32"
+                                    HeightRequest="32"
+                                    VerticalOptions="Center">
+                                <Path Data="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"
+                                      Fill="#00747D"
+                                      Aspect="Uniform"
+                                      WidthRequest="14"
+                                      HeightRequest="14"
+                                      HorizontalOptions="Center"
+                                      VerticalOptions="Center"
+                                      Rotation="0">
+                                    <Path.Triggers>
+                                        <DataTrigger TargetType="Path" Binding="{Binding IsMembersSheetExpanded}" Value="False">
+                                            <Setter Property="Rotation" Value="180" />
+                                        </DataTrigger>
+                                    </Path.Triggers>
+                                </Path>
+                            </Border>
+                        </Grid>
+                    </VerticalStackLayout>
 
                     <!-- Members List -->
-                    <CollectionView Grid.Row="2" ItemsSource="{Binding CircleMembers}" SelectionMode="None">
+                    <CollectionView Grid.Row="1" IsVisible="{Binding IsMembersSheetExpanded}" ItemsSource="{Binding CircleMembers}" SelectionMode="None">
                         <CollectionView.EmptyView>
                             <VerticalStackLayout Spacing="4" HorizontalOptions="Center" VerticalOptions="Center" Padding="0,18">
                                 <Label Text="No members in this circle yet" TextColor="#17363D" FontSize="14" FontFamily="OpenSansSemibold" HorizontalTextAlignment="Center" />

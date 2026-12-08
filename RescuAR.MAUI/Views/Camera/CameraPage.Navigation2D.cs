@@ -558,22 +558,40 @@ public partial class CameraPage
         ResetVoiceGuidanceTracker();
     }
 
+    private string _lastCameraMapLocationPinSignature = string.Empty;
+
     private void RefreshCameraMapLocationPin()
     {
         if (CameraMapControl?.Map is not { } map) return;
+        var marker = GetCameraMapLocationMarker();
+        var customOrigin = _custom2DMapOrigin;
+
+        string signature = marker is { } m
+            ? $"{Math.Round(m.Reading.Coordinate.Latitude, 5)},{Math.Round(m.Reading.Coordinate.Longitude, 5)},{Math.Round(m.Reading.AccuracyMeters ?? 0, 0)},{m.IsCurrent}"
+            : "none";
+        if (customOrigin is { } co)
+            signature += $"|custom:{co.Name}:{Math.Round(co.Coordinate.Latitude, 5)},{Math.Round(co.Coordinate.Longitude, 5)}";
+
         var layer = map.Layers.OfType<Mapsui.Layers.MemoryLayer>()
             .FirstOrDefault(item => item.Name == "Camera2DUserLocation");
+        bool layerNeedsOrderFix = layer is null || map.Layers.LastOrDefault() != layer;
+        if (!layerNeedsOrderFix && string.Equals(signature, _lastCameraMapLocationPinSignature, StringComparison.Ordinal))
+        {
+            return;
+        }
+        _lastCameraMapLocationPinSignature = signature;
+
         if (layer is null)
         {
             layer = new Mapsui.Layers.MemoryLayer { Name = "Camera2DUserLocation" };
             map.Layers.Add(layer);
         }
         var features = new List<Mapsui.Nts.GeometryFeature>();
-        if (GetCameraMapLocationMarker() is { } marker)
+        if (marker is { } activeMarker)
         {
-            var reading = marker.Reading;
+            var reading = activeMarker.Reading;
             var (x, y) = Mapsui.Projections.SphericalMercator.FromLonLat(reading.Coordinate.Longitude, reading.Coordinate.Latitude);
-            var color = marker.IsCurrent ? new Mapsui.Styles.Color(26, 115, 232) : new Mapsui.Styles.Color(110, 110, 110);
+            var color = activeMarker.IsCurrent ? new Mapsui.Styles.Color(26, 115, 232) : new Mapsui.Styles.Color(110, 110, 110);
             // Web Mercator distances scale with latitude. Draw the reported
             // accuracy around the measured coordinate, never a road-snapped pin.
             double radius = reading.AccuracyMeters!.Value / Math.Cos(reading.Coordinate.Latitude * Math.PI / 180);
@@ -597,11 +615,11 @@ public partial class CameraPage
             });
             features.Add(feature);
         }
-        if (_custom2DMapOrigin is { } customOrigin && CameraMapPresentationPolicy.CanProject(customOrigin.Coordinate))
+        if (customOrigin is { } activeCustomOrigin && CameraMapPresentationPolicy.CanProject(activeCustomOrigin.Coordinate))
         {
             var (sx, sy) = Mapsui.Projections.SphericalMercator.FromLonLat(
-                customOrigin.Coordinate.Longitude,
-                customOrigin.Coordinate.Latitude);
+                activeCustomOrigin.Coordinate.Longitude,
+                activeCustomOrigin.Coordinate.Latitude);
             var startFeature = new Mapsui.Nts.GeometryFeature(new NetTopologySuite.Geometries.Point(sx, sy));
             startFeature.Styles.Add(new Mapsui.Styles.SymbolStyle
             {
@@ -612,7 +630,7 @@ public partial class CameraPage
             });
             startFeature.Styles.Add(new Mapsui.Styles.LabelStyle
             {
-                Text = $"Start: {customOrigin.Name}",
+                Text = $"Start: {activeCustomOrigin.Name}",
                 ForeColor = new Mapsui.Styles.Color(23, 54, 61),
                 BackColor = new Mapsui.Styles.Brush(new Mapsui.Styles.Color(255, 255, 255, 235)),
                 Font = new Mapsui.Styles.Font { FontFamily = "Arial", Size = 9.5, Bold = true },

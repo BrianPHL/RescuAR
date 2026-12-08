@@ -35,11 +35,9 @@ namespace RescuAR.App.Views.Map
 
         private async Task InitializeAndLoadAsync(SafetyCircleViewModel vm)
         {
-            await vm.InitializeMapAsync(MapControl);
-            if (pageVisible)
-            {
-                await vm.LoadMyCirclesAsync(force: false);
-            }
+            var mapTask = vm.InitializeMapAsync(MapControl);
+            var circlesTask = pageVisible ? vm.LoadMyCirclesAsync(force: false) : Task.CompletedTask;
+            await Task.WhenAll(mapTask, circlesTask);
         }
 
         protected override void OnDisappearing()
@@ -76,6 +74,11 @@ namespace RescuAR.App.Views.Map
             if (ViewModel.IsTutorialPopupVisible)
             {
                 ViewModel.CloseTutorialCommand.Execute(null);
+                return true;
+            }
+            if (ViewModel.IsMapTypeSheetOpen)
+            {
+                ViewModel.ToggleMapTypeSheetCommand.Execute(null);
                 return true;
             }
             if (ViewModel.IsCircleDropdownOpen)

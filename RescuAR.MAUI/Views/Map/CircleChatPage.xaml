@@ -104,7 +104,7 @@
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
                 <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="#245B87" WidthRequest="15" HeightRequest="15" />
                 <Label Grid.Column="1" Text="{Binding StatusMessage}" TextColor="#245B87" FontSize="11" LineBreakMode="WordWrap" VerticalOptions="Center" />
-                <Button Grid.Column="2" Text="Refresh" Command="{Binding RefreshMessagesCommand}" IsEnabled="{Binding CanSend}" BackgroundColor="Transparent" TextColor="#245B87" FontSize="11" FontFamily="OpenSansSemibold" Padding="4,0" HeightRequest="26" />
+                <Button Grid.Column="2" Text="Refresh" Command="{Binding RefreshMessagesCommand}" IsEnabled="{Binding CanSend}" BackgroundColor="Transparent" TextColor="#245B87" FontSize="11" FontFamily="OpenSansSemibold" Padding="8,0" HeightRequest="32" />
             </Grid>
         </Border>
 
@@ -147,7 +147,7 @@
                                         <Label Text="{Binding FormattedTime}" TextColor="#D7ECE9" FontSize="10" />
                                         <Label Text="{Binding DeliveryText}" TextColor="#D7ECE9" FontSize="10" />
                                     </HorizontalStackLayout>
-                                    <Button IsVisible="{Binding CanRetry}" Text="Retry" FontSize="11" BackgroundColor="#FFFFFF" TextColor="#00747D" CornerRadius="8" HeightRequest="30" Padding="10,0"
+                                    <Button IsVisible="{Binding CanRetry}" Text="Retry" FontSize="11" BackgroundColor="#FFFFFF" TextColor="#00747D" CornerRadius="8" HeightRequest="34" Padding="10,0"
                                             IsEnabled="{Binding ViewModel.CanSend, Source={x:Reference CircleChatRoot}, x:DataType=local:CircleChatPage}"
                                             Command="{Binding ViewModel.RetryMessageCommand, Source={x:Reference CircleChatRoot}, x:DataType=local:CircleChatPage}" CommandParameter="{Binding .}" />
                                 </VerticalStackLayout>
@@ -192,10 +192,10 @@
                 <Label Text="Review attachment — nothing has been uploaded" FontFamily="OpenSansSemibold" FontSize="12" TextColor="#245B87" />
                 <Label Text="{Binding AttachmentDetails}" FontSize="11" TextColor="#245B87" />
                 <Image IsVisible="{Binding IsAttachmentImage}" Source="{Binding AttachmentPath}" Aspect="AspectFit" HeightRequest="124" />
-                <Button Text="Open full preview" Command="{Binding PreviewAttachmentCommand}" IsEnabled="{Binding IsNotBusy}" BackgroundColor="#FFFFFF" TextColor="#245B87" FontSize="12" FontFamily="OpenSansSemibold" CornerRadius="10" HeightRequest="36" />
+                <Button Text="Open full preview" Command="{Binding PreviewAttachmentCommand}" IsEnabled="{Binding IsNotBusy}" BackgroundColor="#FFFFFF" TextColor="#245B87" FontSize="12" FontFamily="OpenSansSemibold" CornerRadius="10" HeightRequest="40" Padding="12,0" />
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <Button Text="Cancel" Command="{Binding CancelAttachmentCommand}" IsEnabled="{Binding CanSend}" BackgroundColor="#FFFFFF" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold" CornerRadius="10" HeightRequest="38" />
-                    <Button Grid.Column="1" Text="Send attachment" Command="{Binding SendMessageCommand}" IsEnabled="{Binding CanSend}" BackgroundColor="#00747D" TextColor="#FFFFFF" FontSize="12" FontFamily="OpenSansSemibold" CornerRadius="10" HeightRequest="38" />
+                    <Button Text="Cancel" Command="{Binding CancelAttachmentCommand}" IsEnabled="{Binding CanSend}" BackgroundColor="#FFFFFF" TextColor="#5D7377" FontSize="12" FontFamily="OpenSansSemibold" CornerRadius="10" HeightRequest="40" Padding="12,0" />
+                    <Button Grid.Column="1" Text="Send attachment" Command="{Binding SendMessageCommand}" IsEnabled="{Binding CanSend}" BackgroundColor="#00747D" TextColor="#FFFFFF" FontSize="12" FontFamily="OpenSansSemibold" CornerRadius="10" HeightRequest="40" Padding="12,0" />
                 </Grid>
             </VerticalStackLayout>
         </Border>

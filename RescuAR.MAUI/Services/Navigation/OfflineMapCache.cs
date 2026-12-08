@@ -24,11 +24,20 @@ public sealed class OfflineMapCache(DerivedMapCache copies, Func<Task<Stream>> o
         try { return (await Open(token).ConfigureAwait(false)).Manifest; }
         finally { gate.Release(); }
     }
-    public async Task<byte[]?> ReadTileAsync(int zoom, int column, int row, CancellationToken token)
+    public Task<byte[]?> ReadTileAsync(int zoom, int column, int row, CancellationToken token)
     {
-        token.ThrowIfCancellationRequested(); await gate.WaitAsync(token).ConfigureAwait(false);
-        try { var current = await Open(token).ConfigureAwait(false); token.ThrowIfCancellationRequested(); return current.ReadTile(zoom, column, row); }
-        finally { gate.Release(); }
+        token.ThrowIfCancellationRequested();
+        return Task.Run(async () =>
+        {
+            await gate.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                var current = await Open(token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                return current.ReadTile(zoom, column, row);
+            }
+            finally { gate.Release(); }
+        }, token);
     }
     public async Task<bool> CoversAsync(double longitude, double latitude, int zoom, CancellationToken token)
     {

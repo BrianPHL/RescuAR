@@ -45,7 +45,7 @@
                         <Label Text="{Binding StatusMessage}" FontSize="13" TextColor="#17363D" />
                         <Label IsVisible="{Binding IsCached}" Text="Cached / offline — connect and refresh before changing a circle." FontSize="12" TextColor="#7A4A00" FontFamily="OpenSansSemibold" />
                         <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="#00747D" />
-                        <Button Text="Refresh memberships" Command="{Binding RefreshCirclesCommand}" IsEnabled="{Binding IsNotBusy}" BackgroundColor="#00747D" TextColor="#FFFFFF" CornerRadius="14" HeightRequest="44" FontSize="13" FontFamily="OpenSansSemibold" />
+                        <Button Text="Refresh memberships" Command="{Binding RefreshCirclesCommand}" IsEnabled="{Binding IsNotBusy}" BackgroundColor="#00747D" TextColor="#FFFFFF" CornerRadius="14" HeightRequest="44" Padding="14,0" FontSize="13" FontFamily="OpenSansSemibold" />
                     </VerticalStackLayout>
                 </Border>
 
@@ -113,7 +113,7 @@
                         <Label Text="Circle photo on this device" FontSize="15" FontFamily="OpenSansSemibold" TextColor="#17363D" />
                         <Label Text="Saved only for this account and circle. Other members do not receive this photo change." FontSize="12" TextColor="#5D7377" />
                         <Image IsVisible="{Binding HasLocalGroupPhoto}" Source="{Binding LocalGroupPhotoPath}" Aspect="AspectFill" HeightRequest="96" WidthRequest="96" HorizontalOptions="Start" />
-                        <Button Text="Choose device photo" Command="{Binding PickLocalCirclePhotoCommand}" BackgroundColor="#E5F3F0" TextColor="#00747D" FontSize="13" FontFamily="OpenSansSemibold" CornerRadius="12" HeightRequest="42" />
+                        <Button Text="Choose device photo" Command="{Binding PickLocalCirclePhotoCommand}" BackgroundColor="#E5F3F0" TextColor="#00747D" FontSize="13" FontFamily="OpenSansSemibold" CornerRadius="12" HeightRequest="44" Padding="14,0" />
                         <Label Text="{Binding ExtrasStatus}" TextColor="#5D7377" FontSize="12" />
                         <Label Text="{Binding Members.Count, StringFormat='Confirmed roster: {0} members'}" FontFamily="OpenSansSemibold" TextColor="#17363D" FontSize="14" />
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Members}" Spacing="8">

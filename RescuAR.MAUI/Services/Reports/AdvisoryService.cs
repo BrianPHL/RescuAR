@@ -39,27 +39,60 @@ public class AdvisoryService
     }
 
     /// <summary>
-    /// Remote-only fetch used by the real-time advisory listener.
-    ///
-    /// Important: a network failure returns null instead of the local fallback
-    /// rows. This prevents offline/fallback data from being misclassified as a
-    /// newly pushed emergency advisory.
+    /// Paginated advisory fetch for fast first load (e.g. first 5) and
+    /// one-by-one incremental loading on scroll.
     /// </summary>
-    public async Task<List<DisasterAdvisory>?> TryGetRemoteAdvisoriesAsync()
+    public async Task<(List<DisasterAdvisory> Items, bool HasMore, bool IsRemote)> GetAdvisoriesPageAsync(
+        int offset,
+        int count)
     {
-        Supabase.Client? client =
-            GetClient();
+        if (offset < 0) offset = 0;
+        if (count <= 0) return (new List<DisasterAdvisory>(), false, false);
 
-        if (client is null)
+        List<DisasterAdvisory>? remote =
+            await TryGetRemoteAdvisoriesRangeAsync(offset, count + 1);
+
+        if (remote is not null)
+        {
+            if (remote.Count == 0 && offset == 0)
+            {
+                var fallback = GetFallbackAdvisories();
+                var slice = fallback.Take(count).ToList();
+                return (slice, fallback.Count > count, false);
+            }
+
+            bool hasMore = remote.Count > count;
+            var page = hasMore ? remote.Take(count).ToList() : remote;
+            return (page, hasMore, true);
+        }
+
+        if (offset == 0)
+        {
+            var fallback = GetFallbackAdvisories();
+            var slice = fallback.Take(count).ToList();
+            return (slice, fallback.Count > count, false);
+        }
+
+        return (new List<DisasterAdvisory>(), false, false);
+    }
+
+    public async Task<List<DisasterAdvisory>?> TryGetRemoteAdvisoriesRangeAsync(int offset, int count)
+    {
+        Supabase.Client? client = GetClient();
+        if (client is null || count <= 0)
         {
             return null;
         }
 
         try
         {
+            int from = Math.Max(0, offset);
+            int to = from + count - 1;
+
             var fetchTask = client
                 .From<DisasterAdvisory>()
                 .Order("created_at", Supabase.Postgrest.Constants.Ordering.Descending)
+                .Range(from, to)
                 .Get();
 
             var completedTask = await Task.WhenAny(fetchTask, Task.Delay(2500));
@@ -77,13 +110,25 @@ public class AdvisoryService
 #if ANDROID
             Android.Util.Log.Warn(
                 LogTag,
-                $"Remote advisory fetch unavailable: {exception.Message}");
+                $"Remote paged advisory fetch unavailable: {exception.Message}");
 #else
             System.Diagnostics.Debug.WriteLine(
-                $"Remote advisory fetch unavailable: {exception.Message}");
+                $"Remote paged advisory fetch unavailable: {exception.Message}");
 #endif
             return null;
         }
+    }
+
+    /// <summary>
+    /// Remote-only fetch used by the real-time advisory listener.
+    ///
+    /// Important: a network failure returns null instead of the local fallback
+    /// rows. This prevents offline/fallback data from being misclassified as a
+    /// newly pushed emergency advisory.
+    /// </summary>
+    public async Task<List<DisasterAdvisory>?> TryGetRemoteAdvisoriesAsync()
+    {
+        return await TryGetRemoteAdvisoriesRangeAsync(0, 20);
     }
 
     private static List<DisasterAdvisory> GetFallbackAdvisories()
@@ -264,7 +309,7 @@ public static class RealtimeAdvisoryManager
                 try
                 {
                     List<DisasterAdvisory>? advisories =
-                        await Task.Run(() => _service.TryGetRemoteAdvisoriesAsync());
+                        await Task.Run(() => _service.TryGetRemoteAdvisoriesRangeAsync(0, 1));
 
                     if (advisories is null ||
                         advisories.Count == 0)
