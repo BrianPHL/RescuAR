@@ -63,7 +63,7 @@ $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $trialPath -Encod
 $filters = @('RescuAR-NavigationQuality:I', 'RescuAR-GPS:I', 'RescuAR-Heading:D',
     'RescuAR-ARCore:I', 'RescuAR-ARRoute:D', 'RescuAR-RouteProgress:D',
     'RescuAR-Reroute:I', 'RescuAR-MLD:D', 'RescuAR-HybridRouting:D', 'RescuAR-Build:I', 'RescuAR-Replay:I',
-    'RescuAR-ARProfile:I', '*:S')
+    'RescuAR-ARProfile:I', 'Choreographer:I', 'OpenGLRenderer:I', '*:S')
 Read-Adb (@('logcat', '-d', '-v', 'threadtime') + $filters) |
     Set-Content -LiteralPath $logPath -Encoding utf8
 & (Join-Path $PSScriptRoot 'Export-NavigationReplay.ps1') -LogPaths $logPath -OutputDirectory $outputRoot

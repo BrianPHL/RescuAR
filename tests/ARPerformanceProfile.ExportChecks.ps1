@@ -43,16 +43,27 @@ try {
         gen0 = 1; gen1 = 0; gen2 = 1; thermal = 'Unknown'; batteryCelsius = $null; powerSaver = $false }
     $systemEnd = Line 8 'system' 4000 @{ managedBytes = 800; managedAllocatedBytes = 9000;
         gen0 = 3; gen1 = 1; gen2 = 1; thermal = 'Moderate'; batteryCelsius = 39.5; powerSaver = $true }
-    $end = Line 9 'end' 4100
-    $valid = Export 'valid' @($end, $start, $first, $cadence, $cadence, $gaps, $nativeImport, $conversion, $systemStart, $systemEnd)
+    $slowGap = Line 9 'slowTiming' 4050 @{ metric = 'cameraGap'; durationUs = 480000 }
+    $end = Line 10 'end' 4100
+    $skip = '11-27 09:00:00.120 100 101 I Choreographer: Skipped 80 frames!'
+    $draw = '11-27 09:00:00.150 100 103 I OpenGLRenderer: Davey! duration=1280ms; Flags=0'
+    $valid = Export 'valid' @($end, $start, $first, $cadence, $cadence, $gaps, $nativeImport, $conversion,
+        $systemStart, $systemEnd, $slowGap, $draw, $skip, $skip)
     $run = $valid.runs[0]
-    Check ($valid.coverage.records -eq 9 -and $valid.coverage.duplicates -eq 1 -and $run.completeThroughEnd) `
+    Check ($valid.coverage.records -eq 10 -and $valid.coverage.duplicates -eq 1 -and $run.completeThroughEnd) `
         'out-of-order logs and repeated records produce one complete run'
     Check ($run.timings.firstCameraFrame.p50Ms -eq 137.5 -and $run.timings.presentInterval.p50Ms -eq 18 -and
         $run.timings.presentInterval.p95Ms -eq 50 -and $run.timings.presentInterval.p99Ms -eq 50) `
         'first-camera latency and nearest-rank presentation percentiles preserve fractional milliseconds'
     Check ($run.timings.cameraGap.over100Ms -eq 2 -and $run.timings.cameraGap.over250Ms -eq 1) `
         'camera gaps have distinct strict reporting thresholds'
+    Check ($run.slowTimings.Count -eq 1 -and $run.slowTimings[0].metric -ceq 'cameraGap' -and
+        $run.slowTimings[0].completedAtMonotonicMs -eq 4050 -and $run.slowTimings[0].durationMs -eq 480 -and
+        $run.slowTimings[0].logcatTime -ceq '11-27 09:00:00.123' -and $run.timings.cameraGap.samples -eq 3) `
+        'slow timing events preserve sample time and do not double count distributions'
+    Check ($valid.androidStalls.Count -eq 2 -and $valid.androidStalls[0].skippedFrames -eq 80 -and
+        $valid.androidStalls[0].processId -eq 100 -and $valid.androidStalls[1].renderDurationMs -eq 1280) `
+        'Android stall timestamps survive in order without duplicate log lines or unrelated text'
     Check ($run.timings.nativeImport.p95Ms -eq 3.99 -and $run.timings.conversionObserved.p95Ms -eq 7.99 -and
         $run.missingMeasurements -contains 'firstRouteOverlay') `
         'native import and conversion remain distinct, and a missing route measurement remains absent'

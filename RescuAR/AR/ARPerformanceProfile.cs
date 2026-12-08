@@ -13,6 +13,7 @@ public static class ARPerformanceProfile
 {
     private const string Tag = "RescuAR-ARProfile";
     private const int BatchSize = 120;
+    private const long SlowTimingThresholdUs = 250_000;
     private static readonly string[] metricNames =
     [
         "presentInterval", "cameraGap", "frameWork", "sceneDrawPresent", "nativeImport",
@@ -158,8 +159,20 @@ public static class ARPerformanceProfile
         if (fromTimestamp <= 0 || toTimestamp < fromTimestamp) return;
         int index = (int)metric;
         int count = sampleCounts[index];
-        samples[index, count] = Stopwatch.GetElapsedTime(fromTimestamp, toTimestamp).Ticks / 10;
+        long elapsedUs = Stopwatch.GetElapsedTime(fromTimestamp, toTimestamp).Ticks / 10;
+        samples[index, count] = elapsedUs;
         sampleCounts[index] = ++count;
+        // Batch timestamps identify a flush. Slow samples also carry their own
+        // interval so Android UI stalls can be compared with the correct frame.
+        if (elapsedUs >= SlowTimingThresholdUs && metric is not (Metric.FirstCameraFrame or Metric.FirstRouteOverlay))
+        {
+            long now = Environment.TickCount64;
+            long completionAgeMs = (long)Stopwatch.GetElapsedTime(toTimestamp).TotalMilliseconds;
+            long completedAt = Math.Max(0, now - completionAgeMs);
+            var record = BeginRecord("slowTiming", completedAt);
+            record.Append(FormattableString.Invariant($",\"metric\":\"{metricNames[index]}\",\"durationUs\":{elapsedUs}"));
+            WriteRecord(record);
+        }
         if (count == BatchSize) Flush(metric, Environment.TickCount64);
     }
 

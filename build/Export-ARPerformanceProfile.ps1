@@ -11,7 +11,9 @@ $ErrorActionPreference = 'Stop'
 $metrics = @('firstCameraFrame', 'firstRouteOverlay', 'presentInterval', 'cameraGap',
     'frameWork', 'sceneDrawPresent', 'nativeImport', 'conversionObserved')
 $thermalOrder = @('None', 'Light', 'Moderate', 'Severe', 'Critical', 'Emergency', 'Shutdown')
-$pattern = '^(?:\d{4}-)?\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+\s+(?<pid>\d+)\s+\d+\s+[VDIWEF]\s+RescuAR-ARProfile\s*:\s+AR_PROFILE_V1(?:\s+(?<payload>.*))?$'
+$logPrefix = '^(?<time>(?:\d{4}-)?\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+)\s+(?<pid>\d+)\s+\d+\s+[VDIWEF]\s+'
+$pattern = $logPrefix + 'RescuAR-ARProfile\s*:\s+AR_PROFILE_V1(?:\s+(?<payload>.*))?$'
+$androidStallPattern = $logPrefix + '(?:Choreographer\s*:\s+Skipped (?<frames>\d{1,9}) frames!|OpenGLRenderer\s*:\s+Davey! duration=(?<duration>\d{1,9})ms)'
 
 function Test-Integer($Value, [long]$Minimum = 0) {
     return ($Value -is [int] -or $Value -is [long]) -and $Value -ge $Minimum
@@ -70,10 +72,23 @@ $runs = @{}
 $malformedRecords = 0
 $duplicateRecords = 0
 $conflictingRecords = 0
+$androidStalls = [Collections.Generic.List[object]]::new()
+$seenAndroidStalls = [Collections.Generic.HashSet[string]]::new()
 foreach ($path in $LogPaths) {
     foreach ($line in [IO.File]::ReadLines((Resolve-Path -LiteralPath $path).Path)) {
         $match = [regex]::Match($line, $pattern)
-        if (-not $match.Success) { continue }
+        if (-not $match.Success) {
+            $stall = [regex]::Match($line, $androidStallPattern)
+            if ($stall.Success -and $seenAndroidStalls.Add($stall.Value)) {
+                $androidStalls.Add([ordered]@{
+                    logcatTime = $stall.Groups['time'].Value
+                    processId = [int]$stall.Groups['pid'].Value
+                    skippedFrames = if ($stall.Groups['frames'].Success) { [int]$stall.Groups['frames'].Value }
+                    renderDurationMs = if ($stall.Groups['duration'].Success) { [int]$stall.Groups['duration'].Value }
+                })
+            }
+            continue
+        }
         $processId = $match.Groups['pid'].Value
         $payload = $match.Groups['payload'].Value
         try {
@@ -89,6 +104,10 @@ foreach ($path in $LogPaths) {
                 foreach ($sample in $event.samplesUs) {
                     if (-not (Test-Integer $sample)) { throw 'invalid timing sample' }
                 }
+            }
+            elseif ($event.kind -ceq 'slowTiming') {
+                if ($event.metric -cnotin $metrics -or $event.metric -cin @('firstCameraFrame', 'firstRouteOverlay') -or
+                    -not (Test-Integer $event.durationUs 250000)) { throw 'invalid slow timing sample' }
             }
             elseif ($event.kind -ceq 'system') {
                 foreach ($counter in @('managedBytes', 'managedAllocatedBytes', 'gen0', 'gen1', 'gen2')) {
@@ -119,6 +138,7 @@ foreach ($path in $LogPaths) {
             continue
         }
         $records[$recordKey] = @{ Payload = $payload; Event = $event; Conflicting = $false }
+        $event.LogcatTime = $match.Groups['time'].Value
     }
 }
 
@@ -156,6 +176,10 @@ $profiles = @($runs.Values | Sort-Object { $_.Capture }, { $_.ProcessId }, { $_.
                 $end.Count -eq 1 -and $end[0].sequence -eq $lastSequence -and
                 $end[0].monotonicMs -ge $start[0].monotonicMs -and $missingSequences -eq 0
             timings = $timings
+            slowTimings = @($events | Where-Object { $_.kind -ceq 'slowTiming' } | ForEach-Object {
+                [ordered]@{ metric = $_.metric; completedAtMonotonicMs = $_.monotonicMs;
+                    durationMs = $_.durationUs / 1000.0; logcatTime = $_.LogcatTime }
+            })
             system = $system
             missingMeasurements = @($metrics | Where-Object { $null -eq $timings[$_] }) +
                 @(if ($null -eq $system) { 'managedMemory'; 'thermal' }
@@ -196,10 +220,13 @@ $report = [ordered]@{
         missingIdentity = $identity.installedApkSha256 -notmatch '^[a-f0-9]{64}$'
     }
     runs = $profiles
+    androidStalls = @($androidStalls | Sort-Object -Property { $_.logcatTime })
     methodology = @(
         'Nearest-rank percentiles over observed samples only. Timing values use milliseconds.'
         'First-frame and first-route overlay timings start at ARCore producer start. The route metric is a renderer visibility proxy.'
         'A camera gap is the interval between distinct images drawn. A presentation interval is between successful scene draws.'
+        'Slow timings carry individual monotonic completion times. They also appear in timing batches and are not counted twice.'
+        'Use Android stall and slow timing logcat times and process IDs for correlation. A nearby timing does not establish cause.'
         'Gap distributions require another frame to close the interval. A stall through exit may have no measured gap.'
         'Scene draw/present and conversion-observed timings are app-observed, without compositor display or GPU timestamp guarantees.'
         'Managed heap samples exclude native memory. The optional device snapshot is post-trial and gives no process memory trend.'
