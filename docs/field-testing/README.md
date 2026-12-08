@@ -137,11 +137,15 @@ a matching screen recording and logs for each trial.
    private field evidence rather than public issue text.
 5. Approach the destination and wait for two distinct qualifying observations.
    Expect informational vicinity first and a single automatic cue when close
-   arrival evidence qualifies. Switch between AR and 2D and check that the cue
-   does not repeat. Repeat with voice muted and check that the card still appears.
+   arrival evidence qualifies. Walk around the marked entrance and check that the
+   card stays visible with reliable fixes through 13 m after initial eligibility.
+   Switch between AR and 2D and check that speech does not repeat. Repeat with
+   voice muted and check that the card still appears.
    Check that approximate 0 m with poor GPS or across a mapped barrier does not
    announce arrival. Keep guiding or confirm at the entrance and check that only
-   confirmation completes the trip.
+   confirmation completes the trip. For an A* route with an unmapped final gap,
+   inspect the endpoint and real entrance separately. Expect explicit walking
+   access guidance at the mapped endpoint and no invented path to the pin.
 6. Retest camera entry/exit, ground and flood features with baseline Depth policy.
    Record any separate Depth/occlusion experiment as a different configuration.
 7. Start online MLD, then disable **all** internet transports while staying on the
@@ -171,7 +175,7 @@ a matching screen recording and logs for each trial.
     graphics generation and no frames from that generation afterwards.
     Check that the selected tab matches its contents during a rapid AR/2D switch.
     Open 2D with a slow or unavailable basemap and check that route instructions
-    remain visible while the map status describes the missing detail.
+    remain visible and the foreground route summary describes the missing detail.
 12. On a Depth-capable device allowed by the baseline policy, pan quickly with
     flood and route overlays active and briefly interrupt tracking. During the
     interruption, expect old occlusion and placement to drop out until compatible
@@ -182,6 +186,10 @@ a matching screen recording and logs for each trial.
     whether it draws over the vehicle in the obstructed trial. Keep the Depth
     configuration the same. Record device temperature if a camera interruption
     recurs during ordinary use.
+14. Repeat the MLD walk through the alignment hold while collecting exact logs.
+    Track the elapsed time between withdrawal of the expired reference and a
+    newly registered camera draw. Verify that the text and route distance keep
+    updating during the hold and that any returning ribbon follows the sidewalk.
 
 After a trial, collect existing device evidence from the repository root:
 
@@ -255,6 +263,12 @@ record any outage that lasts through the end of the trial separately. Conversion
 timing includes time until the app observes GPU completion. Managed heap samples
 and post-trial Android process memory snapshots describe different things. Report
 growth only when the trial contains comparable samples over time.
+
+Use the individual slow samples and Android skipped-frame/render-stall events
+in the performance report to compare logcat times and process IDs. Slow samples
+carry monotonic completion times as well. Older bundles only timestamp timing
+batches, so their batch timestamps can locate nearby work but cannot identify
+which operation occupied an individual stalled frame.
 
 ## Acceptance boundary
 

@@ -97,6 +97,10 @@ An unsupported span uses the geographic maneuver card or 2D Map. The complete
 geographic route, measured progress, and arrival eligibility remain independent
 of this display limit. Mapped walking geometry still needs physical alignment
 checks and can contain temporary obstacles.
+Near the end of an A* route with an unmapped gap to the selected destination,
+Camera explains where mapped guidance ends and asks the user to verify marked
+pedestrian access. It does not extend the walking route across the gap. Add an
+entrance or walkway to the data only after its real location and access are verified.
 
 The Camera banner, maneuver card and route locator use the window applied to a
 compatible presented camera frame. Geographic maneuvers continue during recovery.
@@ -114,6 +118,11 @@ existing five-metre entry limit on the new corridor.
 Otherwise normal acquisition applies. Acceptance seeds the new route's own
 position/progress and attempts publication immediately; it does not wait solely
 for the next GPS callback. No synthetic GPS or arrival evidence is created.
+On an active MLD route, an expired AR reference contradicted outside its
+uncertainty is withdrawn. Fresh, accurate, high-confidence fixes and coherent
+walking in the same tracking frame can seed a new display reference. Existing
+publication gates still qualify the replacement draw, and geographic guidance
+continues with the accepted route during recovery.
 
 A* replacements use directed common-corridor matching to remap accepted progress
 and GPS/PDR evidence. They retain existing registration uncertainty, support age
@@ -158,7 +167,9 @@ observations within the configured boundary and remains informational. A new hel
 or conflicting location observation revokes arrival eligibility, including for
 a dialog already open. Close, independently qualified fixes can show a destination
 cue in AR and 2D and speak it once per trip when voice is enabled. The cue is based
-on measured geographic evidence. Rounded remaining route distance is for display.
+on measured geographic evidence. The visual card first qualifies within 10 m and
+can remain through 13 m with fresh, eligible observations. Speech still requires
+close evidence within 10 m. Rounded remaining route distance is for display.
 Guidance continues until an eligible explicit user arrival action.
 
 Camera currently owns this navigation state. Leaving Camera stops its progress

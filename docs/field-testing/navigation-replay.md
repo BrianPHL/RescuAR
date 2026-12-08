@@ -81,9 +81,9 @@ The structured stream includes:
   scoped policy resets and registration transfers, paired tracked
   motion and frame ownership, pre-fix progress, fusion decisions, accepted PDR
   advances, arrival observations and explicit user arrival choices.
-- Close arrival cue eligibility can be recomputed from arrival observations.
-  Diagnostic cue dispatch records indicate a spoken announcement was requested.
-  They do not capture the device's audible output.
+- Visual arrival eligibility and strict automatic speech evidence are separate
+  replay results. Diagnostic cue dispatch records indicate a spoken announcement
+  was requested. They do not capture the device's audible output.
 - Build identity, capture ID, monotonically increasing event sequence and
   checkpoint/drop records. Unavailable numeric values remain named JSON strings
   such as `"NaN"`; they are not converted into invented measurements.
@@ -143,6 +143,9 @@ Startup and scoped reset records preserve policy initialization and recovery ord
 The report exposes provider accuracy, geographic versus tracked displacement,
 computed decisions/progress, recorded results, differences and input issues.
 It uses captured evaluation times instead of the current clock to age fixes.
+Registration observations expose computed and recorded states. For A* navigation
+observations, the report can also show eligibility for the unmapped final-approach
+card when the recorded route contains the original destination.
 No routing API, Android session or UI is started.
 
 This is policy-stage replay. Recorded readiness, accepted PDR advances,
