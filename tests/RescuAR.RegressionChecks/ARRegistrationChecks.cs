@@ -53,12 +53,59 @@ internal static class ARRegistrationChecks
                 CorrectionAndOwnership(check, provider);
                 Arrival(check, provider);
             }
+            ExpiredMldReference(check);
         }
         finally
         {
             ARRouteBridge.Clear();
             if (accepting) ARRenderGenerationBridge.Activate(previous); else ARRenderGenerationBridge.Invalidate();
         }
+    }
+
+    private static void ExpiredMldReference(Action<bool, string> check)
+    {
+        var route = Road("MLD (Railway OSRM)");
+        var policy = new RouteDisplayProgressPolicy(requireInitialConfirmation: true);
+        var at = DateTimeOffset.UtcNow;
+        void ObserveAt(double east, double seconds, float x, float z, long ground = 82, double accuracy = 2.5)
+        {
+            Observe(policy, route, Fix(route, C(east), accuracy), at.AddSeconds(seconds),
+                Motion(x, z, 0) with { GroundReference = ground });
+        }
+
+        ObserveAt(0, 0, 0, 0);
+        ObserveAt(1, 1, 1, 0);
+        check(policy.TryGetRegisteredDisplayPosition(route, at.AddSeconds(1), Motion(1, 0, 0), out _),
+            "MLD registration recovery: a recently observed reference owns the current display cursor");
+        ObserveAt(12, 5, 12, -13, accuracy: 1.5);
+        check(!policy.IsRequalifyingExpiredReference &&
+            policy.TryGetRegisteredReference(route, C(12), at.AddSeconds(5), Motion(12, -13, 0), out var retained) &&
+            Math.Abs(retained.WorldZ) < .01,
+            "MLD registration recovery: one precise conflicting fix cannot move a supported world reference");
+        ObserveAt(20, 10, 20, -13, accuracy: 1.5);
+        check(policy.IsRequalifyingExpiredReference &&
+            !policy.TryGetRegisteredReference(route, C(20), at.AddSeconds(10), Motion(20, -13, 0),
+                out _, TimeSpan.FromSeconds(30)),
+            "MLD registration recovery: a disputed expired reference cannot draw through the bounded lookback");
+        ObserveAt(20, 12, 20, -13, accuracy: 1.5);
+        ObserveAt(20, 14, 20, -13, accuracy: 1.5);
+        ObserveAt(20, 18, 20, -13, accuracy: 1.5);
+        check(policy.IsRequalifyingExpiredReference && !policy.LastRegistrationDecision.Changed,
+            "MLD registration recovery: repeated accurate but stationary observations cannot reseed a disputed origin");
+        policy.InterruptExpiredReferenceRecovery();
+        ObserveAt(24, 20, 24, -13, ground: 84, accuracy: 1.5);
+        ObserveAt(28, 22, 28, -13, ground: 84, accuracy: 1.5);
+        check(policy.IsRequalifyingExpiredReference && !policy.LastRegistrationDecision.Changed,
+            "MLD registration recovery: walking after an interrupted acquisition must supply fresh evidence");
+        ObserveAt(36, 28, 36, -13, ground: 84, accuracy: 1.5);
+        var recoveredMotion = Motion(36, -13, 0) with { GroundReference = 84 };
+        check(policy.LastRegistrationDecision is { State: "EXPIRED_REFERENCE_REQUALIFIED", Changed: true } &&
+            !policy.IsRequalifyingExpiredReference &&
+            policy.TryGetRegisteredDisplayPosition(route, at.AddSeconds(28), recoveredMotion, out var current) &&
+            Math.Abs(current.ProgressMeters - 36) < .01,
+            "MLD registration recovery: coherent walking with equal precision restores display progress after ground refresh");
+        check(!policy.TryGetRegisteredReference(route, C(36), at.AddSeconds(28), recoveredMotion with { WorldFrame = 1 }, out _),
+            "MLD registration recovery: the new reference stays in the qualified tracking world");
     }
 
     private static void October30MapGeometry(Action<bool, string> check, string provider)

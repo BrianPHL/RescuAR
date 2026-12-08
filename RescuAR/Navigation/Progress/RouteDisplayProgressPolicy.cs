@@ -15,7 +15,9 @@ public sealed class RouteDisplayProgressPolicy
 {
     public const int MaximumPdrGpsAgeSeconds = 8;
     public const double MaximumPdrAdvanceMeters = 8;
+    private const string ExpiredReferencePending = "EXPIRED_REFERENCE_REQUALIFICATION_PENDING";
     private readonly TimeSpan frameRequalificationLifetime;
+    private readonly double maximumWalkingSpeed;
     private readonly bool requireInitialConfirmation;
     private RouteResult? currentRoute;
     private DateTimeOffset? observedAt;
@@ -45,12 +47,14 @@ public sealed class RouteDisplayProgressPolicy
         var configured = options ?? new NavigationStabilityOptions();
         configured.Validate();
         frameRequalificationLifetime = configured.RecoveryLifetime;
+        maximumWalkingSpeed = configured.MaximumWalkingSpeedMetersPerSecond;
         this.requireInitialConfirmation = requireInitialConfirmation;
     }
 
     public DateTimeOffset? RegistrationSupportedAt => registrationSupportedAt;
     public DateTimeOffset? PendingRegistrationAt => pendingRegistration?.At;
     public double? RegistrationAccuracyMeters => registration?.Accuracy;
+    public bool IsRequalifyingExpiredReference { get; private set; }
 
     public void Reset()
     {
@@ -61,6 +65,7 @@ public sealed class RouteDisplayProgressPolicy
         registration = pendingRegistration = null;
         registrationSupportedAt = lastRegistrationObservation = null;
         registrationConfirmations = 0;
+        IsRequalifyingExpiredReference = false;
         registrationCorrections.Reset();
         trackedDisplayProgress = null;
         lastDisplayMotion = null;
@@ -101,6 +106,16 @@ public sealed class RouteDisplayProgressPolicy
             continuity!.TryMapProgress(tracked, out double display)) trackedDisplayProgress = display;
         else { trackedDisplayProgress = null; lastDisplayMotion = null; }
         currentRoute = replacement;
+        if (IsRequalifyingExpiredReference)
+        {
+            // Transfer geographic progress, but do not transfer a transform
+            // that was already withdrawn or promote a previous recovery vote.
+            IsRequalifyingExpiredReference = false;
+            registration = null;
+            registrationSupportedAt = null;
+            lastRegistrationObservation = null;
+            ClearPendingRegistration();
+        }
         if (registration is null) aStarReplacementObservationFloor = observationTime;
         return registration.HasValue;
     }
@@ -201,11 +216,15 @@ public sealed class RouteDisplayProgressPolicy
     {
         if (!ReferenceEquals(currentRoute, route) || !TryResolveGps(route, update, out _) ||
             now < at || now - at > TimeSpan.FromSeconds(3) || acquisitionMotion is not { IsValid: true } motion)
+        {
+            InterruptExpiredReferenceRecovery();
             return LastRegistrationDecision = new("UNPAIRED_OR_UNQUALIFIED", double.NaN, false);
+        }
         if (lastRegistrationObservation.HasValue && at <= lastRegistrationObservation.Value)
             return LastRegistrationDecision;
         if (lastRegistrationObservation.HasValue && at - lastRegistrationObservation.Value < TimeSpan.FromSeconds(1))
             return LastRegistrationDecision;
+        var previousObservationAt = lastRegistrationObservation;
         lastRegistrationObservation = at;
         var next = new RegistrationObservation(update.GpsCoordinate, update.AccuracyMeters!.Value, at, motion);
         // Losing GPS support does not create a new AR world. A single later
@@ -244,6 +263,11 @@ public sealed class RouteDisplayProgressPolicy
         }
         if (!sameFrame)
         {
+            if (IsRequalifyingExpiredReference)
+            {
+                IsRequalifyingExpiredReference = false;
+                ClearPendingRegistration();
+            }
             registrationCorrections.Reset();
             trackedDisplayProgress = null;
             lastDisplayMotion = null;
@@ -279,11 +303,16 @@ public sealed class RouteDisplayProgressPolicy
             registrationCorrections.ClearEvidence();
             // Keep the same transform. A fresh consistent fix renews support,
             // rather than attaching a stationary road to the current camera.
-            pendingRegistration = null;
-            registrationConfirmations = 0;
+            ClearPendingRegistration();
+            IsRequalifyingExpiredReference = false;
             registrationSupportedAt = at;
             return LastRegistrationDecision = new("REFERENCE_SUPPORTED", innovation, false);
         }
+        bool outsideUncertainty = innovation > registration.Value.Accuracy + next.Accuracy +
+            RoutePositionObservationPolicy.MotionAllowanceMeters;
+        if (IsRequalifyingExpiredReference)
+            return ObserveExpiredReferenceRecovery(update, next, previousObservationAt, innovation, outsideUncertainty);
+
         // Similar consecutive GPS fixes are often correlated multipath, not
         // independent proof of a new world origin. Require improved precision,
         // sustained walking and a discrepancy outside the original uncertainty.
@@ -297,8 +326,7 @@ public sealed class RouteDisplayProgressPolicy
         bool improvedPrecision = next.Accuracy <= 5 && next.Accuracy <= registration!.Value.Accuracy / 2;
         bool correctionConfirmed = coherent && registrationConfirmations >= 3 &&
             at - evidence.At >= TimeSpan.FromSeconds(MaximumPdrGpsAgeSeconds) && walked >= MaximumPdrAdvanceMeters &&
-            improvedPrecision && innovation > registration.Value.Accuracy + next.Accuracy +
-                RoutePositionObservationPolicy.MotionAllowanceMeters;
+            improvedPrecision && outsideUncertainty;
         if (correctionConfirmed)
         {
             registrationCorrections.Reset();
@@ -314,6 +342,21 @@ public sealed class RouteDisplayProgressPolicy
             registrationSupportedAt = at;
             return LastRegistrationDecision = new("PRECISION_VALIDATED_BOUNDED_CORRECTION", innovation, true,
                 dx * weight, dz * weight, 3);
+        }
+
+        if (MldGuidanceBridge.IsMld(route.Algorithm) && outsideUncertainty &&
+            registrationSupportedAt is { } supportedAt && now - supportedAt > TimeSpan.FromSeconds(MaximumPdrGpsAgeSeconds) &&
+            CanRequalifyExpiredReference(update, next.Accuracy))
+        {
+            // The old transform can no longer own a draw. Even a legacy recovery
+            // lookback must wait for independent walking evidence or recovery of
+            // the original transform. This changes display registration only.
+            IsRequalifyingExpiredReference = true;
+            ClearPendingRegistration();
+            registrationCorrections.Reset();
+            trackedDisplayProgress = null;
+            lastDisplayMotion = null;
+            return ObserveExpiredReferenceRecovery(update, next, previousObservationAt, innovation, outsideUncertainty);
         }
 
         var anchor = registration.Value;
@@ -333,10 +376,71 @@ public sealed class RouteDisplayProgressPolicy
 
         // An uncertainty-overlapping fix supports retaining the old reference,
         // but cannot independently establish a different physical placement.
-        if (innovation <= registration.Value.Accuracy + next.Accuracy + RoutePositionObservationPolicy.MotionAllowanceMeters)
+        if (!outsideUncertainty)
             registrationSupportedAt = at;
         return LastRegistrationDecision = new("CORRECTION_AWAITING_EVIDENCE", innovation, false,
             EvidenceCount: registrationConfirmations);
+    }
+
+    private RegistrationDecision ObserveExpiredReferenceRecovery(RouteProgressTracker.RouteProgressUpdate update,
+        RegistrationObservation next, DateTimeOffset? previousObservationAt, double innovation, bool outsideUncertainty)
+    {
+        if (!outsideUncertainty || !CanRequalifyExpiredReference(update, next.Accuracy))
+        {
+            ClearPendingRegistration();
+            return LastRegistrationDecision = new(ExpiredReferencePending, innovation, false);
+        }
+
+        if (pendingRegistration is not { } seed || !SameFrame(seed.Motion, next.Motion) ||
+            previousObservationAt is not { } previous ||
+            next.At - previous > TimeSpan.FromSeconds(MaximumPdrGpsAgeSeconds) ||
+            next.At - seed.At > frameRequalificationLifetime ||
+            RegistrationResidual(seed, next) > RoutePositionObservationPolicy.MotionAllowanceMeters)
+        {
+            pendingRegistration = next;
+            registrationConfirmations = 1;
+            return LastRegistrationDecision = new(ExpiredReferencePending, innovation, false, EvidenceCount: 1);
+        }
+
+        registrationConfirmations++;
+        var dx = next.Motion.X - seed.Motion.X;
+        var dz = next.Motion.Z - seed.Motion.Z;
+        double elapsed = (next.At - seed.At).TotalSeconds;
+        double walked = Math.Sqrt(dx * dx + dz * dz);
+        double geographicWalk = seed.Coordinate.DistanceTo(next.Coordinate);
+        if (registrationConfirmations < 3 || elapsed < MaximumPdrGpsAgeSeconds ||
+            walked < MaximumPdrAdvanceMeters || geographicWalk < MaximumPdrAdvanceMeters ||
+            Math.Max(walked, geographicWalk) > elapsed * maximumWalkingSpeed)
+            return LastRegistrationDecision = new(ExpiredReferencePending, innovation, false,
+                EvidenceCount: registrationConfirmations);
+
+        int evidenceCount = registrationConfirmations;
+        registration = next;
+        registrationSupportedAt = next.At;
+        // Start the new window at the current observed point. The last drawn
+        // cursor may be tens of metres behind after an alignment outage.
+        trackedDisplayProgress = gpsPosition.ProgressMeters;
+        lastDisplayMotion = next.Motion;
+        ClearPendingRegistration();
+        IsRequalifyingExpiredReference = false;
+        return LastRegistrationDecision = new("EXPIRED_REFERENCE_REQUALIFIED", innovation, true,
+            EvidenceCount: evidenceCount);
+    }
+
+    private static bool CanRequalifyExpiredReference(RouteProgressTracker.RouteProgressUpdate update, double accuracy) =>
+        accuracy <= 5 && update.MatchConfidence == RouteMatchConfidence.High &&
+        RouteCorridorPolicy.CanEnterRoadFollowing(update.IsAccepted, update.IsOffRoute, update.CrossTrackErrorMeters,
+            update.CorridorRadiusMeters, update.MatchConfidence, update.AccuracyMeters);
+
+    private void ClearPendingRegistration()
+    {
+        pendingRegistration = null;
+        registrationConfirmations = 0;
+    }
+
+    public void InterruptExpiredReferenceRecovery()
+    {
+        if (IsRequalifyingExpiredReference) ClearPendingRegistration();
     }
 
     public bool TryGetRegisteredReference(RouteResult route, GeoCoordinate coordinate, DateTimeOffset now,
@@ -344,7 +448,7 @@ public sealed class RouteDisplayProgressPolicy
         TimeSpan? maximumSupportAge = null)
     {
         reference = default;
-        if (!ReferenceEquals(currentRoute, route) || registration is not { } retained ||
+        if (IsRequalifyingExpiredReference || !ReferenceEquals(currentRoute, route) || registration is not { } retained ||
             !coordinate.IsValid || !SameFrame(retained.Motion, current) || !registrationSupportedAt.HasValue ||
             now < registrationSupportedAt.Value ||
             now - registrationSupportedAt.Value > (maximumSupportAge ?? TimeSpan.FromSeconds(MaximumPdrGpsAgeSeconds))) return false;

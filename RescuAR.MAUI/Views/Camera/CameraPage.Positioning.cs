@@ -181,16 +181,35 @@ public partial class CameraPage
             if (acceptedGpsPosition is null || !ReferenceEquals(acceptedGpsPosition.Route, route) ||
                 reading.ObservationTime > acceptedGpsPosition.Reading.ObservationTime)
                 acceptedGpsPosition = new(route, reading, update);
-            if (arPositionObservationHeld) return;
+            if (arPositionObservationHeld)
+            {
+                _routeDisplayProgressPolicy.InterruptExpiredReferenceRecovery();
+                return;
+            }
             if (verifiedPosition is { } previous && ReferenceEquals(previous.Route, route) &&
                 reading.ObservationTime <= previous.At) return;
             // Both providers can collect registration evidence before heading
             // trust completes. Publication still requires all shared gates.
-            if (GetAcquisitionMotion(reading, requireTrustedHeading: false) is not { } motion) return;
+            if (GetAcquisitionMotion(reading, requireTrustedHeading: false) is not { } motion)
+            {
+                _routeDisplayProgressPolicy.InterruptExpiredReferenceRecovery();
+                return;
+            }
             _routeDisplayProgressPolicy.ObserveGps(route, update, reading.ObservationTime);
             var registrationEvaluatedAt = NavigationClock.UtcNow;
+            bool wasRequalifying = _routeDisplayProgressPolicy.IsRequalifyingExpiredReference;
             var registration = _routeDisplayProgressPolicy.ObserveRegistration(route, update, reading.ObservationTime,
                 registrationEvaluatedAt, motion);
+            if (!wasRequalifying && _routeDisplayProgressPolicy.IsRequalifyingExpiredReference)
+            {
+                const string reason = "Expired AR registration needs fresh walking evidence";
+                MldGuidanceBridge.Suppress(reason);
+                ARCameraSpatialController.SetRouteRenderingEnabled(false, reason);
+                ARRouteBridge.Clear();
+                lastRegisteredPublication = null;
+                approachRoutePreviewPublished = false;
+                _verifiedRouteWindowHoldPolicy.Reset();
+            }
             LogReplayRegistration(route, update, reading, motion, registration, registrationEvaluatedAt);
             LogDetailedDebug(ProgressLogTag,
                 $"NAV_REGISTRATION_DECISION sample={reading.ObservationTime.ToUnixTimeMilliseconds()}; " +
