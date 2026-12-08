@@ -235,6 +235,14 @@ public partial class CameraPage
         lock (routeProgressFusionSync) cue = roadApproachCue;
         var destination = NavigationDestinationBridge.Current;
         var frame = ARCameraPoseBridge.CurrentFrame;
+        bool onSharedRoad = cue is { ReturningToRoute: false, Owner.Role: "MAPPED_TARGET" } &&
+            lastAStarWalkingLine is { Available: false, Kind: WalkingLineKind.SharedRoad } line &&
+            line.Trip == activeDestinationVersion;
+        if (onSharedRoad)
+        {
+            ARRoadApproachBridge.Clear("route has no mapped walking line");
+            return false;
+        }
         if (cue is null || !pageIsVisible || safeZoneConfirmed || emergencyAdvisoryVisible ||
             dynamicRerouteInProgress || routeHazardBlocksGuidance || !HasCurrentRouteHeading() || _arCoreService.IsSessionPaused ||
             currentCameraModuleView != CameraModuleViewMode.ArCamera ||

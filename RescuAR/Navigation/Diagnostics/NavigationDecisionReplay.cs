@@ -158,7 +158,10 @@ public static class NavigationDecisionReplay
                             state.Registration.Reset(); state.Fusion.Reset(); state.ProgressMotion.Reset();
                             state.Position.Reset(); state.Stability.Reset();
                         }
-                        Add(new { geometry = id, route.Algorithm, route.TotalDistanceMeters, points = route.Points.Count });
+                        double? aStarUnmappedDestinationGapMeters = route.Provenance.RequestedCoordinates is { Count: >= 2 } requested
+                            ? AStarDestinationAccessPolicy.GetUnmappedGapMeters(route, requested[^1]) : null;
+                        Add(new { geometry = id, route.Algorithm, route.TotalDistanceMeters, points = route.Points.Count,
+                            aStarUnmappedDestinationGapMeters });
                         break;
                     }
                     case "route.replacement":
@@ -288,11 +291,15 @@ public static class NavigationDecisionReplay
                             tracked.IsContinuousWith(oldMotion)
                             ? Math.Sqrt(Math.Pow(tracked.X - oldMotion.X, 2) + Math.Pow(tracked.Z - oldMotion.Z, 2)) : null;
                         state.PreviousReading = reading; state.PreviousMotion = motion;
+                        bool aStarUnmappedAccessNotice = route.Provenance.RequestedCoordinates is { Count: >= 2 } requested &&
+                            AStarDestinationAccessPolicy.ShouldShow(route, requested[^1], fused.RemainingMeters,
+                                reading.Coordinate, reading.AccuracyMeters, reading.ObservationTimeUtc, now,
+                                observation.IsHeld || !stability.Reliable || state.Fusion.IsRouteIdentitySuspended);
                         Add(new { reading.Provider, reading.AccuracyMeters, reading.Latitude, reading.Longitude,
                             reading.ObservationTimeUtc, ageMilliseconds = (now - reading.ObservationTimeUtc).TotalMilliseconds,
                             gpsDisplacementMeters = gpsDisplacement, trackedDisplacementMeters = trackedDisplacement,
                             observation, stability, matched, fusion, computedProgressMeters = fused.CommittedProgressMeters,
-                            recordedProgressMeters = recordedProgress, differs });
+                            recordedProgressMeters = recordedProgress, differs, aStarUnmappedAccessNotice });
                         break;
                     }
                     case "navigation.pdr":

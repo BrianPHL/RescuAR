@@ -1,5 +1,6 @@
 using RescuAR.AR;
 using RescuAR.Navigation.Data;
+using RescuAR.Navigation.Guidance;
 using RescuAR.Navigation.Models;
 using RescuAR.Navigation.Progress;
 using RescuAR.Navigation.Projection;
@@ -103,6 +104,7 @@ internal static class AStarRouteDisplayChecks
                 !AStarRouteDisplayPolicy.TryGetDisplayPosition(mld, new(), DateTimeOffset.UtcNow, null, out _),
                 "MLD lock: A* display policy cannot alter MLD's window or position path");
             await CheckWalkingLineAsync(check);
+            await CheckDestinationAccessAsync(check);
         }
         finally
         {
@@ -110,6 +112,44 @@ internal static class AStarRouteDisplayChecks
             if (accepting) ARRenderGenerationBridge.Activate(previous);
             else ARRenderGenerationBridge.Invalidate();
         }
+    }
+
+    private static async Task CheckDestinationAccessAsync(Action<bool, string> check)
+    {
+        var graph = new RoadGraphBuilder().Build(new[] { new GeoJsonRoadFeature
+        {
+            OsmId = "shared-road-near-destination",
+            Highway = "residential",
+            Coordinates = [C(0), C(100)]
+        } });
+        var destination = C(100, 22);
+        var route = (await new AStarRoutingService(graph).FindRouteAsync(C(0), destination))!;
+        var now = DateTimeOffset.UnixEpoch;
+        var reading = C(100, 1.5);
+        check(route.Points.Count == 2 &&
+            AStarDestinationAccessPolicy.GetUnmappedGapMeters(route, destination) is double gap && Math.Abs(gap - 22) < .01 &&
+            route.Points[^1].Coordinate.DistanceTo(C(100)) < .01 &&
+            AStarRouteDisplayPolicy.GetWalkableWindowMeters(route, 0, 7.5) == 0,
+            "A* destination access: a 22m gap on a shared road never gains a connector or floor ribbon");
+        check(AStarDestinationAccessPolicy.ShouldShow(route, destination, .17, reading, 1.5, now, now, false) &&
+            !UserArrivalConfirmationPolicy.CanOffer(reading, destination, 1.5, now, now),
+            "A* destination access: a route endpoint presents missing access while preserving actual arrival eligibility");
+        check(AStarDestinationAccessPolicy.ShouldShow(route, destination, 0, C(100, 12), 2, now, now, false) &&
+            !AStarDestinationAccessPolicy.ShouldShow(route, destination, 0, C(81), 1.5, now, now, false),
+            "A* destination access: the notice stays useful while looking for an entrance and clears after walking away");
+        check(!AStarDestinationAccessPolicy.ShouldShow(route, destination, 7, reading, 1.5, now, now, false) &&
+            !AStarDestinationAccessPolicy.ShouldShow(route, destination, 0, reading, 1.5, now, now.AddSeconds(6), false) &&
+            !AStarDestinationAccessPolicy.ShouldShow(route, destination, 0, reading, 1.5, now, now, true),
+            "A* destination access: a distant route, stale fix or held position cannot claim the endpoint is nearby");
+        var mld = new RouteResult(route.Points, route.TotalDistanceMeters, "MLD", new RouteProvenance("MLD"));
+        check(AStarDestinationAccessPolicy.GetUnmappedGapMeters(route, C(100, 2)) is null &&
+            AStarDestinationAccessPolicy.GetUnmappedGapMeters(mld, destination) is null,
+            "A* destination access: a close snap and an MLD route do not enter the A* access fallback");
+
+        var recovery = new NavigationRecoveryPolicy().Evaluate(1, NavigationBlockers.WalkingLine, 0);
+        check(recovery.RecommendMap && recovery.DominantBlocker == NavigationBlockers.WalkingLine &&
+            recovery.Message.Contains("Mapped walking line unavailable", StringComparison.Ordinal),
+            "A* walking line: a shared-road block identifies missing map geometry immediately");
     }
 
     private static async Task CheckWalkingLineAsync(Action<bool, string> check)

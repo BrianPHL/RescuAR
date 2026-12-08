@@ -48,7 +48,9 @@ public partial class CameraPage
         if (!headingTrusted) blockers |= NavigationBlockers.Heading;
         if (!frame.Anchor.IsAvailable) blockers |= NavigationBlockers.Ground;
         if (positionObservationHeld || arPositionObservationHeld || _gpsPdrFusionPolicy.IsRouteIdentitySuspended) blockers |= NavigationBlockers.Position;
-        if (!window.IsAvailable || _routeDisplayProgressPolicy.RegistrationSupportedAt is null)
+        if (lastAStarWalkingLine is { Available: false } line && line.Trip == activeDestinationVersion)
+            blockers |= NavigationBlockers.WalkingLine;
+        else if (!window.IsAvailable || _routeDisplayProgressPolicy.RegistrationSupportedAt is null)
             blockers |= NavigationBlockers.Registration;
         if (!confidence.AllowsRouteGeometry && blockers == NavigationBlockers.None) blockers |= NavigationBlockers.Geometry;
         var heading = _headingAlignmentService.LastResult;

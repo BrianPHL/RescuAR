@@ -527,6 +527,8 @@ public partial class CameraPage
             return;
         }
 
+        if (TryShowAStarDestinationAccess(route)) return;
+
         var progress = _routeProgressTracker.Current;
         bool held = !HasCurrentGuidancePosition(progress, NavigationClock.UtcNow);
         var guidance = route is null ? PedestrianTurnGuidanceService.TurnGuidanceSnapshot.Unavailable

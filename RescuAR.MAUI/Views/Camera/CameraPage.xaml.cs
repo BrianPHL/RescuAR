@@ -2091,6 +2091,13 @@ namespace RescuAR.App.Views.Camera
                 return;
             }
 
+            if (TryShowAStarDestinationAccess(acceptedRoute))
+            {
+                PresentArTrackingStatusBanner(null);
+                ClearPresentedTurnGuidance();
+                return;
+            }
+
             PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance = default;
             double horizon = double.NaN;
             bool hasPresentedTurn = presented is { RouteVisible: true, HasNavigableGeometry: true } visible &&
