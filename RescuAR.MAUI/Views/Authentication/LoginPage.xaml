@@ -215,145 +215,197 @@
               IsVisible="{Binding IsResetPasswordModalVisible}"
               ZIndex="100"
               Padding="20">
-            <Border BackgroundColor="#FFFFFF"
-                    Stroke="#DFEAE7"
-                    StrokeThickness="1"
-                    Padding="20"
-                    VerticalOptions="Center"
-                    HorizontalOptions="Fill"
-                    MaximumWidthRequest="400">
-                <Border.StrokeShape>
-                    <RoundRectangle CornerRadius="20" />
-                </Border.StrokeShape>
-                <Border.Shadow>
-                    <Shadow Brush="#17363D" Offset="0,8" Radius="20" Opacity="0.20" />
-                </Border.Shadow>
+            <ScrollView VerticalOptions="Center" VerticalScrollBarVisibility="Never">
+                <Border BackgroundColor="#FFFFFF"
+                        Stroke="#DFEAE7"
+                        StrokeThickness="1"
+                        Padding="20"
+                        VerticalOptions="Center"
+                        HorizontalOptions="Fill"
+                        MaximumWidthRequest="400">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="20" />
+                    </Border.StrokeShape>
+                    <Border.Shadow>
+                        <Shadow Brush="#17363D" Offset="0,8" Radius="20" Opacity="0.20" />
+                    </Border.Shadow>
 
-                <VerticalStackLayout Spacing="16">
-                    <!-- Modal Header -->
-                    <Grid ColumnDefinitions="*,Auto">
-                        <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
-                            <Border BackgroundColor="#E5F3F0" StrokeThickness="0" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="12" />
-                                </Border.StrokeShape>
-                                <Path Data="{StaticResource LockIcon}"
-                                      Fill="#00848E" Aspect="Uniform" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
+                    <VerticalStackLayout Spacing="14">
+                        <!-- Modal Header -->
+                        <Grid ColumnDefinitions="*,Auto">
+                            <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                                <Border BackgroundColor="#E5F3F0" StrokeThickness="0" WidthRequest="36" HeightRequest="36" VerticalOptions="Center">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="12" />
+                                    </Border.StrokeShape>
+                                    <Path Data="{StaticResource LockIcon}"
+                                          Fill="#00848E" Aspect="Uniform" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
+                                </Border>
+                                <Label Text="Reset password" FontSize="18" FontFamily="OpenSansSemibold" TextColor="#17363D" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+
+                            <Border Grid.Column="1" BackgroundColor="#F4F8F7" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 15" WidthRequest="30" HeightRequest="30" VerticalOptions="Center">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding CloseResetPasswordModalCommand}" />
+                                </Border.GestureRecognizers>
+                                <Label Text="✕" TextColor="#5D7377" FontSize="13" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
-                            <Label Text="Reset password" FontSize="18" FontFamily="OpenSansSemibold" TextColor="#17363D" VerticalOptions="Center" />
-                        </HorizontalStackLayout>
+                        </Grid>
 
-                        <Border Grid.Column="1" BackgroundColor="#F4F8F7" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 15" WidthRequest="30" HeightRequest="30" VerticalOptions="Center">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding CloseResetPasswordModalCommand}" />
-                            </Border.GestureRecognizers>
-                            <Label Text="✕" TextColor="#5D7377" FontSize="13" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Center" />
+                        <!-- Error Alert -->
+                        <Border BackgroundColor="#FEECEE" Stroke="#F5C2C7" StrokeThickness="1" Padding="12,8" IsVisible="{Binding HasResetError}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="12" />
+                            </Border.StrokeShape>
+                            <Label Text="{Binding ResetErrorMessage}" TextColor="#A32830" FontSize="12" LineBreakMode="WordWrap" />
                         </Border>
-                    </Grid>
 
-                    <!-- Error Alert -->
-                    <Border BackgroundColor="#FEECEE" Stroke="#F5C2C7" StrokeThickness="1" Padding="12,8" IsVisible="{Binding HasResetError}">
-                        <Border.StrokeShape>
-                            <RoundRectangle CornerRadius="12" />
-                        </Border.StrokeShape>
-                        <Label Text="{Binding ResetErrorMessage}" TextColor="#A32830" FontSize="12" LineBreakMode="WordWrap" />
-                    </Border>
+                        <!-- Status Banner -->
+                        <Border BackgroundColor="#E1F2E9" Stroke="#CBE5DD" StrokeThickness="1" Padding="12,8" IsVisible="{Binding HasResetStatus}">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="12" />
+                            </Border.StrokeShape>
+                            <Label Text="{Binding ResetStatusMessage}" TextColor="#17683F" FontSize="12" LineBreakMode="WordWrap" />
+                        </Border>
 
-                    <!-- STEP 1: Enter Email to Send Recovery Code -->
-                    <VerticalStackLayout Spacing="12" IsVisible="{Binding IsResetEmailStep}">
-                        <Label Text="Enter the email linked to your account to receive a 6-digit recovery code." FontSize="14" TextColor="#5D7377" LineBreakMode="WordWrap" />
+                        <!-- STEP 1: Enter Email to Send Recovery Code -->
+                        <VerticalStackLayout Spacing="12" IsVisible="{Binding IsResetEmailStep}">
+                            <Label Text="Enter the registered email linked to your RescuAR account to receive a 6-digit recovery code." FontSize="13.5" TextColor="#5D7377" LineBreakMode="WordWrap" />
 
-                        <VerticalStackLayout Spacing="6">
-                            <Label Text="Email address" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
-                            <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#F8FBFA" HeightRequest="48" Padding="14,0">
-                                <auth:AuthenticationEntry Text="{Binding ResetEmail}" Placeholder="brian@example.com" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" Keyboard="Email" VerticalOptions="Center" />
-                            </Border>
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="Email address" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                                <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#F8FBFA" HeightRequest="48" Padding="14,0">
+                                    <auth:AuthenticationEntry Text="{Binding ResetEmail}" Placeholder="brian@example.com" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" Keyboard="Email" VerticalOptions="Center" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <Grid Margin="0,4,0,0">
+                                <Button Text="Send recovery code"
+                                        Command="{Binding SendResetOtpCommand}"
+                                        BackgroundColor="#00747D"
+                                        TextColor="#FFFFFF"
+                                        FontFamily="OpenSansSemibold"
+                                        FontSize="15"
+                                        CornerRadius="16"
+                                        HeightRequest="50"
+                                        IsVisible="{Binding IsResetNotLoading}" />
+                                <ActivityIndicator IsRunning="{Binding IsResetLoading}" Color="#00747D" HeightRequest="50" HorizontalOptions="Center" IsVisible="{Binding IsResetLoading}" />
+                            </Grid>
+
+                            <Button Text="Back to sign in"
+                                    Command="{Binding CloseResetPasswordModalCommand}"
+                                    BackgroundColor="#FFFFFF"
+                                    TextColor="#00747D"
+                                    BorderColor="#DFEAE7"
+                                    BorderWidth="1"
+                                    FontFamily="OpenSansSemibold"
+                                    FontSize="15"
+                                    CornerRadius="16"
+                                    HeightRequest="48" />
                         </VerticalStackLayout>
 
-                        <Grid Margin="0,4,0,0">
-                            <Button Text="Send recovery code"
-                                    Command="{Binding SendResetOtpCommand}"
+                        <!-- STEP 2: Enter 6-digit Recovery Code & New Password -->
+                        <VerticalStackLayout Spacing="11" IsVisible="{Binding IsResetCodeStep}">
+                            <HorizontalStackLayout Spacing="6">
+                                <HorizontalStackLayout.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding BackToResetEmailStepCommand}" />
+                                </HorizontalStackLayout.GestureRecognizers>
+                                <Path Data="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" Fill="#00747D" Aspect="Uniform" WidthRequest="15" HeightRequest="15" VerticalOptions="Center" />
+                                <Label Text="Change email address" TextColor="#00747D" FontSize="12.5" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="6-digit recovery code" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                                <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#F8FBFA" HeightRequest="48" Padding="14,0">
+                                    <auth:AuthenticationEntry Text="{Binding ResetOtpCode}" Placeholder="e.g. 123456" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="16" FontAttributes="Bold" Keyboard="Numeric" MaxLength="6" VerticalOptions="Center" />
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="New password" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                                <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#F8FBFA" HeightRequest="48" Padding="14,0">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <auth:AuthenticationEntry Grid.Column="0" Text="{Binding ResetNewPassword}" IsPassword="{Binding IsResetNewPasswordHidden}" Placeholder="Min. 10 characters" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                                        <ContentView Grid.Column="1" WidthRequest="28" HeightRequest="28" VerticalOptions="Center">
+                                            <ContentView.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding ToggleResetNewPasswordVisibilityCommand}" />
+                                            </ContentView.GestureRecognizers>
+                                            <Path Data="M12 4.5C7 4.5 2.73 7.61 1 11.5 2.73 15.39 7 18.5 12 18.5 17 18.5 21.27 15.39 23 11.5 21.27 7.61 17 4.5 12 4.5zm0 11.5c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"
+                                                  Fill="#5D7377" Aspect="Uniform" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </ContentView>
+                                    </Grid>
+                                </Border>
+                                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="3" ColumnSpacing="8" Margin="4,2,0,0">
+                                    <Label Grid.Row="0" Grid.Column="0" Text="✓ 10+ characters" FontSize="11.5" TextColor="{Binding ResetHasMinLength, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#17683F:#5D7377', FallbackValue='#5D7377'}" />
+                                    <Label Grid.Row="0" Grid.Column="1" Text="✓ Uppercase letter" FontSize="11.5" TextColor="{Binding ResetHasUpperCase, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#17683F:#5D7377', FallbackValue='#5D7377'}" />
+                                    <Label Grid.Row="1" Grid.Column="0" Text="✓ Number" FontSize="11.5" TextColor="{Binding ResetHasDigit, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#17683F:#5D7377', FallbackValue='#5D7377'}" />
+                                    <Label Grid.Row="1" Grid.Column="1" Text="✓ Symbol (!@#$%^&amp;*())" FontSize="11.5" TextColor="{Binding ResetHasSpecialChar, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='#17683F:#5D7377', FallbackValue='#5D7377'}" />
+                                </Grid>
+                            </VerticalStackLayout>
+
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Confirm new password" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
+                                <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#F8FBFA" HeightRequest="48" Padding="14,0">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <auth:AuthenticationEntry Grid.Column="0" Text="{Binding ResetConfirmPassword}" IsPassword="{Binding IsResetConfirmPasswordHidden}" Placeholder="Re-type new password" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
+                                        <ContentView Grid.Column="1" WidthRequest="28" HeightRequest="28" VerticalOptions="Center">
+                                            <ContentView.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding ToggleResetConfirmPasswordVisibilityCommand}" />
+                                            </ContentView.GestureRecognizers>
+                                            <Path Data="M12 4.5C7 4.5 2.73 7.61 1 11.5 2.73 15.39 7 18.5 12 18.5 17 18.5 21.27 15.39 23 11.5 21.27 7.61 17 4.5 12 4.5zm0 11.5c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"
+                                                  Fill="#5D7377" Aspect="Uniform" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </ContentView>
+                                    </Grid>
+                                </Border>
+                            </VerticalStackLayout>
+
+                            <Grid Margin="0,4,0,0">
+                                <Button Text="Reset &amp; update password"
+                                        Command="{Binding ConfirmResetPasswordCommand}"
+                                        BackgroundColor="#00747D"
+                                        TextColor="#FFFFFF"
+                                        FontFamily="OpenSansSemibold"
+                                        FontSize="15"
+                                        CornerRadius="16"
+                                        HeightRequest="50"
+                                        IsVisible="{Binding IsResetNotLoading}" />
+                                <ActivityIndicator IsRunning="{Binding IsResetLoading}" Color="#00747D" HeightRequest="50" HorizontalOptions="Center" IsVisible="{Binding IsResetLoading}" />
+                            </Grid>
+
+                            <Button Text="{Binding ResendResetButtonText}"
+                                    Command="{Binding ResendResetOtpCommand}"
+                                    IsEnabled="{Binding CanResendResetCode}"
+                                    BackgroundColor="#FFFFFF"
+                                    TextColor="#00747D"
+                                    BorderColor="#DFEAE7"
+                                    BorderWidth="1"
+                                    FontFamily="OpenSansSemibold"
+                                    FontSize="13.5"
+                                    CornerRadius="14"
+                                    HeightRequest="46" />
+                        </VerticalStackLayout>
+
+                        <!-- SUCCESS STATE -->
+                        <VerticalStackLayout Spacing="14" IsVisible="{Binding IsResetSuccess}" HorizontalOptions="Fill">
+                            <Border BackgroundColor="#E5F3F0" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" HeightRequest="110">
+                                <Border BackgroundColor="#E1F2E9" StrokeThickness="0" WidthRequest="52" HeightRequest="52" StrokeShape="RoundRectangle 26" HorizontalOptions="Center" VerticalOptions="Center">
+                                    <Path Data="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" Fill="#17683F" Aspect="Uniform" WidthRequest="24" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                </Border>
+                            </Border>
+                            <Label Text="Password updated" FontSize="20" FontFamily="OpenSansSemibold" TextColor="#17363D" HorizontalOptions="Center" />
+                            <Label Text="Your password has been reset. You can now sign in with your new credentials." FontSize="14" TextColor="#5D7377" HorizontalTextAlignment="Center" />
+                            <Button Text="Back to sign in"
+                                    Command="{Binding CloseResetPasswordModalCommand}"
                                     BackgroundColor="#00747D"
                                     TextColor="#FFFFFF"
                                     FontFamily="OpenSansSemibold"
                                     FontSize="15"
                                     CornerRadius="16"
-                                    HeightRequest="50"
-                                    IsVisible="{Binding IsResetNotLoading}" />
-                            <ActivityIndicator IsRunning="{Binding IsResetLoading}" Color="#00747D" HeightRequest="50" HorizontalOptions="Center" IsVisible="{Binding IsResetLoading}" />
-                        </Grid>
-
-                        <Button Text="Back to sign in"
-                                Command="{Binding CloseResetPasswordModalCommand}"
-                                BackgroundColor="#FFFFFF"
-                                TextColor="#00747D"
-                                BorderColor="#DFEAE7"
-                                BorderWidth="1"
-                                FontFamily="OpenSansSemibold"
-                                FontSize="15"
-                                CornerRadius="16"
-                                HeightRequest="48" />
-                    </VerticalStackLayout>
-
-                    <!-- STEP 2: Enter 6-digit Recovery Code & New Password -->
-                    <VerticalStackLayout Spacing="12" IsVisible="{Binding IsResetCodeStep}">
-                        <Label Text="Check your inbox for your recovery code and enter your new password below." FontSize="13" TextColor="#5D7377" LineBreakMode="WordWrap" />
-
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="6-digit recovery code" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
-                            <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#F8FBFA" HeightRequest="48" Padding="14,0">
-                                <auth:AuthenticationEntry Text="{Binding ResetOtpCode}" Placeholder="e.g. 123456" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="16" FontAttributes="Bold" Keyboard="Numeric" MaxLength="6" VerticalOptions="Center" />
-                            </Border>
+                                    HeightRequest="50" />
                         </VerticalStackLayout>
-
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="New password" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
-                            <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#F8FBFA" HeightRequest="48" Padding="14,0">
-                                <auth:AuthenticationEntry Text="{Binding ResetNewPassword}" IsPassword="True" Placeholder="Min. 10 characters" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="Confirm new password" FontSize="13" FontFamily="OpenSansSemibold" TextColor="#17363D" />
-                            <Border StrokeThickness="1" Stroke="#DFEAE7" StrokeShape="RoundRectangle 12" BackgroundColor="#F8FBFA" HeightRequest="48" Padding="14,0">
-                                <auth:AuthenticationEntry Text="{Binding ResetConfirmPassword}" IsPassword="True" Placeholder="Re-type new password" TextColor="#17363D" PlaceholderColor="#5D7377" FontSize="14" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
-
-                        <Grid Margin="0,4,0,0">
-                            <Button Text="Reset &amp; update password"
-                                    Command="{Binding ConfirmResetPasswordCommand}"
-                                    BackgroundColor="#00747D"
-                                    TextColor="#FFFFFF"
-                                    FontFamily="OpenSansSemibold"
-                                    FontSize="15"
-                                    CornerRadius="16"
-                                    HeightRequest="50"
-                                    IsVisible="{Binding IsResetNotLoading}" />
-                            <ActivityIndicator IsRunning="{Binding IsResetLoading}" Color="#00747D" HeightRequest="50" HorizontalOptions="Center" IsVisible="{Binding IsResetLoading}" />
-                        </Grid>
                     </VerticalStackLayout>
-
-                    <!-- SUCCESS STATE -->
-                    <VerticalStackLayout Spacing="14" IsVisible="{Binding IsResetSuccess}" HorizontalOptions="Fill">
-                        <Border BackgroundColor="#E5F3F0" Stroke="#DFEAE7" StrokeThickness="1" StrokeShape="RoundRectangle 16" HeightRequest="110">
-                            <Border BackgroundColor="#E1F2E9" StrokeThickness="0" WidthRequest="52" HeightRequest="52" StrokeShape="RoundRectangle 26" HorizontalOptions="Center" VerticalOptions="Center">
-                                <Path Data="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" Fill="#17683F" Aspect="Uniform" WidthRequest="24" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center"/>
-                            </Border>
-                        </Border>
-                        <Label Text="Password updated" FontSize="20" FontFamily="OpenSansSemibold" TextColor="#17363D" HorizontalOptions="Center" />
-                        <Label Text="Your password has been reset. You can now sign in with your new credentials." FontSize="14" TextColor="#5D7377" HorizontalTextAlignment="Center" />
-                        <Button Text="Back to sign in"
-                                Command="{Binding CloseResetPasswordModalCommand}"
-                                BackgroundColor="#00747D"
-                                TextColor="#FFFFFF"
-                                FontFamily="OpenSansSemibold"
-                                FontSize="15"
-                                CornerRadius="16"
-                                HeightRequest="50" />
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
-            </Border>
+                </Border>
+            </ScrollView>
         </Grid>
     </Grid>
 

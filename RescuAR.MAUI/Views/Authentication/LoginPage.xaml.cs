@@ -12,7 +12,13 @@ public partial class LoginPage : ContentPage
 
     protected override void OnDisappearing()
     {
-        if (BindingContext is LoginViewModel model) model.CancelPasswordReset();
+        // Only cancel recovery if the user actually navigated to another page (not when
+        // switching to Gmail to copy the 6-digit recovery code).
+        if (BindingContext is LoginViewModel model &&
+            (!model.IsResetPasswordModalVisible || model.ResetStep != 2))
+        {
+            model.CancelPasswordReset();
+        }
         base.OnDisappearing();
     }
 

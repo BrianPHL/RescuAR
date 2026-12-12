@@ -29,9 +29,10 @@ internal sealed class PasswordRecoveryFlow(IPasswordRecoveryFactory factory) : I
         client = temporary;
         try
         {
-            await temporary.SendCodeAsync(address.Trim());
+            string normalized = address.Trim().ToLowerInvariant();
+            await temporary.SendCodeAsync(normalized);
             RequireCurrent(current, temporary);
-            email = address.Trim();
+            email = normalized;
         }
         catch
         {
