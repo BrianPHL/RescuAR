@@ -7,55 +7,138 @@
     x:DataType="vm:AreaStatusOverviewViewModel">
 
     <Border StrokeShape="RoundRectangle 16"
-            Stroke="#DFEAE7"
+            Stroke="{Binding BorderColor}"
             StrokeThickness="1"
             BackgroundColor="{Binding BackgroundColor}"
-            Padding="18">
+            Padding="14,12">
 
         <Border.GestureRecognizers>
             <TapGestureRecognizer NumberOfTapsRequired="2" Command="{Binding CycleRiskLevelCommand}" />
         </Border.GestureRecognizers>
 
-        <VerticalStackLayout Spacing="12">
-            <VerticalStackLayout Spacing="4">
-                <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
-                    <Ellipse WidthRequest="8" HeightRequest="8" Fill="{Binding TextColor}" VerticalOptions="Center" />
-                    <Label Text="{Binding RiskTitle}" TextColor="{Binding TextColor}" FontSize="13" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
+        <VerticalStackLayout Spacing="9">
+            <!-- Top Row: Compact Status Pill Badge + Updated Timestamp -->
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" VerticalOptions="Center">
+                <Border Grid.Column="0"
+                        BackgroundColor="{Binding BadgeBackgroundColor}"
+                        Stroke="{Binding BorderColor}"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 10"
+                        Padding="9,4"
+                        HorizontalOptions="Start"
+                        VerticalOptions="Center">
+                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                        <Border WidthRequest="7"
+                                HeightRequest="7"
+                                StrokeShape="RoundRectangle 4"
+                                StrokeThickness="0"
+                                BackgroundColor="{Binding BadgeDotColor}"
+                                VerticalOptions="Center" />
+                        <Label Text="{Binding RiskTitle}"
+                               TextColor="{Binding BadgeTextColor}"
+                               FontSize="11"
+                               FontFamily="OpenSansSemibold"
+                               VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
 
-                <Label Text="{Binding AdvisoriesText}"
-                       TextColor="{Binding TextColor}"
-                       FontSize="16"
-                       FontFamily="OpenSansSemibold"
-                       LineBreakMode="WordWrap" />
-            </VerticalStackLayout>
-
-            <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="6" ColumnSpacing="8">
-                <Label Grid.Row="0" Grid.Column="0" Text="Nearest safe zone" TextColor="{Binding LabelColor}" FontSize="13" VerticalOptions="Center" />
-                <HorizontalStackLayout Grid.Row="0" Grid.Column="1" HorizontalOptions="End" Spacing="4" VerticalOptions="Center">
-                    <HorizontalStackLayout.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding NavigateToEvacuationCenterCommand}" />
-                    </HorizontalStackLayout.GestureRecognizers>
-                    <Label Text="{Binding NearestCenterName}" TextColor="{Binding LinkColor}" FontSize="13" FontFamily="OpenSansSemibold" />
-                    <Label Text="{Binding NearestCenterDistance, StringFormat='({0})'}" TextColor="{Binding LinkColor}" FontSize="13" />
-                    <Label Text="›" TextColor="{Binding LinkColor}" FontSize="15" FontAttributes="Bold" />
-                </HorizontalStackLayout>
-
-                <Label Grid.Row="1" Grid.Column="0" Text="Recommended action" TextColor="{Binding LabelColor}" FontSize="13" VerticalOptions="Center" />
-                <Label Grid.Row="1" Grid.Column="1" Text="{Binding RecommendedAction}" TextColor="{Binding TextColor}" FontSize="13" FontFamily="OpenSansSemibold" HorizontalOptions="End" HorizontalTextAlignment="End" LineBreakMode="WordWrap" VerticalOptions="Center" />
-
-                <Label Grid.Row="2" Grid.Column="0" Text="Updated" TextColor="{Binding LabelColor}" FontSize="13" VerticalOptions="Center" />
-                <Label Grid.Row="2" Grid.Column="1" Text="{Binding UpdatedText}" TextColor="{Binding LabelColor}" FontSize="12" HorizontalOptions="End" VerticalOptions="Center" />
+                <Label Grid.Column="1"
+                       Text="{Binding UpdatedText}"
+                       TextColor="{Binding LabelColor}"
+                       FontSize="11"
+                       HorizontalOptions="End"
+                       HorizontalTextAlignment="End"
+                       LineBreakMode="TailTruncation"
+                       VerticalOptions="Center" />
             </Grid>
 
-            <BoxView HeightRequest="1" Color="#DFEAE7" />
+            <!-- Active Advisories Headline -->
+            <Label Text="{Binding AdvisoriesText}"
+                   TextColor="{Binding TextColor}"
+                   FontSize="13.5"
+                   FontFamily="OpenSansSemibold"
+                   LineHeight="1.22"
+                   LineBreakMode="WordWrap" />
 
-            <HorizontalStackLayout Spacing="4" VerticalOptions="End">
-                <HorizontalStackLayout.GestureRecognizers>
+            <!-- Nearest Evacuation Center Row (Never clips distance or chevron) -->
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
+                <Label Grid.Column="0"
+                       Text="Nearest Evacuation Center"
+                       TextColor="{Binding LabelColor}"
+                       FontSize="11.5"
+                       VerticalOptions="Center" />
+
+                <Grid Grid.Column="1"
+                      ColumnDefinitions="*,Auto,Auto"
+                      ColumnSpacing="3"
+                      HorizontalOptions="Fill"
+                      VerticalOptions="Center">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding NavigateToEvacuationCenterCommand}" />
+                    </Grid.GestureRecognizers>
+                    <Label Grid.Column="0"
+                           Text="{Binding NearestCenterName}"
+                           TextColor="{Binding LinkColor}"
+                           FontSize="12"
+                           FontFamily="OpenSansSemibold"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1"
+                           HorizontalTextAlignment="End"
+                           VerticalOptions="Center" />
+                    <Label Grid.Column="1"
+                           Text="{Binding NearestCenterDistance, StringFormat='({0})'}"
+                           TextColor="{Binding LinkColor}"
+                           FontSize="12"
+                           FontFamily="OpenSansSemibold"
+                           VerticalOptions="Center" />
+                    <Label Grid.Column="2"
+                           Text="›"
+                           TextColor="{Binding LinkColor}"
+                           FontSize="14"
+                           FontAttributes="Bold"
+                           VerticalOptions="Center" />
+                </Grid>
+            </Grid>
+
+            <!-- Recommended Action (Full-width compact wrap so it never towers vertically) -->
+            <Border BackgroundColor="#99FFFFFF"
+                    Stroke="{Binding DividerColor}"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 10"
+                    Padding="10,8">
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Recommended Action"
+                           TextColor="{Binding LabelColor}"
+                           FontSize="11"
+                           FontFamily="OpenSansSemibold" />
+                    <Label Text="{Binding RecommendedAction}"
+                           TextColor="{Binding TextColor}"
+                           FontSize="12"
+                           LineHeight="1.24"
+                           LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
+            </Border>
+
+            <BoxView HeightRequest="1" Color="{Binding DividerColor}" />
+
+            <!-- Footer Link: View emergency summary -->
+            <Grid ColumnDefinitions="*,Auto" Padding="0,1,0,0">
+                <Grid.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding ViewEmergencySummaryCommand}" />
-                </HorizontalStackLayout.GestureRecognizers>
-                <Label Text="Open area summary ›" TextColor="{Binding LinkColor}" FontFamily="OpenSansSemibold" FontSize="13" />
-            </HorizontalStackLayout>
+                </Grid.GestureRecognizers>
+                <Label Grid.Column="0"
+                       Text="View emergency summary"
+                       TextColor="{Binding LinkColor}"
+                       FontFamily="OpenSansSemibold"
+                       FontSize="12.5"
+                       VerticalOptions="Center" />
+                <Label Grid.Column="1"
+                       Text="›"
+                       TextColor="{Binding LinkColor}"
+                       FontSize="16"
+                       FontAttributes="Bold"
+                       VerticalOptions="Center" />
+            </Grid>
         </VerticalStackLayout>
     </Border>
 </ContentView>
