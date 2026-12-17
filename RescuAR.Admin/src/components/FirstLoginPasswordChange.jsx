@@ -1,10 +1,33 @@
 import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, KeyRound, LockKeyhole } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, KeyRound, LockKeyhole } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import { supabase } from '../supabaseClient';
 import './FirstLoginPasswordChange.css';
 
 const passwordHint = 'Use 12–128 characters with uppercase and lowercase letters, a number, and a symbol such as ! or @.';
+
+function PasswordField({ id, name, label, visible, onToggle, busy, invalid }) {
+  const temporary = name === 'temporaryPassword';
+  const description = name === 'confirmation' ? 'password confirmation' : label.toLowerCase();
+  const action = `${visible ? 'Hide' : 'Show'} ${description}`;
+  return <>
+    <label htmlFor={id}>{label}</label>
+    <div className="auth-input-shell">
+      <input id={id} name={name} type={visible ? 'text' : 'password'}
+        autoComplete={temporary ? 'current-password' : 'new-password'}
+        spellCheck={false} autoCapitalize="none" autoCorrect="off"
+        required minLength={temporary ? undefined : 12} maxLength={128}
+        readOnly={busy} aria-invalid={invalid} aria-describedby="first-login-feedback"
+        style={{ paddingRight: 48, minWidth: 0 }} />
+      <button type="button" className="auth-password-toggle"
+        style={{ right: 2, width: 42, height: 42, borderRadius: 6 }}
+        aria-label={action} title={action} aria-controls={id}
+        disabled={busy} onClick={() => onToggle(name)}>
+        {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+      </button>
+    </div>
+  </>;
+}
 
 // Read the form itself so password managers that fill inputs without firing
 // a change event can still submit. Keep only feedback in component state.
@@ -47,6 +70,16 @@ export default function FirstLoginPasswordChange({ email, onComplete, onSignOut,
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState({ text: passwordHint });
   const [message, setMessage] = useState('');
+  const [visible, setVisible] = useState({});
+
+  const toggleVisibility = (name) => {
+    setVisible((previous) => ({ ...previous, [name]: !previous[name] }));
+  };
+
+  const handleSignOut = () => {
+    setVisible({});
+    onSignOut?.();
+  };
 
   const handleInput = (event) => {
     const form = event.currentTarget;
@@ -65,6 +98,7 @@ export default function FirstLoginPasswordChange({ email, onComplete, onSignOut,
   const submit = async (event) => {
     event.preventDefault();
     if (busy) return;
+    setVisible({});
     const form = event.currentTarget;
     const problem = checkForm(form);
     setMessage('');
@@ -104,15 +138,12 @@ export default function FirstLoginPasswordChange({ email, onComplete, onSignOut,
       <h1>Set your administrator password</h1>
       <p>You're signed in as <strong>{email}</strong>. Replace the temporary password before accessing RescuAR Admin.</p>
       <form onSubmit={submit} onInput={handleInput} noValidate method="post" className="rbac-first-login-form">
-        <label htmlFor="first-admin-temp-password">Temporary password</label>
-        <input id="first-admin-temp-password" name="temporaryPassword" type="password" autoComplete="current-password"
-          required maxLength={128} readOnly={busy} aria-invalid={feedback.field === 'temporaryPassword'} aria-describedby="first-login-feedback" />
-        <label htmlFor="first-admin-new-password">New password</label>
-        <input id="first-admin-new-password" name="newPassword" type="password" autoComplete="new-password"
-          required minLength={12} maxLength={128} readOnly={busy} aria-invalid={feedback.field === 'newPassword'} aria-describedby="first-login-feedback" />
-        <label htmlFor="first-admin-confirm-password">Confirm new password</label>
-        <input id="first-admin-confirm-password" name="confirmation" type="password" autoComplete="new-password"
-          required minLength={12} maxLength={128} readOnly={busy} aria-invalid={feedback.field === 'confirmation'} aria-describedby="first-login-feedback" />
+        <PasswordField id="first-admin-temp-password" name="temporaryPassword" label="Temporary password"
+          visible={visible.temporaryPassword} onToggle={toggleVisibility} busy={busy} invalid={feedback.field === 'temporaryPassword'} />
+        <PasswordField id="first-admin-new-password" name="newPassword" label="New password"
+          visible={visible.newPassword} onToggle={toggleVisibility} busy={busy} invalid={feedback.field === 'newPassword'} />
+        <PasswordField id="first-admin-confirm-password" name="confirmation" label="Confirm new password"
+          visible={visible.confirmation} onToggle={toggleVisibility} busy={busy} invalid={feedback.field === 'confirmation'} />
         <p id="first-login-feedback" className={feedback.field ? 'rbac-first-login-error' : 'rbac-first-login-hint'} role="status" aria-atomic="true">
           {feedback.field ? <AlertCircle size={16} aria-hidden="true" /> :
             feedback.ready ? <CheckCircle2 size={16} aria-hidden="true" /> : <KeyRound size={15} aria-hidden="true" />}
@@ -121,7 +152,7 @@ export default function FirstLoginPasswordChange({ email, onComplete, onSignOut,
         {message && <p className="rbac-first-login-error" role="alert"><AlertCircle size={16}/>{message}</p>}
         <button className="rbac-first-login-submit" type="submit" disabled={busy}>{busy ? 'Updating password…' : <><CheckCircle2 size={17}/> Save Password & Continue</>}</button>
       </form>
-      <button className="rbac-first-login-signout" type="button" onClick={onSignOut} disabled={busy}>Sign out instead</button>
+      <button className="rbac-first-login-signout" type="button" onClick={handleSignOut} disabled={busy}>Sign out instead</button>
       {signOutError && <p className="rbac-first-login-error" role="alert">{signOutError}</p>}
     </section>
   </main>;
