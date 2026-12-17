@@ -75,12 +75,13 @@ public static class ARFrameCoherencePolicy
 
     public static ARDepthOcclusionBridge.DepthReadLease?
         AcquireDepthForSpatialFrame(
-            ARCameraPoseBridge.SpatialSnapshot frame)
+            ARCameraPoseBridge.SpatialSnapshot frame, long afterDepthFrameTimestamp = 0)
     {
         var lease = frame.IsTracking
-            ? ARDepthOcclusionBridge.Acquire() : null;
+            ? ARDepthOcclusionBridge.Acquire(afterDepthFrameTimestamp) : null;
         if (lease is null)
         {
+            if (afterDepthFrameTimestamp > 0) return null;
             Interlocked.Increment(ref rejectedDepthPosePairs);
             LogStatisticsIfDue("Depth or pose unavailable");
             return null;

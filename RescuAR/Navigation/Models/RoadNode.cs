@@ -12,6 +12,8 @@ public sealed class RoadNode
 
     public GeoCoordinate Coordinate { get; }
 
+    internal ulong SourceOsmId { get; init; }
+
     public List<RoadEdge> Edges { get; } =
         new();
 

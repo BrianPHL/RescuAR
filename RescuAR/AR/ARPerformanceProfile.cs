@@ -125,7 +125,7 @@ public static class ARPerformanceProfile
                 if (visible.RootEnabled && visible.Session == session && visible.MeasuredAt >= startedAtMs &&
                     now - visible.MeasuredAt is >= 0 and <= 1_000 &&
                     visible.Placement.IsAvailable &&
-                    (visible.RibbonBounds.Segments > 0 || visible.ArrowBounds.Segments > 0))
+                    visible.MarkBounds.Segments > 0)
                 {
                     routeOverlayRecorded = true;
                     AddTiming(Metric.FirstRouteOverlay, startedAt, presentedAt);

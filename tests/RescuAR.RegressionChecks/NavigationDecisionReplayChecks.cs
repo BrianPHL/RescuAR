@@ -279,7 +279,7 @@ internal static class NavigationDecisionReplayChecks
 
     private static void ProviderDisplacement(Action<bool, string> check)
     {
-        var route = Road("AStar", (0, 0), (100, 0));
+        var route = Road("MLD", (0, 0), (100, 0));
         var lines = Start();
         AddRoute(lines, route, "START");
         var tracker = new RouteProgressTracker();
@@ -293,10 +293,15 @@ internal static class NavigationDecisionReplayChecks
             Add(lines, "navigation.observation", new { trip = 1, geometry = route.GeometryFingerprint,
                 reading = Reading(coordinate, i == 0 ? 5 : 15, i == 0 ? "gps" : "network", At.AddSeconds(i * 2)),
                 before, fused = recorded, evaluatedAtUtc = At.AddSeconds(i * 2),
+                walkingLineAvailableAtProgress = i == 1 ? true : (bool?)null,
                 motion = new RouteBacktrackingPolicy.TrackedMotion(i, 0, 0, 1, 1, 1, 0) });
         }
         var report = NavigationDecisionReplay.Run(lines);
-        var last = Result(report.Events.Last(e => e.Kind == "navigation.observation"));
+        var fixes = report.Events.Where(e => e.Kind == "navigation.observation").Select(Result).ToArray();
+        var last = fixes[^1];
+        check(!fixes[0].GetProperty("walkingLineAvailableAtProgress").GetBoolean() &&
+            last.GetProperty("walkingLineAvailableAtProgress").GetBoolean(),
+            "decision replay: current MLD evidence can arrive after the captured route geometry");
         check(report.Issues.Count == 0 && last.GetProperty("provider").GetString() == "network" &&
             Math.Abs(last.GetProperty("gpsDisplacementMeters").GetDouble() - 20) < .001 &&
             Math.Abs(last.GetProperty("trackedDisplacementMeters").GetDouble() - 1) < .001,

@@ -34,8 +34,6 @@ public sealed partial class ArCoreService
             forceOn = intent?.GetBooleanExtra("rescuar.arcore.force_depth_on", false) == true;
             forceOff = intent?.GetBooleanExtra(ForceDepthOffIntentExtra, false) == true;
             diagnosticRetest = forceOn;
-            ARCameraSpatialController.SetRouteDepthOcclusionEnabled(
-                !forceOff && intent?.GetBooleanExtra("rescuar.arcore.route_depth_occlusion", false) == true);
         }
         catch (Exception exception)
         {

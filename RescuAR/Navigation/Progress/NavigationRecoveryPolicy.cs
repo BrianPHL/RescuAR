@@ -8,7 +8,7 @@ public enum NavigationBlockers
 {
     None = 0, Route = 1, Tracking = 2, Gps = 4, Heading = 8,
     Ground = 16, Registration = 32, Geometry = 64, Position = 128, CameraPresentation = 256,
-    WalkingLine = 512
+    WalkingLine = 512, WalkingLinePending = 1024
 }
 
 /// <summary>Reports recovery without authorizing geometry, changing location,
@@ -78,6 +78,7 @@ public sealed class NavigationRecoveryPolicy
             NavigationBlockers.Heading => "Direction not confirmed — hold the phone upright and steady",
             NavigationBlockers.Position => "Position disagrees with tracking — waiting for it to settle",
             NavigationBlockers.Ground => "Ground placement not ready — keep the street in view",
+            NavigationBlockers.WalkingLinePending => "Checking mapped pedestrian paths",
             NavigationBlockers.Registration => "Checking route alignment",
             _ => "Route display is recovering"
         };
@@ -96,6 +97,7 @@ public sealed class NavigationRecoveryPolicy
         blockers.HasFlag(NavigationBlockers.Gps) ? NavigationBlockers.Gps :
         blockers.HasFlag(NavigationBlockers.Heading) ? NavigationBlockers.Heading :
         blockers.HasFlag(NavigationBlockers.Position) ? NavigationBlockers.Position :
+        blockers.HasFlag(NavigationBlockers.WalkingLinePending) ? NavigationBlockers.WalkingLinePending :
         blockers.HasFlag(NavigationBlockers.WalkingLine) ? NavigationBlockers.WalkingLine :
         blockers.HasFlag(NavigationBlockers.Ground) ? NavigationBlockers.Ground :
         blockers.HasFlag(NavigationBlockers.Registration) ? NavigationBlockers.Registration :

@@ -6,7 +6,7 @@ using RescuAR.Navigation.Projection;
 
 namespace RescuAR.AR;
 
-/// <summary>Independent floor arrow, never part of the mapped route bridge.</summary>
+/// <summary>Independent approach direction for the on-screen locator.</summary>
 public static class ARRoadApproachBridge
 {
     public const long MaximumAgeMilliseconds = 2500;

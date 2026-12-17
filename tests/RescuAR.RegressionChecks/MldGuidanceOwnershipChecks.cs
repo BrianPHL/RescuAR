@@ -2,6 +2,7 @@ using System.Net;
 using System.Numerics;
 using System.Text.Json;
 using RescuAR.AR;
+using RescuAR.Navigation.Data;
 using RescuAR.Navigation.Models;
 using RescuAR.Navigation.Progress;
 using RescuAR.Navigation.Routing;
@@ -14,6 +15,7 @@ internal static class MldGuidanceOwnershipChecks
 
     public static async Task RunAsync(Action<bool, string> check)
     {
+        await VersionsAndDirectedWalkingEvidenceAsync(check);
         string json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "MldCBenitezResponse.json"));
         using var document = JsonDocument.Parse(json);
         var source = document.RootElement.GetProperty("routes")[0].GetProperty("geometry")
@@ -219,6 +221,128 @@ internal static class MldGuidanceOwnershipChecks
             ARCameraSpatialController.SetRouteRenderingEnabled(false, "MLD fixture finished");
             if (accepting) ARRenderGenerationBridge.Activate(previous); else ARRenderGenerationBridge.Invalidate();
         }
+    }
+
+    private static async Task VersionsAndDirectedWalkingEvidenceAsync(Action<bool, string> check)
+    {
+        const string version = "central-test";
+        var a = new GeoCoordinate(14.6, 121);
+        var b = new GeoCoordinate(14.6, 121.0001);
+        var c = new GeoCoordinate(14.6001, 121.0001);
+        var start = new GeoCoordinate(14.6, 121.00002);
+        var end = new GeoCoordinate(14.60008, 121.0001);
+        var footway = new GeoJsonRoadFeature
+        {
+            OsmId = "walk",
+            Highway = "footway",
+            Coordinates = [a, b],
+            OsmNodeIds = ["1001", "1002"],
+            Tags = new Dictionary<string, string> { ["oneway:foot"] = "yes" }
+        };
+        var crossing = new GeoJsonRoadFeature
+        {
+            OsmId = "crossing",
+            Highway = "footway",
+            Coordinates = [b, c],
+            OsmNodeIds = ["1002", "1003"],
+            Tags = new Dictionary<string, string> { ["footway"] = "crossing", ["crossing:markings"] = "yes" }
+        };
+        var builder = new RoadGraphBuilder(new PedestrianRoadFilter());
+        var evidence = new MldWalkingLineEvidence(version, builder.Build([footway, crossing], []));
+        using var route = JsonDocument.Parse("""{"legs":[{"annotation":{"nodes":[1001,1002,1003]}}]}""");
+        using var missingEdge = JsonDocument.Parse("""{"legs":[{"annotation":{"nodes":[1001,1004,1003]}}]}""");
+        using var reversed = JsonDocument.Parse("""{"legs":[{"annotation":{"nodes":[1002,1001]}}]}""");
+        using var incorrectCount = JsonDocument.Parse("""{"legs":[{"annotation":{"nodes":[1001,1002]}}]}""");
+        using var split = JsonDocument.Parse("""{"legs":[{"annotation":{"nodes":[1001,1002]}},{"annotation":{"nodes":[1001,1002]}}]}""");
+        var matched = evidence.Match(version, route.RootElement, [start, b, end]);
+        check(matched is not null && matched[1]?.WalkingLine == WalkingLineKind.MappedWalkway &&
+            matched[2]?.WalkingLine == WalkingLineKind.MarkedCrossing,
+            "MLD: paired source identity and routed node IDs admit the clipped pedestrian edges and crossing");
+        check(evidence.Match("old", route.RootElement, [start, b, end]) is null &&
+            evidence.Match(null, route.RootElement, [start, b, end]) is null &&
+            evidence.Match(version, incorrectCount.RootElement, [start, b, end]) is null &&
+            evidence.Match(version, missingEdge.RootElement, [start, b, end])?.All(item => item is null) == true,
+            "MLD: unverified dataset and absent or mismatched edge evidence supply no floor geometry");
+        check(evidence.Match(version, reversed.RootElement, [b, start])?[1] is null &&
+            evidence.Match(version, route.RootElement, [start, a, end])?[1] is null,
+            "MLD: prohibited edge direction and a displaced geometry vertex cannot borrow source evidence");
+        var splitMatch = evidence.Match(version, split.RootElement,
+            [start, new GeoCoordinate(14.6, 121.00006), b]);
+        check(splitMatch?[1]?.WayId == "walk" && splitMatch?[2]?.WayId == "walk",
+            "MLD: a bypass waypoint in the middle of the same directed edge preserves both clipped spans");
+
+        var duplicateWay = new GeoJsonRoadFeature
+        {
+            OsmId = "parallel",
+            Highway = "residential",
+            Coordinates = [a, b],
+            OsmNodeIds = ["1001", "1002"]
+        };
+        var ambiguous = new MldWalkingLineEvidence(version, builder.Build([footway, crossing, duplicateWay], []));
+        check(ambiguous.Match(version, route.RootElement, [start, b, end])?[1] is null,
+            "MLD: ways sharing a directed node pair do not grant a sidewalk cue");
+
+        // Model a cold graph while the route is already in use. The HTTP
+        // document is disposed before the deferred graph lookup can complete.
+        var graphReady = new TaskCompletionSource<MldWalkingLineEvidence?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var index = new Lazy<Task<MldWalkingLineEvidence?>>(() => graphReady.Task);
+        double splitDistance = start.DistanceTo(b);
+        double total = splitDistance + b.DistanceTo(end);
+        RoutePoint[] acceptedPoints = [new(start, 0), new(b, splitDistance), new(end, total)];
+        RouteResult accepted;
+        RouteResult mismatched;
+        RouteResult unavailable;
+        using (var response = JsonDocument.Parse("""{"legs":[{"annotation":{"nodes":[1001,1002,1002,1003]}}]}"""))
+        {
+            accepted = new(acceptedPoints, total, "MLD")
+            {
+                DeferredWalkingLineEvidence = MldWalkingLineEvidence.DeferMatch(version, response.RootElement,
+                    [start, b, b, end], acceptedPoints.Length, index)
+            };
+            mismatched = new(acceptedPoints, total, "MLD")
+            {
+                DeferredWalkingLineEvidence = MldWalkingLineEvidence.DeferMatch("central-other", response.RootElement,
+                    [start, b, b, end], acceptedPoints.Length, index)
+            };
+            var failedIndex = new Lazy<Task<MldWalkingLineEvidence?>>(() =>
+                Task.FromException<MldWalkingLineEvidence?>(new InvalidOperationException()));
+            unavailable = new(acceptedPoints, total, "MLD")
+            {
+                DeferredWalkingLineEvidence = MldWalkingLineEvidence.DeferMatch(version, response.RootElement,
+                    [start, b, b, end], acceptedPoints.Length, failedIndex)
+            };
+        }
+        string fingerprint = accepted.GeometryFingerprint;
+        check(accepted.HasPendingWalkingLineEvidence && !index.IsValueCreated &&
+            RouteWalkingLinePolicy.GetWalkableWindowMeters(accepted, 0, total) == 0,
+            "MLD: the accepted cold route exposes geographic geometry immediately and reserves ground cues");
+        using var cancellation = new CancellationTokenSource();
+        Task<bool> abandonedWait = accepted.WaitForWalkingLineEvidenceAsync(cancellation.Token);
+        Task<bool> activeWait = accepted.WaitForWalkingLineEvidenceAsync();
+        cancellation.Cancel();
+        try
+        {
+            await abandonedWait;
+            check(false, "MLD: a retired wait must be cancelled");
+        }
+        catch (OperationCanceledException)
+        {
+            check(accepted.HasPendingWalkingLineEvidence && !activeWait.IsCompleted,
+                "MLD: cancelling a retired wait does not cancel the evidence for the active route");
+        }
+        graphReady.SetResult(evidence);
+        check(await activeWait && !accepted.HasPendingWalkingLineEvidence &&
+            ReferenceEquals(accepted.Points, acceptedPoints) && accepted.GeometryFingerprint == fingerprint &&
+            RouteWalkingLinePolicy.GetWalkingLineKind(accepted, 0) == WalkingLineKind.MappedWalkway &&
+            RouteWalkingLinePolicy.GetWalkingLineKind(accepted, splitDistance) == WalkingLineKind.MarkedCrossing &&
+            RouteWalkingLinePolicy.GetWalkableWindowMeters(accepted, 0, total) == total,
+            "MLD: delayed evidence upgrades the same route and preserves attribution across duplicate coordinates");
+        check(!await mismatched.WaitForWalkingLineEvidenceAsync() && !mismatched.HasPendingWalkingLineEvidence &&
+            RouteWalkingLinePolicy.GetWalkableWindowMeters(mismatched, 0, total) == 0,
+            "MLD: delayed evidence with a different dataset remains unqualified");
+        check(!await unavailable.WaitForWalkingLineEvidenceAsync() && !unavailable.HasPendingWalkingLineEvidence &&
+            RouteWalkingLinePolicy.GetWalkableWindowMeters(unavailable, 0, total) == 0,
+            "MLD: an unavailable local index leaves geographic routing usable and ground cues unqualified");
     }
 
     private static ARCameraPoseBridge.SpatialSnapshot Frame(long ground, float x, float z, float anchorX,

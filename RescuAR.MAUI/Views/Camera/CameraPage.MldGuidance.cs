@@ -9,6 +9,39 @@ namespace RescuAR.App.Views.Camera;
 
 public partial class CameraPage
 {
+    private RouteResult? watchedMldWalkingLineRoute;
+
+    private void WatchMldWalkingLineEvidence(RouteResult route, long trip)
+    {
+        if (!route.HasPendingWalkingLineEvidence) return;
+        if (Dispatcher.IsDispatchRequired)
+        {
+            Dispatcher.Dispatch(() => WatchMldWalkingLineEvidence(route, trip));
+            return;
+        }
+        if (ReferenceEquals(watchedMldWalkingLineRoute, route) || !pageIsVisible ||
+            cameraMapWindowStopped || currentCameraModuleView != CameraModuleViewMode.ArCamera ||
+            !ReferenceEquals(activeRoute, route) || activeDestinationVersion != trip)
+            return;
+
+        watchedMldWalkingLineRoute = route;
+        _ = RefreshWhenMldWalkingLineIsReadyAsync(route, trip);
+    }
+
+    private async Task RefreshWhenMldWalkingLineIsReadyAsync(RouteResult route, long trip)
+    {
+        await route.WaitForWalkingLineEvidenceAsync(CancellationToken.None);
+        Dispatcher.Dispatch(() =>
+        {
+            if (ReferenceEquals(watchedMldWalkingLineRoute, route)) watchedMldWalkingLineRoute = null;
+            if (pageIsVisible && !cameraMapWindowStopped && !safeZoneConfirmed &&
+                currentCameraModuleView == CameraModuleViewMode.ArCamera &&
+                activeDestinationVersion == trip && NavigationDestinationBridge.Current.Version == trip &&
+                ReferenceEquals(activeRoute, route))
+                RefreshArTrackingStatusBanner();
+        });
+    }
+
     private ARGuidanceConfidencePolicy.GuidanceConfidenceSnapshot ResolveMldPresentation(
         ARGuidanceConfidencePolicy.GuidanceConfidenceSnapshot confidence, ARRouteBridge.RouteSnapshot window,
         ARCameraPoseBridge.SpatialSnapshot frame)
@@ -65,32 +98,28 @@ public partial class CameraPage
         lock (routeProgressFusionSync)
         {
             var accepted = acceptedGpsPosition;
-            if (!ReferenceEquals(activeRoute, route) || safeZoneConfirmed || dynamicRerouteInProgress ||
+            if (accepted is null || !ReferenceEquals(accepted.Route, route) ||
+                !ReferenceEquals(activeRoute, route) || safeZoneConfirmed || dynamicRerouteInProgress ||
                 positionObservationHeld || arPositionObservationHeld || _gpsPdrFusionPolicy.IsRouteIdentitySuspended ||
                 !HasCurrentRouteHeading() || latestRouteStartupReading is not { } reading ||
-                (accepted is null || !ReferenceEquals(accepted.Route, route) ||
-                    accepted.Reading.ObservationTime != reading.ObservationTime || latestGpsTimestampForRouting != reading.ObservationTime) ||
-                    (lastGpsConfidence < GpsPdrFusionPolicy.GpsConfidence.Medium || lastGpsReliabilityWeight < .35))
+                accepted.Reading.ObservationTime != reading.ObservationTime || latestGpsTimestampForRouting != reading.ObservationTime ||
+                lastGpsConfidence < GpsPdrFusionPolicy.GpsConfidence.Medium || lastGpsReliabilityWeight < .35)
                 return;
-            if (accepted is not null)
+            if (verifiedPosition?.Motion is { } old && GetTrackedRouteMotion() is { } current &&
+                (!old.IsContinuousWith(current) ||
+                 Math.Abs(Math.IEEERemainder(old.YawDegrees - current.YawDegrees, 360)) >= .001))
             {
-                if (verifiedPosition?.Motion is { } old && GetTrackedRouteMotion() is { } current &&
-                    (!old.IsContinuousWith(current) ||
-                     Math.Abs(Math.IEEERemainder(old.YawDegrees - current.YawDegrees, 360)) >= .001))
-                {
-                    _routeDisplayProgressPolicy.Reset();
-                    LogReplayPolicyReset("ready route changed tracking frame or heading", registration: true);
-                    verifiedPosition = null;
-                    lastRegisteredPublication = null;
-                }
-                ObserveVerifiedGpsPosition(route, accepted.Update, accepted.Reading);
-                if (verifiedPosition is not { } verified || verified.At != accepted.Reading.ObservationTime) return;
+                _routeDisplayProgressPolicy.Reset();
+                LogReplayPolicyReset("ready route changed tracking frame or heading", registration: true);
+                verifiedPosition = null;
+                lastRegisteredPublication = null;
             }
-            // Observe-only matching cannot add a second progress/arrival/entry
-            // sample. Existing acquisition pairing, age, precision, registration,
-            // access, tracking and hazard gates still own publication eligibility.
-            var match = _routeProgressTracker.Update(reading.Coordinate, reading.AccuracyMeters,
-                reading.QualifiedCourseDegrees, reading.SpeedMetersPerSecond, observeOnly: true);
+            ObserveVerifiedGpsPosition(route, accepted.Update, accepted.Reading);
+            if (verifiedPosition is not { } verified || verified.At != accepted.Reading.ObservationTime) return;
+
+            // Reuse the qualified GPS match. Placement still uses the live
+            // registered pose, and this refresh cannot add a progress sample.
+            var match = accepted.Update;
             long previousWindow = ARRouteBridge.Current.Version;
             bool published = arRouteVisualMode == ArRouteVisualMode.RoadFollowingLong
                 ? TryPublishMovingRouteWindow(route, match, reason)

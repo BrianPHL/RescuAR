@@ -37,6 +37,8 @@ public static class NavigationDataBootstrap
 
     public static NavigationRuntimeValidationResult? LastResult { get; private set; }
     public static string DatasetId { get; private set; } = "uninitialized";
+    internal static bool HasCentralDataset { get; } = typeof(NavigationDataBootstrap).Assembly
+        .GetManifestResourceInfo(GeoJsonResourcePrefix + "routing-manifest.json") is not null;
 
     /// <summary>Primary data first, then every named regional dataset.</summary>
     public static string[] GetGeoJsonResourceNames(string kind)

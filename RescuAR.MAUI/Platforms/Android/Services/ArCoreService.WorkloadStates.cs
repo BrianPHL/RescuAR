@@ -18,8 +18,7 @@ public sealed partial class ArCoreService
         var flood = ARFloodDepthBridge.Current;
         var route = ARRouteBridge.Current;
         bool routeOcclusionRequired = ARRouteRenderer.DepthOcclusionRequested &&
-            powerThermalDecision.RouteDepthAllowed && route.IsAvailable &&
-            ARRouteVisualPolicy.HasNearbyRoute(route.Points);
+            powerThermalDecision.RouteDepthAllowed && route.IsAvailable;
         var demand = new WorkloadDemandSnapshot(planeFindingEnabled,
             depthModeEnabled, depthExperimentMode, groundDepthRequested,
             flood.IsAvailable, routeOcclusionRequired);

@@ -208,7 +208,10 @@ public sealed class RoadGraphBuilder
         RoadNode node =
             new(
                 nextNodeId++,
-                coordinate);
+                coordinate)
+            {
+                SourceOsmId = ulong.TryParse(sourceNodeId, out ulong id) ? id : 0
+            };
 
         byCoordinate.Add(
             key,

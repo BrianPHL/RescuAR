@@ -8,6 +8,9 @@ param(
     [Parameter(Mandatory = $true, ParameterSetName = "Status")]
     [switch]$Status,
 
+    [Parameter(Mandatory = $true, ParameterSetName = "Verify")]
+    [switch]$Verify,
+
     [string]$OutputDirectory = ".\Logs",
 
     # Hard upper target for each collected Logcat file on the phone.
@@ -369,9 +372,21 @@ function Test-FieldLogMarkerLine {
     return ($Line -cmatch $pattern)
 }
 
+function Get-FieldLogRecord {
+    param([string]$Line)
+
+    if ($Line -cmatch '^(?<Time>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+)\s+\d+\s+\d+\s+[VDIWEF]\s+(?<Tag>[^:\s]+)\s*:') {
+        return @{ Time = $Matches.Time; Tag = $Matches.Tag }
+    }
+}
+
+function Get-FieldLogNavigationTags {
+    return 'AStar|HybridRouting|MLD|Routing|ARRoute|NavProgress|RouteProgress|NavigationQuality|Replay|Reroute|SafeZone|GPS'
+}
+
 function Get-FieldLogMarkerCommand {
     param(
-        [ValidatePattern('^RESCUAR_FIELDLOG_(VERIFY|COMPLETE)_\d{8}_\d{6}$')][string]$Marker,
+        [ValidatePattern('^RESCUAR_FIELDLOG_(?:(?:VERIFY|COMPLETE)_\d{8}_\d{6}|CHECK_\d{8}_\d{6}_[0-9a-f]{32})$')][string]$Marker,
         [string]$MinimumPriority
     )
 
@@ -414,7 +429,8 @@ function Confirm-FieldLogMarker {
                 -Command "grep -h -F '$Marker' $searchPaths 2>/dev/null"
             foreach ($line in ($lines -split "`n")) {
                 if (Test-FieldLogMarkerLine -Line $line -Marker $Marker) {
-                    return (Test-RemotePidAlive -Serial $Serial -PidText $PidText)
+                    return ((Test-RemotePidAlive -Serial $Serial -PidText $PidText) -and
+                        (Test-RemoteLogcatIdentity -Serial $Serial -PidText $PidText))
                 }
             }
         }
@@ -422,6 +438,19 @@ function Confirm-FieldLogMarker {
         if ((Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
     } while ((Get-Date) -lt $deadline)
     return $false
+}
+
+function Test-FieldLogNavigationOnDevice {
+    param([string]$Serial, [string]$BaseLogPath)
+
+    # Have the phone report only whether there is an actual navigation record.
+    # Reading message text here would expose positions during a health check.
+    $tags = Get-FieldLogNavigationTags
+    $pattern = '^[0-9-]+ [0-9:.]+[[:space:]]+[0-9]+[[:space:]]+[0-9]+[[:space:]]+[VDIWEF]' +
+        "[[:space:]]+RescuAR-($tags)[[:space:]]*:"
+    $result = Invoke-AdbShellResult -Serial $Serial -Command (
+        "grep -q -E '$pattern' '$BaseLogPath' '$BaseLogPath'.* 2>/dev/null")
+    return $result.ExitCode -eq 0
 }
 
 function Get-FieldLogDiagnostics {
@@ -464,21 +493,20 @@ function Get-FieldCaptureQuality {
     $navigationEvents = 0L
     $firstTime = $null
     $lastTime = $null
+    $navigationTags = '^RescuAR-(?:' + (Get-FieldLogNavigationTags) + ')$'
     foreach ($path in $Paths) {
         foreach ($line in [IO.File]::ReadLines($path)) {
-            if ($line -match '\s[VDIWEF]\s+RescuAR-FieldLog\s*:') {
+            $record = Get-FieldLogRecord -Line $line
+            if ($null -eq $record) { continue }
+            if ($record.Tag -ceq 'RescuAR-FieldLog') {
                 if (Test-FieldLogMarkerLine -Line $line -Marker $startMarker) { $startFound = $true }
                 if (Test-FieldLogMarkerLine -Line $line -Marker $endMarker) { $endFound = $true }
             }
-            if ($line -match '^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+)') {
-                $timestamp = $Matches[1]
-                if ($null -eq $firstTime -or $timestamp -lt $firstTime) { $firstTime = $timestamp }
-                if ($null -eq $lastTime -or $timestamp -gt $lastTime) { $lastTime = $timestamp }
-            }
-            if ($line -match '\s[VDIWEF]\s+RescuAR-(?!FieldLog\b)[^:]+:') { $appEvents++ }
-            if ($line -match '\s[VDIWEF]\s+RescuAR-(?:AStar|HybridRouting|MLD|Routing|RouteProgress|SafeZone|GPS)\s*:') {
-                $navigationEvents++
-            }
+            $timestamp = $record.Time
+            if ($null -eq $firstTime -or $timestamp -lt $firstTime) { $firstTime = $timestamp }
+            if ($null -eq $lastTime -or $timestamp -gt $lastTime) { $lastTime = $timestamp }
+            if ($record.Tag -clike 'RescuAR-*' -and $record.Tag -cne 'RescuAR-FieldLog') { $appEvents++ }
+            if ($record.Tag -cmatch $navigationTags) { $navigationEvents++ }
         }
     }
     return [PSCustomObject]@{
@@ -494,6 +522,31 @@ function Get-FieldCaptureQuality {
         CaptureComplete = ($LoggerAliveBeforeStop -and $CompletionVerified -and $startFound -and $endFound)
         HasNavigationEvidence = ($navigationEvents -gt 0)
     }
+}
+
+function Export-FieldLogRingRecovery {
+    param([string]$Serial, [string]$CaptureStart, [string]$Directory)
+
+    # Ring buffers can wrap. Preserve what remains in a separate file so it
+    # cannot accidentally close a gap in the primary session or duplicate replay.
+    if ($CaptureStart -notmatch '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$') { return $null }
+    $recoveryLog = Join-Path $Directory 'logcat-ring-recovery.txt'
+    $writer = [IO.StreamWriter]::new($recoveryLog, $false, [Text.UTF8Encoding]::new($false))
+    try {
+        $ErrorActionPreference = 'Continue'
+        & adb -s $Serial logcat -d -b main -b system -v threadtime -v year '*:V' 2>$null |
+            ForEach-Object {
+                $record = Get-FieldLogRecord -Line $_
+                if ($null -ne $record -and [string]::CompareOrdinal($record.Time, $CaptureStart) -ge 0 -and
+                    ($record.Tag -clike 'RescuAR-*' -or $record.Tag -in @('Choreographer', 'OpenGLRenderer'))) {
+                    $writer.WriteLine($_)
+                }
+            }
+        $exitCode = $LASTEXITCODE
+    }
+    finally { $writer.Dispose() }
+    if ($exitCode -ne 0) { Write-Warning "The Android ring-buffer recovery was interrupted (ADB exit $exitCode)." }
+    return $recoveryLog
 }
 
 function Read-RemoteFile {
@@ -671,7 +724,8 @@ function Get-CaptureStatus {
     return [PSCustomObject]@{
         Session = $session
         LogcatPid = $pidText
-        LogcatAlive = (Test-RemotePidAlive -Serial $Serial -PidText $pidText)
+        LogcatAlive = ((Test-RemotePidAlive -Serial $Serial -PidText $pidText) -and
+            (Test-RemoteLogcatIdentity -Serial $Serial -PidText $pidText))
         StatusText = $statusText
         Bytes = $bytes
         Files = $files
@@ -715,15 +769,16 @@ function Test-NativeLogcatRotationSupport {
 
 $serial = Get-DeviceSerial
 
-if ($Status) {
+if ($Status -or $Verify) {
     Write-Host ""
-    Write-Host "=== RescuAR Field Log: STATUS ==="
+    Write-Host "=== RescuAR Field Log: $(if ($Verify) { 'VERIFY' } else { 'STATUS' }) ==="
     Write-Host "Device: $serial"
 
     $capture = Get-CaptureStatus -Serial $serial
 
     if (-not $capture.Session) {
         Write-Host "No active field-log session is registered on the phone."
+        if ($Verify) { exit 2 }
         exit 0
     }
 
@@ -737,7 +792,26 @@ if ($Status) {
 
     if (-not $capture.LogcatAlive) {
         Write-Warning "The on-device Logcat process is not running. Existing files can still be collected with -Collect."
+        $exitDetails = Read-RemoteFile -Serial $serial -Path "$RemoteRoot/$($capture.Session)/logger-exit.txt"
+        if ($exitDetails) { Write-Host $exitDetails }
         exit 2
+    }
+
+    if ($Verify) {
+        $sessionDir = "$RemoteRoot/$($capture.Session)"
+        $meta = Read-RemoteFile -Serial $serial -Path "$sessionDir/session.txt"
+        if ($meta -notmatch '(?m)^MinimumPriority=([VDIWEF])\s*$') {
+            throw "The capture minimum priority is unavailable. Collect this session before starting another."
+        }
+        $minimum = $Matches[1]
+        $checkMarker = "RESCUAR_FIELDLOG_CHECK_$($capture.Session)_$([guid]::NewGuid().ToString('N'))"
+        $check = Confirm-FieldLogMarker -Serial $serial -BaseLogPath "$sessionDir/logcat" `
+            -Marker $checkMarker -MinimumPriority $minimum -PidText $capture.LogcatPid
+        if (-not $check -or -not (Test-FieldLogNavigationOnDevice -Serial $serial -BaseLogPath "$sessionDir/logcat")) {
+            Write-Warning "Verification needs both a fresh marker and a real navigation record in the file. Start a short route on this phone and retry. If Logcat exited, collect this session before restarting."
+            exit 2
+        }
+        Write-Host "FIELD CAPTURE VERIFIED: the current logger persisted a fresh health marker and captured app navigation."
     }
 
     exit 0
@@ -794,6 +868,7 @@ if ($Start) {
     $remoteSessionDir = "$RemoteRoot/$session"
     $remoteMeta = "$remoteSessionDir/session.txt"
     $remoteBaseLog = "$remoteSessionDir/logcat"
+    $deviceCaptureStart = Invoke-AdbShellText -Serial $serial -Command "date '+%Y-%m-%d %H:%M:%S'"
 
     # Logcat rotates only after it finishes writing the record that crosses the
     # threshold. Keep a safety margin below the requested hard ceiling so a
@@ -856,12 +931,14 @@ if ($Start) {
     & adb -s $serial shell "echo 'RotateCount=$RotateCount' >> '$remoteMeta'" | Out-Null
     & adb -s $serial shell "echo 'ApproxRetentionMB=$approxRetentionMB' >> '$remoteMeta'" | Out-Null
     & adb -s $serial shell "echo 'CaptureMode=Native_Logcat_File_Rotation' >> '$remoteMeta'" | Out-Null
+    if ($deviceCaptureStart -match '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$') {
+        & adb -s $serial shell "echo 'DeviceCaptureStart=$deviceCaptureStart' >> '$remoteMeta'" | Out-Null
+    }
     & adb -s $serial shell "echo 'UidFilter=$uidFilter' >> '$remoteMeta'" | Out-Null
     & adb -s $serial shell "echo 'DetachMethod=$detachCommand' >> '$remoteMeta'" | Out-Null
 
-    # The wrapper immediately execs Logcat. Because exec replaces the shell,
-    # the PID written here remains the actual long-lived Logcat PID. This avoids
-    # the detached pipeline/PID ambiguity that affected the previous logger.
+    # Keep a detached supervisor so unexpected exits leave a status and stderr.
+    # The PID file still records the native Logcat process that owns this file.
     $wrapperContent = @'
 #!/system/bin/sh
 
@@ -875,7 +952,6 @@ UID_FILTER="$7"
 
 BASE="$SESSION_DIR/logcat"
 
-echo "$$" > "$PID_FILE"
 echo "STARTING" > "$STATUS_FILE"
 cat "/proc/$$/limits" > "$SESSION_DIR/logger-limits.txt"
 set --
@@ -883,11 +959,7 @@ if [ -n "$UID_FILTER" ]; then
     set -- --uid "$UID_FILTER"
 fi
 
-# Mark RUNNING immediately before exec. The host performs an independent PID
-# check and writes a Logcat marker afterward, so a failed exec is still caught.
-echo "RUNNING" > "$STATUS_FILE"
-
-exec logcat \
+logcat \
     -b all \
     -v threadtime \
     -v year \
@@ -896,7 +968,14 @@ exec logcat \
     -n "$ROTATE_COUNT" \
     -T 1 \
     "$@" \
-    "*:$PRIORITY"
+    "*:$PRIORITY" &
+logcat_pid=$!
+echo "$logcat_pid" > "$PID_FILE"
+echo "RUNNING" > "$STATUS_FILE"
+wait "$logcat_pid"
+logcat_exit=$?
+printf 'Logcat PID=%s exit=%s at %s\n' "$logcat_pid" "$logcat_exit" "$(date '+%Y-%m-%d %H:%M:%S')" > "$SESSION_DIR/logger-exit.txt"
+exit "$logcat_exit"
 '@
 
     $tempWrapper = Join-Path ([System.IO.Path]::GetTempPath()) "rescuar-fieldlog-wrapper.sh"
@@ -965,7 +1044,8 @@ exec logcat \
 
     Start-Sleep -Seconds 2
 
-    if (-not (Test-RemotePidAlive -Serial $serial -PidText $pidText)) {
+    if (-not (Test-RemotePidAlive -Serial $serial -PidText $pidText) -or
+        -not (Test-RemoteLogcatIdentity -Serial $serial -PidText $pidText)) {
         $launcherError = Read-RemoteFile -Serial $serial -Path $RemoteLauncherLog
         $statusText = Read-RemoteFile -Serial $serial -Path $RemoteStatusFile
         & adb -s $serial shell "rm -f '$RemoteSessionFile'" | Out-Null
@@ -1012,10 +1092,10 @@ exec logcat \
     Write-Host "Log files present: $($capture.Files)"
     Write-Host "Initial captured size: $initialKB KB"
     Write-Host ""
-    Write-Host "You may now unplug USB and perform the field test."
+    Write-Host "Start a short route while connected, then verify that the phone writes navigation events:"
     Write-Host ""
-    Write-Host "Optional status check before unplugging:"
-    Write-Host "  .\RescuAR-FieldLog.ps1 -Status"
+    Write-Host "  .\RescuAR-FieldLog.ps1 -Verify"
+    Write-Host "Before the field walk, disconnect USB briefly, reconnect and repeat -Verify."
     Write-Host ""
     Write-Host "After reconnecting:"
     Write-Host "  .\RescuAR-FieldLog.ps1 -Collect"
@@ -1052,6 +1132,9 @@ if ($Collect) {
     $completionMinimum = if ($completionMeta -match '(?m)^MinimumPriority=([VDIWEF])') {
         $Matches[1]
     } else { "I" }
+    $captureStart = if ($completionMeta -match '(?m)^DeviceCaptureStart=(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s*$') {
+        $Matches[1]
+    } else { $null }
     $completionCaptured = $false
     if ($captureBeforeStop.LogcatAlive) {
         try {
@@ -1063,9 +1146,8 @@ if ($Collect) {
             Write-Warning "Completion verification failed; collecting the available evidence: $($_.Exception.Message)"
         }
     }
-    Stop-RemoteCapture -Serial $serial
+    if ($captureBeforeStop.LogcatAlive) { Stop-RemoteCapture -Serial $serial }
     & adb -s $serial shell "sync" | Out-Null
-    Start-Sleep -Milliseconds 750
 
     New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
     $resolvedOutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
@@ -1083,13 +1165,16 @@ if ($Collect) {
     New-Item -ItemType Directory -Path $localSessionDir -Force | Out-Null
     $launcherOutput | Set-Content -LiteralPath (Join-Path $localSessionDir "launcher.log") -Encoding UTF8
     $loggerStatus | Set-Content -LiteralPath (Join-Path $localSessionDir "logger-status.txt") -Encoding UTF8
+    $recoveryLog = $null
+    if (-not $completionCaptured -and $captureStart) {
+        $recoveryLog = Export-FieldLogRingRecovery -Serial $serial -CaptureStart $captureStart -Directory $localSessionDir
+    }
 
     Write-Host "Pulling field logs..."
     & adb -s $serial pull "$remoteSessionDir/." "$localSessionDir"
 
     if ($LASTEXITCODE -ne 0) {
-        Remove-Item -LiteralPath $localSessionDir -Recurse -Force -ErrorAction SilentlyContinue
-        throw "ADB pull failed. The original files remain on the phone."
+        throw "ADB pull failed. The original files remain on the phone. Partial collection files are in '$localSessionDir'."
     }
 
     # Native Logcat rotation semantics:
@@ -1101,10 +1186,6 @@ if ($Collect) {
         Get-ChildItem -LiteralPath $localSessionDir -File |
         Where-Object { $_.Name -match '^logcat(?:\.\d+)?$' }
     )
-
-    if ($allNativeLogs.Count -eq 0) {
-        throw "Collection completed, but no native Logcat files were found. The phone-side session has been preserved."
-    }
 
     $rotatedLogs = @(
         $allNativeLogs |
@@ -1158,15 +1239,33 @@ if ($Collect) {
         $totalBytes = 0L
     }
 
-    if ($totalBytes -lt 1024) {
-        throw "Collected Logcat data is only $totalBytes bytes. The original phone-side session has been preserved."
-    }
-
     $totalMB = [Math]::Round([double]$totalBytes / 1MB, 2)
-    $quality = Get-FieldCaptureQuality -Paths @($logFiles.FullName) -Session $session `
+    $primaryPaths = @($logFiles | ForEach-Object { $_.FullName })
+    $quality = Get-FieldCaptureQuality -Paths $primaryPaths -Session $session `
         -LoggerAliveBeforeStop $captureBeforeStop.LogcatAlive -CompletionVerified $completionCaptured
+    if ((-not $quality.CaptureComplete -or -not $quality.HasNavigationEvidence) -and -not $recoveryLog) {
+        if (-not $captureStart) { $captureStart = $quality.FirstLogTime }
+        $recoveryLog = Export-FieldLogRingRecovery -Serial $serial -CaptureStart $captureStart -Directory $localSessionDir
+    }
+    if ($recoveryLog) {
+        $fallback = Get-FieldCaptureQuality -Paths @($recoveryLog) -Session $session `
+            -LoggerAliveBeforeStop $false -CompletionVerified $false
+        $quality | Add-Member -NotePropertyName RingRecovery -NotePropertyValue ([PSCustomObject]@{
+            File = [IO.Path]::GetFileName($recoveryLog)
+            ScopeStart = $captureStart
+            NavigationEvents = $fallback.NavigationEvents
+            FirstLogTime = $fallback.FirstLogTime
+            LastLogTime = $fallback.LastLogTime
+        })
+        if ($fallback.HasNavigationEvidence) {
+            $fallbackOutput = Join-Path $localSessionDir 'ring-recovery'
+            & (Join-Path $PSScriptRoot 'build/Export-NavigationReplay.ps1') -LogPaths @($recoveryLog) -OutputDirectory $fallbackOutput
+        }
+    }
     $quality | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $localSessionDir "CaptureQuality.json") -Encoding UTF8
-    & (Join-Path $PSScriptRoot 'build/Export-NavigationReplay.ps1') -LogPaths @($logFiles.FullName) -OutputDirectory $localSessionDir
+    if ($primaryPaths.Count) {
+        & (Join-Path $PSScriptRoot 'build/Export-NavigationReplay.ps1') -LogPaths $primaryPaths -OutputDirectory $localSessionDir
+    }
     if (-not $quality.CaptureComplete -or -not $quality.HasNavigationEvidence) {
         Write-Warning "Field evidence is incomplete: loggerAlive=$($quality.LoggerAliveBeforeStop), completionVerified=$($quality.CompletionVerified), startMarker=$($quality.StartMarkerFound), endMarker=$($quality.EndMarkerFound), navigationEvents=$($quality.NavigationEvents). Last captured event: $($quality.LastLogTime)."
     }

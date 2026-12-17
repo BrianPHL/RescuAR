@@ -10,40 +10,60 @@ internal static class ArrivalArrowChecks
 
     public static void Run(Action<bool, string> check)
     {
-        foreach (string provider in new[] { "AStar", "MLD (Railway OSRM)" })
-        {
-            foreach (float length in new[] { 7.5f, 40f })
-            {
-                var route = new[] { P(3, -2, 0), P(3, -2 - length, length) };
-                var original = route.ToArray();
-                check(ARRouteVisualPolicy.ShouldRenderForwardArrow(RouteVisualKind.RouteWindow) &&
-                    ARRouteVisualPolicy.TryGetForwardArrowLeg(route, RouteVisualKind.RouteWindow, out var start, out var tip) &&
-                    start == route[0] && Math.Abs(tip.X - 3) < .001 && Math.Abs(tip.Z + 8) < .001 &&
-                    tip.DistanceFromWindowStartMeters == 6 && route.SequenceEqual(original),
-                    $"{provider}: a {length}m qualified ribbon has a nearby arrow along its retained mapped geometry");
-            }
-            var corner = new[] { P(0, 0, 0), P(0, -4, 4), P(5, -4, 9) };
-            check(ARRouteVisualPolicy.TryGetForwardArrowLeg(corner, RouteVisualKind.RouteWindow, out var leg, out var point) &&
-                leg == corner[1] && point == P(2, -4, 6),
-                $"{provider}: the arrow follows the outgoing mapped leg instead of cutting across the corner");
-            var closeCorner = new[] { P(0, 0, 0), P(0, -5.9f, 5.9), P(4, -5.9f, 9.9) };
-            check(ARRouteVisualPolicy.TryGetForwardArrowLeg(closeCorner, RouteVisualKind.RouteWindow, out leg, out point) &&
-                leg == closeCorner[0] && point == closeCorner[1],
-                $"{provider}: an arrow immediately after a corner retains the incoming leg without a diagonal or tiny flicker");
-            check(ARRouteVisualPolicy.TryGetForwardArrowLeg(new[] { P(0, 0, 0), P(0, -2, 2) },
-                    RouteVisualKind.RouteWindow, out _, out point) && point == P(0, -2, 2),
-                $"{provider}: the arrow never extends beyond a short route or hazard-safe prefix");
-        }
-        check(!ARRouteVisualPolicy.TryGetForwardArrowLeg(new[] { P(0, 0, 0), P(0, -40, 40) },
-                RouteVisualKind.Unavailable, out _, out _) &&
-            !ARRouteVisualPolicy.TryGetForwardArrowLeg(new[] { P(0, 0, 0), P(float.NaN, -2, 2) },
-                RouteVisualKind.RouteWindow, out _, out _) &&
-            !ARRouteVisualPolicy.TryGetForwardArrowLeg(new[] { P(0, 0, 0), P(0, -8, 8), P(0, -3, 3) },
-                RouteVisualKind.RouteWindow, out _, out _),
-            "arrow selection rejects unavailable, invalid and reversed windows");
-        check(ARRouteVisualPolicy.TryGetForwardArrowLeg(new[] { P(0, 0, 0), P(0, -12, 12) },
-                RouteVisualKind.ApproachConnector, out _, out var approachTip) && approachTip == P(0, -12, 12),
-            "an independently qualified access connector retains its endpoint arrow behavior");
+        Span<ARRouteChevronLayout.Mark> marks = stackalloc ARRouteChevronLayout.Mark[ARRouteChevronLayout.Capacity];
+        var straight = new[] { P(3, -2, 0), P(3, -42, 40) };
+        int count = ARRouteChevronLayout.Fill(straight, RouteVisualKind.RouteWindow, 0, marks);
+        check(count == ARRouteChevronLayout.Capacity && marks[0].Center == P(3, -3.25f, 1.25) &&
+            marks[count - 1].Center == P(3, -9.5f, 7.5),
+            "chevrons: a long corridor uses a bounded six-mark trail along the mapped line");
+        check(ARRouteChevronLayout.TryGetGuidePose(straight, marks[..count], out var pose) &&
+            pose.Center.X == 3 && pose.Direction.Y < -0.99f &&
+            pose.Center.DistanceFromWindowStartMeters > marks[0].EndProgress &&
+            pose.Center.DistanceFromWindowStartMeters < marks[1].Center.DistanceFromWindowStartMeters,
+            "chevrons: the pointing guide uses the route tangent and stands in the gap between marks");
+
+        var shifted = new[] { P(3, -3.1f, 0), P(3, -42, 38.9) };
+        count = ARRouteChevronLayout.Fill(shifted, RouteVisualKind.RouteWindow, 1.1, marks);
+        check(count == ARRouteChevronLayout.Capacity && Math.Abs(marks[0].Center.Z + 4.5f) < 0.001f &&
+            Math.Abs(marks[count - 1].Center.Z + 10.75f) < 0.001f,
+            "chevrons: advancing progress recycles the rear mark while overlapping marks stay at world positions");
+
+        var corner = new[] { P(0, 0, 0), P(0, -3.75f, 3.75), P(8, -3.75f, 11.75) };
+        count = ARRouteChevronLayout.Fill(corner, RouteVisualKind.RouteWindow, 0, marks);
+        check(count >= 3 && marks[1].Direction.Y < -0.99f && marks[2].Direction.X > 0.99f &&
+            marks[1].EndProgress < 3.75 && marks[2].Center.DistanceFromWindowStartMeters > 3.75 &&
+            marks[2].Center == P(1.25f, -3.75f, 5),
+            "chevrons: marks on each side of a turn stay on their own leg and skip a mark spanning the corner");
+
+        var guideCorner = new[] { P(0, 0, 0), P(0, -1.875f, 1.875), P(8, -1.875f, 9.875) };
+        count = ARRouteChevronLayout.Fill(guideCorner, RouteVisualKind.RouteWindow, 0, marks);
+        check(count >= 2 && !ARRouteChevronLayout.TryGetGuidePose(guideCorner, marks[..count], out _),
+            "chevrons: the guide is held when its footprint would straddle a sharp bend");
+
+        var shortAccess = new[] { P(0, 0, 0), P(0, -1.1f, 1.1) };
+        count = ARRouteChevronLayout.Fill(shortAccess, RouteVisualKind.ApproachConnector, double.NaN, marks);
+        check(count == 1 && marks[0].EndProgress <= 1.1 && marks[0].Center.Z < 0,
+            "chevrons: a qualified short connector fits a mark before the supported endpoint");
+        float finalMark = marks[0].Center.Z;
+        count = ARRouteChevronLayout.Fill(new[] { P(0, -0.2f, 0), P(0, -1.1f, 0.9) },
+            RouteVisualKind.RouteWindow, 0.2, marks);
+        check(count == 1 && Math.Abs(marks[0].Center.Z - finalMark) < 0.001f,
+            "chevrons: a shortened final window holds its last chevron at the mapped endpoint");
+        var oneMarkWindow = new[] { P(0, 0, 0), P(0, -1.8f, 1.8) };
+        count = ARRouteChevronLayout.Fill(oneMarkWindow, RouteVisualKind.RouteWindow, 0, marks);
+        check(count == 1 && ARRouteChevronLayout.TryGetGuidePose(oneMarkWindow, marks[..count], out pose) &&
+            pose.Center.DistanceFromWindowStartMeters > 0 && pose.EndProgress < 1.25 - 0.31 &&
+            pose.Direction.Y < -0.99f,
+            "chevrons: a short mapped window still fits the guide outside its only mark");
+        count = ARRouteChevronLayout.Fill(shortAccess, RouteVisualKind.RouteWindow, 0, marks);
+        check(count == 1 && !ARRouteChevronLayout.TryGetGuidePose(shortAccess, marks[..count], out _),
+            "chevrons: the guide stays hidden where the only mark leaves no room");
+        check(ARRouteChevronLayout.Fill(straight, RouteVisualKind.Unavailable, 0, marks) == 0 &&
+            ARRouteChevronLayout.Fill(straight, RouteVisualKind.RouteWindow, double.NaN, marks) == 0 &&
+            ARRouteChevronLayout.Fill(new[] { P(0, 0, 0), P(float.NaN, -2, 2) }, RouteVisualKind.RouteWindow, 0, marks) == 0 &&
+            ARRouteChevronLayout.Fill(new[] { P(0, 0, 0), P(0, -8, 8), P(2, -8, 8) }, RouteVisualKind.RouteWindow, 0, marks) == 0 &&
+            ARRouteChevronLayout.Fill(new[] { P(0, 0, 0), P(0, -8, 8), P(0, -3, 3) }, RouteVisualKind.RouteWindow, 0, marks) == 0,
+            "chevrons: unavailable, invalid, and reversed windows produce no guidance");
 
         var at = DateTimeOffset.Parse("2026-10-31T08:00:00Z");
         foreach (double distance in new[] { 75, 61, 34, 15.1 })

@@ -91,8 +91,9 @@ public static class EvacuationRoutingPolicy
             HasActiveTag(tags, "access:conditional") || HasActiveTag(tags, "foot:conditional") ||
             HasActiveTag(tags, "foot:forward:conditional") || HasActiveTag(tags, "foot:backward:conditional") ||
             HasActiveTag(tags, "vehicle:conditional") || HasActiveTag(tags, "motor_vehicle:conditional") ||
-            HasActiveTag(tags, "bridge") || HasActiveTag(tags, "tunnel") ||
-            Tag(tags, "layer") is not ("" or "0") || IsPhysicalWayBlocked(tags))
+            HasActiveTag(tags, "bridge") || HasActiveTag(tags, "tunnel") || HasActiveTag(tags, "indoor") ||
+            Tag(tags, "layer") is not ("" or "0") || Tag(tags, "level") is not ("" or "0") ||
+            IsPhysicalWayBlocked(tags))
             return WalkingLineKind.Unknown;
 
         if (highway is "footway" or "path" or "pedestrian")

@@ -184,8 +184,9 @@ public partial class CameraPage
     {
         if (!pageIsVisible) return;
         var frame = ARCameraPoseBridge.CurrentFrame;
+        var obstruction = ARCameraSpatialController.GetRouteObstruction(activeDestinationVersion);
         string key = $"{confidence.AllowsRouteGeometry}|{confidence.DisplayMessage}|" +
-            $"{route.Version}|{frame.Anchor.ReferenceGeneration}|{identitySuspended}|{frame.TrackingEpoch}|{frame.WorldFrame}";
+            $"{route.Version}|{frame.Anchor.ReferenceGeneration}|{identitySuspended}|{frame.TrackingEpoch}|{frame.WorldFrame}|{obstruction.Status}";
         long now = Environment.TickCount64;
         if (key == lastFieldPlacementKey && lastFieldPlacementLogTimestamp != long.MinValue &&
             now - lastFieldPlacementLogTimestamp < 5_000) return;
@@ -195,7 +196,8 @@ public partial class CameraPage
         lock (routeProgressFusionSync) reading = latestRouteStartupReading;
         var rendered = ARRouteRenderer.Visibility;
         AndroidLog.Info(RouteLogTag, $"NAV_CUE trip={activeDestinationVersion}; " +
-            $"floorArrowEnabled={ARRoadApproachRenderer.IsVisible}; reason='{ARRoadApproachBridge.LastRenderReason}'; " +
+            $"roadApproachAvailable={ARRoadApproachBridge.GetForFrame(frame).Active}; " +
+            $"obstruction={obstruction.Status}; obstructionHold={obstruction.BlocksGuidance}; " +
             $"cameraFrameNs={frame.FrameTimestamp}; epoch={frame.TrackingEpoch}; world={frame.WorldFrame}.");
         var calibration = _headingAlignmentService.LastResult;
         AndroidLog.Info(RouteLogTag, $"NAV_WORKLOAD trip={activeDestinationVersion}; " +
@@ -234,12 +236,9 @@ public partial class CameraPage
         AndroidLog.Info(RouteLogTag, $"NAV_RENDER route={rendered.RouteVersion}; " +
             $"session={rendered.Session}; ground={rendered.GroundReference}; " +
             $"ageMs={now - rendered.MeasuredAt}; " +
-            $"rootEnabled={rendered.RootEnabled}; prepared={rendered.PreparedSegments}; " +
-            $"enabled={rendered.EnabledSegments}; depthHidden={rendered.DepthHiddenSegments}; " +
-            $"prefixHidden={rendered.PrefixHiddenSegments}; inFront={rendered.InFrontSegments}; " +
-            $"viewportMidpoints={rendered.ViewportMidpoints}; arrows={rendered.EnabledArrowWings}; " +
-            $"ribbonClippedCenterlines={rendered.RibbonBounds}; arrowClippedCenterlines={rendered.ArrowBounds}; " +
-            $"arrowDepthHidden={rendered.ArrowDepthHidden}; arrowPrefixHidden={rendered.ArrowPrefixHidden}.");
+            $"rootEnabled={rendered.RootEnabled}; prepared={rendered.PreparedMarks}; " +
+            $"enabled={rendered.EnabledMarks}; inFront={rendered.InFrontMarks}; " +
+            $"viewportMidpoints={rendered.ViewportMidpoints}; chevronBounds={rendered.MarkBounds}.");
         AndroidLog.Info(RouteLogTag, $"NAV_PROGRESS algorithm='{activeRoute?.Algorithm}'; " +
             $"trip={NavigationDestinationBridge.Current.Version}; segment={progress.SegmentIndex}; " +
             $"progress={progress.CommittedProgressMeters:F1}m; remaining={progress.RemainingMeters:F1}m; " +
@@ -259,11 +258,10 @@ public partial class CameraPage
             $"arrivalSamples={lastSafeZoneDecision.ConfirmationCount}/{lastSafeZoneDecision.RequiredConfirmationCount}; " +
             $"arrivalReason='{lastSafeZoneDecision.Reason}'.");
         var placed = route.Placement;
-        if (activeRoute is { } mldRoute && IsMldRoute(mldRoute))
+        if (activeRoute is { } alignmentRoute)
         {
             AndroidLog.Info(RouteLogTag, $"NAV_ALIGNMENT trip={activeDestinationVersion}; route={route.Version}; " +
-                $"registration='{placed.AlignmentSource}'; machineLearning=False; " +
-                $"style=SOLID_RIBBON; width={ARRouteVisualPolicy.GetRouteWidthMeters(0):F2}m; " +
+                $"provider='{alignmentRoute.Algorithm}'; registration='{placed.AlignmentSource}'; style=CHEVRON_TRAIL; " +
                 $"displaySource=REGISTERED_GPS_PDR; rawGpsProgress={progress.RawProgressMeters:F2}; " +
                 $"gpsMovementAction={lastGpsFusionAction}; " +
                 $"acceptedProgress={progress.CommittedProgressMeters:F2}; displayProgress={route.NavigationState.WindowStartProgressMeters:F2}; " +

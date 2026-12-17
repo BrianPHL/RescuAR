@@ -70,13 +70,14 @@ public static partial class ARRouteRenderer
             !string.IsNullOrEmpty(route.RouteGeometryFingerprint) &&
             frame.Anchor.IsAvailable && route.Placement.IsAvailable && route.Placement.IsFor(frame);
 
-    // Draw-thread only. Project the same enabled ribbon and arrow slots as the scene.
+    // Draw-thread only. Project the same enabled chevrons as the scene.
     // Centerlines are clipped against the camera frustum; UI overlays can cover pixels.
     internal static PresentedGuidanceSnapshot CaptureGuidanceDraw(bool rootEnabled, Vector3 rootPosition,
         ARRouteBridge.RouteSnapshot route, ARCameraPoseBridge.SpatialSnapshot frame, ARFrameMetadata cameraFrame,
         long permissionVersion)
     {
-        if (!rootEnabled || route.Version != appliedRouteVersion || appliedGuidancePoints.Count < 2 ||
+        if (!rootEnabled || route.Version != appliedRouteVersion || activeSegmentCount == 0 ||
+            appliedGuidancePoints.Count < 2 ||
             !IsOwnedRouteWindow(route, frame) ||
             cameraFrame.Generation != frame.Generation || cameraFrame.DisplayGeometry != frame.DisplayGeometry ||
             cameraFrame.CameraZoomRatio != frame.Metadata.CameraZoomRatio) return default;
@@ -88,28 +89,18 @@ public static partial class ARRouteRenderer
             return default;
 
         var root = new NumericsVector3(rootPosition.X, rootPosition.Y, rootPosition.Z);
-        NumericsVector3 entryStart = default, entryDelta = default, locatorTarget = default;
-        bool entryComplete = false, hasLocatorTarget = false, routeVisible = false;
-        int enabledSegments = 0;
+        NumericsVector3 entryDirection = default, locatorTarget = default;
+        bool hasLocatorTarget = false, routeVisible = false;
+        int enabledMarks = 0;
         for (int i = 0; i < activeSegmentCount; i++)
         {
-            var segment = segmentSlots[i];
-            // Depth hides the suffix at the first obstructed segment. Never
-            // evaluate a maneuver past that boundary.
-            if (!segment.GeometryAvailable || !segment.Entity.IsEnabled) break;
-
-            var start = root + ToNumerics(segment.LocalStart);
-            var end = root + ToNumerics(segment.LocalEnd);
-            if (enabledSegments++ == 0) entryStart = start;
-            if (!entryComplete)
-            {
-                entryDelta = end - entryStart;
-                entryComplete = entryDelta.LengthSquared() >= 4;
-            }
+            var mark = chevrons[i];
+            if (!mark.Visual.Root.IsEnabled) break;
+            if (enabledMarks++ == 0) entryDirection = ToNumerics(mark.Forward);
 
             if (!hasLocatorTarget)
             {
-                var target = projector.ToCameraSpace((start + end) * 0.5f);
+                var target = projector.ToCameraSpace(root + ToNumerics(mark.Center));
                 if (target.X * target.X + target.Z * target.Z >= 0.16f)
                 {
                     locatorTarget = target;
@@ -117,22 +108,17 @@ public static partial class ARRouteRenderer
                 }
             }
 
-            if (!routeVisible) routeVisible = projector.TryProjectSegment(start, end, out _, out _);
+            var tip = root + ToNumerics(mark.Tip);
+            routeVisible = routeVisible ||
+                projector.TryProjectSegment(root + ToNumerics(mark.LeftWing), tip, out _, out _) ||
+                projector.TryProjectSegment(root + ToNumerics(mark.RightWing), tip, out _, out _);
         }
-
-        if (enabledSegments == 0) return default;
-        foreach (var arrow in arrowSlots)
-        {
-            if (routeVisible) break;
-            if (arrow.GeometryAvailable && arrow.Entity.IsEnabled)
-                routeVisible = projector.TryProjectSegment(root + ToNumerics(arrow.LocalStart),
-                    root + ToNumerics(arrow.LocalEnd), out _, out _);
-        }
+        if (enabledMarks != activeSegmentCount) return default;
 
         return new(route.Version, cameraFrame, frame.TrackingEpoch, frame.WorldFrame,
             frame.Anchor.ReferenceGeneration, 0, true, routeVisible,
             !routeVisible && hasLocatorTarget ? GetLocatorDirection(projector, locatorTarget) : RouteLocatorDirection.None,
-            GetEntryHeading(projector.Inverse, entryDelta), appliedGuidancePoints, enabledSegments + 1,
+            GetEntryHeading(projector.Inverse, entryDirection), appliedGuidancePoints, appliedGuidancePoints.Count,
             permissionVersion);
     }
 

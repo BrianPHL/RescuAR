@@ -291,7 +291,7 @@ namespace RescuAR.App.Views.Camera
 
         private ARRouteRenderer.RouteLocatorDirection lastLoggedRouteLocatorDirection;
         private readonly PresentedRouteCueConfirmation<ARRouteRenderer.RouteLocatorDirection> locatorConfirmation = new();
-        private int presentedGuidanceRefreshPending;
+        private int navigationPresentationPending;
 
 #if RESCUAR_DIAGNOSTICS
         private static readonly bool IndoorRouteTestMode =
@@ -1317,9 +1317,12 @@ namespace RescuAR.App.Views.Camera
             ARTrackingStateBridge.TrackingSnapshot trackingSnapshot =
                 _arCoreService.TrackingSnapshot;
 
+            if (currentCameraModuleView == CameraModuleViewMode.ArCamera && activeRoute is { } arRoute)
+                WatchMldWalkingLineEvidence(arRoute, activeDestinationVersion);
             bool walkingLineHeld = currentCameraModuleView == CameraModuleViewMode.ArCamera &&
                 HoldWalkingLineIfUnqualified();
-            if (!walkingLineHeld && pageIsVisible && currentCameraModuleView == CameraModuleViewMode.ArCamera &&
+            if ((!walkingLineHeld || lastFloorWalkingLine is { Mapped: true }) &&
+                pageIsVisible && currentCameraModuleView == CameraModuleViewMode.ArCamera &&
                 activeRoute is { } trackedRoute)
                 TryPublishReadyRouteWindow(trackedRoute, "AR/REGISTERED-MOTION");
             bool headingTrusted = HasCurrentRouteHeading();
@@ -1689,8 +1692,7 @@ namespace RescuAR.App.Views.Camera
                     DisplayMessage = "Checking AR placement — geographic guidance continues" };
             if (walkingLineHeld && !routeHazardBlocksGuidance && !lowLightFallbackActive)
                 confidence = confidence with { AllowsRouteGeometry = false,
-                    State = ARGuidanceConfidencePolicy.GuidanceConfidenceState.Recovery,
-                    DisplayMessage = "Mapped walking line unavailable — follow text guidance or use 2D Map" };
+                    State = ARGuidanceConfidencePolicy.GuidanceConfidenceState.Recovery };
             confidence = ResolveMldPresentation(confidence, route, placementFrame);
             confidence = PresentNavigationQuality(confidence, route, placementFrame, headingTrusted, gpsFresh);
             bool confidenceChanged =
@@ -1748,6 +1750,11 @@ namespace RescuAR.App.Views.Camera
 
         private void PresentArTrackingStatusBanner(ARRouteRenderer.PresentedGuidanceSnapshot? presented)
         {
+            if (ARCameraSpatialController.GetRouteObstruction(NavigationDestinationBridge.Current.Version).BlocksGuidance)
+            {
+                arTrackingStatusBanner.IsVisible = false;
+                return;
+            }
             if (!trackingBannerUsesPresentedRoute) return;
             var confidence = lastArGuidanceConfidence;
             bool awaitingDraw = confidence.AllowsRouteGeometry && presented is null;
@@ -1972,8 +1979,20 @@ namespace RescuAR.App.Views.Camera
                 return;
             }
 #endif
-            if (TryShowRouteHazardStatus() || TryShowArrivalStatus(arrivalCard) || TryShowMldRecoveryState() ||
-                TryShowRoadApproachCue() || TryShowNavigationFallback())
+            if (TryShowRouteHazardStatus() || TryShowArrivalStatus(arrivalCard))
+            {
+                locatorConfirmation.Reset();
+                return;
+            }
+
+            if (ARCameraSpatialController.GetRouteObstruction(NavigationDestinationBridge.Current.Version).BlocksGuidance)
+            {
+                locatorConfirmation.Reset();
+                routeLocatorPanel.IsVisible = false;
+                return;
+            }
+
+            if (TryShowMldRecoveryState() || TryShowRoadApproachCue() || TryShowNavigationFallback())
             {
                 locatorConfirmation.Reset();
                 return;
@@ -2019,15 +2038,20 @@ namespace RescuAR.App.Views.Camera
 
         private void OnPresentedGuidanceChanged()
         {
-            if (Interlocked.Exchange(ref presentedGuidanceRefreshPending, 1) != 0) return;
+            if (currentCameraModuleView == CameraModuleViewMode.ArCamera)
+                UpdateTurnGuidance();
+        }
+
+        private void UpdateTurnGuidance()
+        {
+            if (Interlocked.Exchange(ref navigationPresentationPending, 1) != 0) return;
             if (!Dispatcher.Dispatch(() =>
                 {
-                    Interlocked.Exchange(ref presentedGuidanceRefreshPending, 0);
-                    if (!pageIsVisible || cameraMapWindowStopped ||
-                        currentCameraModuleView != CameraModuleViewMode.ArCamera) return;
+                    Interlocked.Exchange(ref navigationPresentationPending, 0);
+                    if (!pageIsVisible || cameraMapWindowStopped) return;
                     RefreshTurnGuidancePanelForCurrentState();
                 }))
-                Interlocked.Exchange(ref presentedGuidanceRefreshPending, 0);
+                Interlocked.Exchange(ref navigationPresentationPending, 0);
         }
 
         private void RefreshTurnGuidancePanelForCurrentState()
@@ -2057,7 +2081,8 @@ namespace RescuAR.App.Views.Camera
                     !safeZoneConfirmed && !routeHazardBlocksGuidance && destination.IsAvailable &&
                     destination.Version == trip && acceptedRoute is not null && progress.HasRoute;
                 if (canShowTurn && !dynamicRerouteInProgress && !cameraPipelineTerminalFailureVisible &&
-                    lastArGuidanceConfidence.AllowsRouteGeometry && !arPositionObservationHeld)
+                    lastArGuidanceConfidence.AllowsRouteGeometry && !arPositionObservationHeld &&
+                    !ARCameraSpatialController.GetRouteObstruction(trip).BlocksGuidance)
                 {
                     var window = ARRouteBridge.Current;
                     if (window.DestinationVersion == trip &&
@@ -2068,6 +2093,7 @@ namespace RescuAR.App.Views.Camera
             }
             if (currentCameraModuleView == CameraModuleViewMode.Map2D)
             {
+                routeObstructionPanel.IsVisible = false;
                 PresentArTrackingStatusBanner(null);
                 var destination = NavigationDestinationBridge.Current;
                 RefreshRouteLocatorCue(null, GetArrivalCard(destination, NavigationClock.UtcNow));
@@ -2078,6 +2104,7 @@ namespace RescuAR.App.Views.Camera
             var arrivalCard = GetArrivalCard(NavigationDestinationBridge.Current, NavigationClock.UtcNow);
             if (TryShowArrivalCue(arrivalCard))
             {
+                routeObstructionPanel.IsVisible = false;
                 PresentArTrackingStatusBanner(presented is { } arrivalView &&
                     IsCurrentPresentedGuidance(acceptedRoute!, trip, arrivalView, confirmManeuver: false)
                     ? arrivalView : null);
@@ -2089,6 +2116,7 @@ namespace RescuAR.App.Views.Camera
             if (ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active)
                 canShowTurn = false;
 #endif
+            RefreshRouteObstructionControl(trip, canShowTurn && !dynamicRerouteInProgress);
             if (!canShowTurn || dynamicRerouteInProgress)
             {
                 PresentArTrackingStatusBanner(null);
@@ -2144,6 +2172,7 @@ namespace RescuAR.App.Views.Camera
                     !ReferenceEquals(route, activeRoute) || window.Version != prior.RouteVersion ||
                     arPositionObservationHeld || routeHazardBlocksGuidance || dynamicRerouteInProgress ||
                     safeZoneConfirmed || emergencyAdvisoryVisible ||
+                    ARCameraSpatialController.GetRouteObstruction(trip).BlocksGuidance ||
                     (confirmManeuver && !HasCurrentGuidancePosition(_routeProgressTracker.Current, NavigationClock.UtcNow)) ||
                     !ARRouteRenderer.TryGetPresentedGuidance(window, ARCameraPoseBridge.CurrentFrame, out var current))
                     return false;
@@ -2944,6 +2973,8 @@ namespace RescuAR.App.Views.Camera
                 true;
             ARRouteRenderer.PresentedGuidanceChanged -= OnPresentedGuidanceChanged;
             ARRouteRenderer.PresentedGuidanceChanged += OnPresentedGuidanceChanged;
+            ARCameraSpatialController.RouteObstructionChanged -= OnPresentedGuidanceChanged;
+            ARCameraSpatialController.RouteObstructionChanged += OnPresentedGuidanceChanged;
             RefreshForegroundLocationOwnership();
 
             // Reconcile the trip before a pending view request can synchronously
@@ -3042,6 +3073,7 @@ namespace RescuAR.App.Views.Camera
             pageIsVisible =
                 false;
             ARRouteRenderer.PresentedGuidanceChanged -= OnPresentedGuidanceChanged;
+            ARCameraSpatialController.RouteObstructionChanged -= OnPresentedGuidanceChanged;
             locatorConfirmation.Reset();
             ClearPresentedTurnGuidance();
             RefreshForegroundLocationOwnership();
@@ -5038,8 +5070,8 @@ namespace RescuAR.App.Views.Camera
                                 latestGpsAccuracyForRouting = arrivalReading.AccuracyMeters;
                                 latestGpsTimestampForRouting = arrivalReading.ObservationTime;
                             }
-                            if (mapModeLayer != null && mapModeLayer.IsVisible)
-                                MainThread.BeginInvokeOnMainThread(() => RefreshCameraMapNavigation());
+                            if (currentCameraModuleView == CameraModuleViewMode.Map2D)
+                                UpdateTurnGuidance();
                             if (arrivalGraph is not null)
                                 BeginRoadApproachUpdate(arrivalReading, arrivalGraph, cancellationToken);
                             RetryRouteFromRoadApproachIfReady(cancellationToken);
@@ -5093,14 +5125,6 @@ namespace RescuAR.App.Views.Camera
 
                             latestGpsTimestampForRouting =
                                 reading.ObservationTime;
-                        }
-
-                        if (mapModeLayer != null && mapModeLayer.IsVisible)
-                        {
-                            MainThread.BeginInvokeOnMainThread(() =>
-                            {
-                                RefreshCameraMapNavigation();
-                            });
                         }
 
                         bool shouldStartDynamicReroute =
@@ -5344,6 +5368,8 @@ namespace RescuAR.App.Views.Camera
                                 gpsFusionDecision.ReliabilityWeight >= 0.35 &&
                                 !_gpsPdrFusionPolicy.IsRouteIdentitySuspended && reading.AccuracyMeters <= 20.0)
                                 ObserveVerifiedGpsPosition(route, fusedGps, reading);
+                            else
+                                walkingAlignment.Reset();
 
 #if ANDROID
                             LogDetailedDebug(
@@ -5502,9 +5528,9 @@ namespace RescuAR.App.Views.Camera
                                 false;
                         }
 
-                        if ((publishedRealProgress ||
-                             turnGuidanceUpdate.HasValue) &&
-                            !safeZoneConfirmed)
+                        if (!safeZoneConfirmed &&
+                            (publishedRealProgress || turnGuidanceUpdate.HasValue ||
+                             currentCameraModuleView == CameraModuleViewMode.Map2D))
                         {
                             UpdateTurnGuidance();
                         }
@@ -6299,6 +6325,12 @@ namespace RescuAR.App.Views.Camera
             CancellationToken cancellationToken =
                 routeRequestCancellation.Token;
 
+            long rerouteStarted = Environment.TickCount64;
+            long requestStarted = -1;
+            long requestMs = -1;
+            long accessMs = -1;
+            long validationMs = -1;
+            long validationStarted = -1;
             try
             {
                 Log.Warn(
@@ -6319,7 +6351,7 @@ namespace RescuAR.App.Views.Camera
                 }
                 else if (!backgroundRefresh)
                 {
-                    ApplyPrototypeReroutingState();
+                    UpdateTurnGuidance();
                 }
 
                 LocationReading? rerouteReading;
@@ -6336,22 +6368,33 @@ namespace RescuAR.App.Views.Camera
                     }
                 }
                 var replanningHazards = hazardsToAvoid ?? _hazardReroutingService.GetRouteHazards();
+                bool forceOffline = offlineRouteHandoff.OfflineSelected;
+                requestStarted = Environment.TickCount64;
                 RouteReplacementResult replacement =
-                    await _hybridRoutingService.FindReplacementRouteResultAsync(
+                    await Task.Run(() => _hybridRoutingService.FindReplacementRouteResultAsync(
                         routeBeforeReroute,
                         origin,
                         destination,
                         async token =>
                         {
-                            if (rerouteReading is null || rerouteReading.Coordinate.DistanceTo(origin) > 5 ||
-                                !IsCurrentRouteStartupLocationAcceptable(rerouteReading)) return null;
-                            RoadGraph? accessGraph = await GetArrivalGraphSafelyAsync().WaitAsync(token);
-                            return accessGraph is null ? null : await Task.Run(
-                                () => FindRoadAccess(rerouteReading, accessGraph, destination, token), token);
+                            long accessStarted = Environment.TickCount64;
+                            try
+                            {
+                                if (rerouteReading is null || rerouteReading.Coordinate.DistanceTo(origin) > 5 ||
+                                    !IsCurrentRouteStartupLocationAcceptable(rerouteReading)) return null;
+                                RoadGraph? accessGraph = await GetArrivalGraphSafelyAsync().WaitAsync(token);
+                                return accessGraph is null ? null : FindRoadAccess(rerouteReading, accessGraph, destination, token);
+                            }
+                            finally
+                            {
+                                accessMs = Environment.TickCount64 - accessStarted;
+                            }
                         },
                         replanningHazards,
                         cancellationToken,
-                        forceOffline: offlineRouteHandoff.OfflineSelected);
+                        forceOffline), cancellationToken).ConfigureAwait(false);
+                requestMs = Environment.TickCount64 - requestStarted;
+                validationStarted = Environment.TickCount64;
                 RouteResult? replacementRoute = replacement.Route;
 
                 cancellationToken.ThrowIfCancellationRequested();
@@ -6619,26 +6662,8 @@ namespace RescuAR.App.Views.Camera
                     return false;
                 }
 
-                UpdateTurnGuidance();
-
-                Dispatcher.Dispatch(() =>
-                {
-                    if (!CanApplyRouteRequest(destinationVersion, cancellationToken) ||
-                        !ReferenceEquals(activeRoute, replacementRoute)) return;
-                    InitializeOrRefresh2DCameraMap();
-                    PopulateRouteDirectionsSheet();
-                    if (mapRouteSummaryPanel != null && activeDestinationCoordinate.HasValue)
-                    {
-                        mapRouteSummaryPanel.IsVisible = true;
-                        if (mapRouteDestinationNameLabel != null)
-                            mapRouteDestinationNameLabel.Text = $"To: {activeDestinationName}";
-                        if (mapRouteStatsLabel != null)
-                        {
-                            int walkMins = (int)Math.Max(1, Math.Round(replacementRoute.TotalDistanceMeters / 80.0));
-                            mapRouteStatsLabel.Text = $"{replacementRoute.TotalDistanceMeters:F0} m • ~{walkMins} mins walk";
-                        }
-                    }
-                });
+                validationMs = Environment.TickCount64 - validationStarted;
+                WatchMldWalkingLineEvidence(replacementRoute, destinationVersion);
 
                 lastRerouteResult =
                     hazardAware
@@ -6713,42 +6738,33 @@ namespace RescuAR.App.Views.Camera
                 routeRequestInProgress =
                     false;
 
-                if (activeRoute is { } readyRoute && CanApplyRouteRequest(destinationVersion, cancellationToken))
-                    Dispatcher.Dispatch(() => TryPublishReadyRouteWindow(readyRoute, "replacement accepted"));
+                if (CanApplyRouteRequest(destinationVersion, cancellationToken))
+                {
+                    UpdateTurnGuidance();
+                    Dispatcher.Dispatch(() =>
+                    {
+                        if (CanApplyRouteRequest(destinationVersion, cancellationToken) && activeRoute is { } readyRoute)
+                            TryPublishReadyRouteWindow(readyRoute, "reroute finished");
+                    });
+                }
 
                 if (pageIsVisible && !safeZoneConfirmed &&
                     NavigationDestinationBridge.Current is { IsAvailable: true } nextDestination &&
                     nextDestination.Version != destinationVersion)
                     Dispatcher.Dispatch(StartRouteRequestIfPossible);
 
-                if (lastRerouteResult !=
-                        "Complete" &&
-                    lastRerouteResult !=
-                        "HazardComplete" &&
-                    activeRoute is not null)
-                {
-                    Dispatcher.Dispatch(
-                        () =>
-                        {
-                            if (currentCameraModuleView ==
-                                    CameraModuleViewMode.ArCamera &&
-                                CanApplyRouteRequest(destinationVersion, cancellationToken) &&
-                                !emergencyAdvisoryVisible &&
-                                !safeZoneConfirmed)
-                            {
-                                RefreshTurnGuidancePanelForCurrentState();
-                            }
-                        });
-                }
+                long rerouteEnded = Environment.TickCount64;
+                if (requestMs < 0 && requestStarted >= 0) requestMs = rerouteEnded - requestStarted;
+                if (validationMs < 0 && validationStarted >= 0) validationMs = rerouteEnded - validationStarted;
+                Log.Info(RerouteLogTag, $"NAV_REROUTE_TIMING trip={destinationVersion}; previous={routeBeforeReroute.Algorithm}; " +
+                    $"result={lastRerouteResult}; requestMs={requestMs}; roadAccessMs={accessMs}; " +
+                    $"validationMs={validationMs}; totalMs={rerouteEnded - rerouteStarted}.");
             }
 #else
             await Task.CompletedTask;
             return false;
 #endif
         }
-
-        private void UpdateTurnGuidance() =>
-            Dispatcher.Dispatch(RefreshTurnGuidancePanelForCurrentState);
 
         private bool TryBuildPresentedTurnGuidance(
             RouteResult route, long trip, RouteProgressTracker.ProgressSnapshot progress,
@@ -7056,129 +7072,80 @@ namespace RescuAR.App.Views.Camera
                 positionHeld, turnBeyondVisibleCyanRoute, distanceText);
         }
 
-        private void SetTurnGuidanceStyle(bool correctiveGuidance)
+        private enum TurnCardStyle { Standard, Corrective, Rerouting }
+
+        private TurnCardStyle? appliedTurnCardStyle;
+
+        private static void SetGuidanceImage(Image image, string source)
         {
-            if (correctiveGuidance)
+            if (image.Source is not FileImageSource file || file.File != source)
+                image.Source = source;
+        }
+
+        private static void SetLabelText(Label label, string text)
+        {
+            if (label.Text != text) label.Text = text;
+        }
+
+        private void SetTurnGuidanceStyle(bool correctiveGuidance) =>
+            SetTurnGuidanceStyle(correctiveGuidance ? TurnCardStyle.Corrective : TurnCardStyle.Standard);
+
+        private void SetTurnGuidanceStyle(TurnCardStyle style)
+        {
+            if (appliedTurnCardStyle == style) return;
+            appliedTurnCardStyle = style;
+            (string background, string stroke, string title, string detail, string chevron) = style switch
             {
-                turnGuidancePanel.BackgroundColor =
-                    Color.FromArgb("#DCEFE5");
-
-                turnGuidancePanel.Stroke =
-                    new SolidColorBrush(
-                        Color.FromArgb("#BBDCC9"));
-
-                turnInstructionLabel.TextColor =
-                    Color.FromArgb("#08723F");
-
-                turnDistanceLabel.TextColor =
-                    Color.FromArgb("#176A43");
-
-                turnChevronImage.Source =
-                    "lucide_chevron_down_green.png";
-            }
-            else
-            {
-                turnGuidancePanel.BackgroundColor =
-                    Color.FromArgb("#E8FFFFFF");
-
-                turnGuidancePanel.Stroke =
-                    new SolidColorBrush(
-                        Color.FromArgb("#D7DADD"));
-
-                turnInstructionLabel.TextColor =
-                    Color.FromArgb("#151515");
-
-                turnDistanceLabel.TextColor =
-                    Color.FromArgb("#222222");
-
-                turnChevronImage.Source =
-                    "lucide_chevron_down_black.png";
-            }
+                TurnCardStyle.Corrective => ("#DCEFE5", "#BBDCC9", "#08723F", "#176A43", "lucide_chevron_down_green.png"),
+                TurnCardStyle.Rerouting => ("#E8E3D0", "#D8CFA6", "#8A6500", "#8A6500", "lucide_chevron_down_amber.png"),
+                _ => ("#E8FFFFFF", "#D7DADD", "#151515", "#222222", "lucide_chevron_down_black.png")
+            };
+            turnGuidancePanel.BackgroundColor = Color.FromArgb(background);
+            turnGuidancePanel.Stroke = new SolidColorBrush(Color.FromArgb(stroke));
+            turnInstructionLabel.TextColor = Color.FromArgb(title);
+            turnDistanceLabel.TextColor = Color.FromArgb(detail);
+            SetGuidanceImage(turnChevronImage, chevron);
         }
 
         private void ApplyTurnGuidanceCopy(PedestrianTurnGuidanceService.TurnGuidanceSnapshot guidance,
             double visibleRouteHorizonMeters, string? positionStatus, bool positionHeld,
             bool turnBeyondVisibleCyanRoute, string distanceText)
         {
+            (string icon, string text) copy;
             if (positionHeld)
-            {
-                turnDirectionIconLabel.Source = "lucide_map_teal.png";
-                turnInstructionLabel.Text = "Confirming your route position — check the map";
-            }
+                copy = ("lucide_map_teal.png", "Confirming your route position — check the map");
             else if (turnBeyondVisibleCyanRoute)
-            {
-                turnDirectionIconLabel.Source =
-                    "lucide_arrow_up_teal.png";
+                copy = ("lucide_arrow_up_teal.png",
+                    $"Continue straight — {GetUpcomingTurnText(guidance.Instruction)} in {distanceText}");
+            else
+                copy = guidance.Instruction switch
+                {
+                    PedestrianTurnGuidanceService.TurnInstruction.FollowRoute =>
+                        ("lucide_map_teal.png", double.IsFinite(visibleRouteHorizonMeters)
+                            ? guidance.DisplayText : "Check the mapped route and walking access"),
+                    PedestrianTurnGuidanceService.TurnInstruction.SlightLeft =>
+                        ("lucide_arrow_up_left_teal.png", $"Bear left in {distanceText}"),
+                    PedestrianTurnGuidanceService.TurnInstruction.Left or PedestrianTurnGuidanceService.TurnInstruction.SharpLeft =>
+                        ("lucide_corner_up_left_teal.png", $"Turn left in {distanceText}"),
+                    PedestrianTurnGuidanceService.TurnInstruction.SlightRight =>
+                        ("lucide_arrow_up_right_teal.png", $"Bear right in {distanceText}"),
+                    PedestrianTurnGuidanceService.TurnInstruction.Right or PedestrianTurnGuidanceService.TurnInstruction.SharpRight =>
+                        ("lucide_corner_up_right_teal.png", $"Turn right in {distanceText}"),
+                    PedestrianTurnGuidanceService.TurnInstruction.UTurn =>
+                        ("lucide_undo_2_green.png", $"Go back for {distanceText}"),
+                    PedestrianTurnGuidanceService.TurnInstruction.Arrive =>
+                        ("lucide_circle_check_big_teal.png", guidance.RemainingRouteMeters < .5
+                            ? "Near the end of the mapped route" : "Safe zone is just ahead"),
+                    _ => ("lucide_arrow_up_teal.png", $"Proceed straight for {distanceText}")
+                };
+            SetGuidanceImage(turnDirectionIconLabel, copy.icon);
+            SetLabelText(turnInstructionLabel, copy.text);
 
-                turnInstructionLabel.Text =
-                    $"Continue straight — {GetUpcomingTurnText(guidance.Instruction)} " +
-                    $"in {distanceText}";
-            }
-            else switch (guidance.Instruction)
-            {
-                case PedestrianTurnGuidanceService.TurnInstruction.FollowRoute:
-                    turnDirectionIconLabel.Source = "lucide_map_teal.png";
-                    turnInstructionLabel.Text = double.IsFinite(visibleRouteHorizonMeters)
-                        ? guidance.DisplayText : "Check the mapped route and walking access";
-                    break;
-
-                case PedestrianTurnGuidanceService.TurnInstruction.SlightLeft:
-                    turnDirectionIconLabel.Source =
-                        "lucide_arrow_up_left_teal.png";
-                    turnInstructionLabel.Text =
-                        $"Bear left in {distanceText}";
-                    break;
-
-                case PedestrianTurnGuidanceService.TurnInstruction.Left:
-                case PedestrianTurnGuidanceService.TurnInstruction.SharpLeft:
-                    turnDirectionIconLabel.Source =
-                        "lucide_corner_up_left_teal.png";
-                    turnInstructionLabel.Text =
-                        $"Turn left in {distanceText}";
-                    break;
-
-                case PedestrianTurnGuidanceService.TurnInstruction.SlightRight:
-                    turnDirectionIconLabel.Source =
-                        "lucide_arrow_up_right_teal.png";
-                    turnInstructionLabel.Text =
-                        $"Bear right in {distanceText}";
-                    break;
-
-                case PedestrianTurnGuidanceService.TurnInstruction.Right:
-                case PedestrianTurnGuidanceService.TurnInstruction.SharpRight:
-                    turnDirectionIconLabel.Source =
-                        "lucide_corner_up_right_teal.png";
-                    turnInstructionLabel.Text =
-                        $"Turn right in {distanceText}";
-                    break;
-
-                case PedestrianTurnGuidanceService.TurnInstruction.UTurn:
-                    turnDirectionIconLabel.Source =
-                        "lucide_undo_2_green.png";
-                    turnInstructionLabel.Text =
-                        $"Go back for {distanceText}";
-                    break;
-
-                case PedestrianTurnGuidanceService.TurnInstruction.Arrive:
-                    turnDirectionIconLabel.Source =
-                        "lucide_circle_check_big_teal.png";
-                    turnInstructionLabel.Text =
-                        guidance.RemainingRouteMeters < .5 ? "Near the end of the mapped route" : "Safe zone is just ahead";
-                    break;
-
-                default:
-                    turnDirectionIconLabel.Source =
-                        "lucide_arrow_up_teal.png";
-                    turnInstructionLabel.Text =
-                        $"Proceed straight for {distanceText}";
-                    break;
-            }
-
-            turnDistanceLabel.Text = guidance.RemainingRouteMeters < .5
+            SetLabelText(turnDistanceLabel, guidance.RemainingRouteMeters < .5
                 ? (positionHeld ? "Position uncertain · check the map" : "Check the entrance and your position")
                 : positionStatus is null
                     ? $"{Math.Max(0.0, guidance.RemainingRouteMeters):F0} m to {activeDestinationName ?? "selected evacuation center"}"
-                    : $"{Math.Max(0.0, guidance.RemainingRouteMeters):F0} m remaining · {positionStatus}";
+                    : $"{Math.Max(0.0, guidance.RemainingRouteMeters):F0} m remaining · {positionStatus}");
 
             if (positionHeld || guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.FollowRoute)
             {
@@ -7186,7 +7153,7 @@ namespace RescuAR.App.Views.Camera
                 return;
             }
 
-            TrySpeakGuidanceCue(guidance, turnInstructionLabel.Text);
+            TrySpeakGuidanceCue(guidance, copy.text);
         }
 
         private static bool IsDirectionalTurnInstruction(
@@ -7239,14 +7206,10 @@ namespace RescuAR.App.Views.Camera
                 emergencyAdvisoryVisible || safeZoneConfirmed || !pageIsVisible || cameraMapWindowStopped)
                 return;
 
-            turnGuidancePanel.BackgroundColor = Color.FromArgb("#E8E3D0");
-            turnGuidancePanel.Stroke = new SolidColorBrush(Color.FromArgb("#D8CFA6"));
-            turnInstructionLabel.TextColor = Color.FromArgb("#8A6500");
-            turnDistanceLabel.TextColor = Color.FromArgb("#8A6500");
-            turnDirectionIconLabel.Source = "lucide_ellipsis_amber.png";
-            turnChevronImage.Source = "lucide_chevron_down_amber.png";
-            turnInstructionLabel.Text = "Recalculating route...";
-            turnDistanceLabel.Text = "Please wait while guidance is updated.";
+            SetTurnGuidanceStyle(TurnCardStyle.Rerouting);
+            SetGuidanceImage(turnDirectionIconLabel, "lucide_ellipsis_amber.png");
+            SetLabelText(turnInstructionLabel, "Recalculating route...");
+            SetLabelText(turnDistanceLabel, "Please wait while guidance is updated.");
             SetTurnGuidanceVisible(true);
         }
 
@@ -7293,30 +7256,10 @@ namespace RescuAR.App.Views.Camera
                     }
                     SetTurnGuidanceVisible(false);
 
-                    turnDirectionIconLabel.Source =
-                        "lucide_arrow_up_teal.png";
-
-                    turnGuidancePanel.BackgroundColor =
-                        Color.FromArgb("#E8FFFFFF");
-
-                    turnGuidancePanel.Stroke =
-                        new SolidColorBrush(
-                            Color.FromArgb("#D7DADD"));
-
-                    turnInstructionLabel.TextColor =
-                        Color.FromArgb("#151515");
-
-                    turnDistanceLabel.TextColor =
-                        Color.FromArgb("#222222");
-
-                    turnChevronImage.Source =
-                        "lucide_chevron_down_black.png";
-
-                    turnInstructionLabel.Text =
-                        "Proceed straight";
-
-                    turnDistanceLabel.Text =
-                        string.Empty;
+                    SetTurnGuidanceStyle(correctiveGuidance: false);
+                    SetGuidanceImage(turnDirectionIconLabel, "lucide_arrow_up_teal.png");
+                    SetLabelText(turnInstructionLabel, "Proceed straight");
+                    SetLabelText(turnDistanceLabel, string.Empty);
                 });
         }
 
@@ -8940,8 +8883,7 @@ namespace RescuAR.App.Views.Camera
                 GetTrackedRouteMotion(requireTrustedHeading: false) is null ||
                 reading.ObservationTime > NavigationClock.UtcNow ||
                 NavigationClock.UtcNow - reading.ObservationTime > TimeSpan.FromSeconds(3) ||
-                !ARCameraPoseBridge.TryGetObservationFrame(reading.ObservationTime, NavigationClock.UtcNow,
-                    Environment.TickCount64, out var observedFrame, out long poseSkew))
+                !TryGetLocationObservationFrame(reading, out var observedFrame, out long poseSkew))
             {
                 return false;
             }
@@ -10963,6 +10905,8 @@ namespace RescuAR.App.Views.Camera
             try
             {
                 if (CameraMapControl == null) return;
+                long redrawStarted = Environment.TickCount64;
+                var destination = NavigationDestinationBridge.Current;
 
                 if (CameraMapControl.Map == null)
                 {
@@ -11001,17 +10945,20 @@ namespace RescuAR.App.Views.Camera
                 RefreshCameraShelterPins();
 
                 var route = GetCameraMapRoute();
-                // 4. Plot active route ONLY (specific calculated road corridor following destination path)
-                if (route != null && route.Points != null && route.Points.Count >= 2)
+                // Plot the accepted route at full resolution.
+                if (route is { Points.Count: >= 2 })
                 {
-                    var coordinates = new System.Collections.Generic.List<NetTopologySuite.Geometries.Coordinate>();
-                    foreach (var pt in route.Points)
+                    var coordinates = new NetTopologySuite.Geometries.Coordinate[route.Points.Count];
+                    var extent = new NetTopologySuite.Geometries.Envelope();
+                    for (int index = 0; index < coordinates.Length; index++)
                     {
-                        var (x, y) = Mapsui.Projections.SphericalMercator.FromLonLat(pt.Coordinate.Longitude, pt.Coordinate.Latitude);
-                        coordinates.Add(new NetTopologySuite.Geometries.Coordinate(x, y));
+                        var coordinate = route.Points[index].Coordinate;
+                        var (x, y) = Mapsui.Projections.SphericalMercator.FromLonLat(coordinate.Longitude, coordinate.Latitude);
+                        coordinates[index] = new NetTopologySuite.Geometries.Coordinate(x, y);
+                        extent.ExpandToInclude(x, y);
                     }
 
-                    var lineString = new NetTopologySuite.Geometries.LineString(coordinates.ToArray());
+                    var lineString = new NetTopologySuite.Geometries.LineString(coordinates);
 
                     // Outer dark blue casing line for clear Google Maps contrast
                     var casingFeature = new Mapsui.Nts.GeometryFeature(lineString);
@@ -11038,7 +10985,7 @@ namespace RescuAR.App.Views.Camera
                     routeFeatures.Add(routeFeature);
 
                     // Destination Pin (Target Evacuation Center: vibrant Google Red marker with white border)
-                    var target = NavigationDestinationBridge.Current.Coordinate;
+                    var target = destination.Coordinate;
                     var (targetX, targetY) = Mapsui.Projections.SphericalMercator.FromLonLat(target.Longitude, target.Latitude);
                     var endCoord = new NetTopologySuite.Geometries.Coordinate(targetX, targetY);
                     var destFeature = new Mapsui.Nts.GeometryFeature(new NetTopologySuite.Geometries.Point(endCoord));
@@ -11052,19 +10999,12 @@ namespace RescuAR.App.Views.Camera
                     markerFeatures.Add(destFeature);
 
                     // Auto-frame route bounding box so the complete journey is visible on screen
-                    double minX = coordinates.Min(c => c.X);
-                    double maxX = coordinates.Max(c => c.X);
-                    double minY = coordinates.Min(c => c.Y);
-                    double maxY = coordinates.Max(c => c.Y);
-
-                    double midX = (minX + maxX) / 2.0;
-                    double midY = (minY + maxY) / 2.0;
-                    double spanX = Math.Abs(maxX - minX);
-                    double spanY = Math.Abs(maxY - minY);
-                    double span = Math.Max(spanX, spanY);
+                    double midX = (extent.MinX + extent.MaxX) / 2.0;
+                    double midY = (extent.MinY + extent.MaxY) / 2.0;
+                    double span = Math.Max(extent.Width, extent.Height);
 
                     double resolution = Math.Clamp(span / 180.0, 1.2, 50.0);
-                    if (cameraMapViewport.ShouldFrameRoute(activeDestinationVersion, route))
+                    if (cameraMapViewport.ShouldFrameRoute(destination.Version, route))
                         currentMap.Navigator.CenterOnAndZoomTo(new MPoint(midX, midY), resolution);
                 }
                 if (routeFeatures.Count > 0)
@@ -11099,6 +11039,14 @@ namespace RescuAR.App.Views.Camera
                 RefreshCameraMapLocationPin();
                 currentMap.Refresh();
                 CameraMapControl.Refresh();
+#if ANDROID
+                if (route is not null && (cameraMapRenderedTrip != destination.Version ||
+                    !string.Equals(cameraMapRenderedGeometry, route.GeometryFingerprint, StringComparison.Ordinal)))
+                    Log.Info(RerouteLogTag, $"NAV_MAP_ROUTE_RENDER trip={destination.Version}; algorithm={route.Algorithm}; " +
+                        $"points={route.Points.Count}; applyMs={Environment.TickCount64 - redrawStarted}.");
+#endif
+                cameraMapRenderedTrip = destination.Version;
+                cameraMapRenderedGeometry = route?.GeometryFingerprint;
             }
             catch (Exception ex)
             {

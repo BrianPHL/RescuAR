@@ -938,6 +938,37 @@
                             VerticalTextAlignment="Center" />
                     </Grid>
                 </Border>
+                <Border
+                    x:Name="routeObstructionPanel"
+                    IsVisible="False"
+                    InputTransparent="False"
+                    HorizontalOptions="Fill"
+                    Padding="8,4"
+                    BackgroundColor="#E8FFFFFF"
+                    Stroke="#70C9D2"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <Label
+                            x:Name="routeObstructionLabel"
+                            TextColor="#075D66"
+                            FontSize="12"
+                            VerticalTextAlignment="Center"
+                            LineBreakMode="WordWrap" />
+                        <Button
+                            x:Name="routeObstructionButton"
+                            Grid.Column="1"
+                            MinimumHeightRequest="44"
+                            Padding="10,4"
+                            BackgroundColor="#E8F7F7"
+                            TextColor="#075D66"
+                            FontFamily="OpenSansSemibold"
+                            FontSize="12"
+                            CornerRadius="10"
+                            Text="Path blocked"
+                            Clicked="OnRouteObstructionClicked" />
+                    </Grid>
+                </Border>
                 <!-- Both notices can be visible while the app establishes the floor reference. -->
                 <Border
                     x:Name="floodWaitingBanner"

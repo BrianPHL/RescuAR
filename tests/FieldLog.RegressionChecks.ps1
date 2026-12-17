@@ -10,6 +10,7 @@ if ($parseErrors.Count -gt 0) { throw ($parseErrors | Out-String) }
 # are exercised only with the ADB stubs below, never a connected phone.
 foreach ($name in @('Get-RotationThresholdKB', 'Get-FieldLogMarkerPriority', 'Test-FieldLogMarkerLine',
     'Get-FieldLogMarkerCommand', 'Confirm-FieldLogMarker', 'Test-NativeLogcatRotationSupport', 'Get-FieldCaptureQuality',
+    'Get-FieldLogRecord', 'Get-FieldLogNavigationTags', 'Test-FieldLogNavigationOnDevice', 'Export-FieldLogRingRecovery',
     'Test-RemoteLogcatIdentity', 'Stop-RemoteCapture')) {
     $definition = $ast.Find({ param($node)
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -73,10 +74,11 @@ try {
     Check (-not $wrongSession.CaptureComplete) 'markers from a different capture cannot establish completeness'
     $deadLogger = Get-FieldCaptureQuality @($first, $last) $session $false
     Check (-not $deadLogger.CaptureComplete) 'a dead logger cannot report a complete field session'
-    [IO.File]::WriteAllText($first, "2026-10-12 09:36:52.044 100 100 I adbd: shell log RESCUAR_FIELDLOG_VERIFY_$session RESCUAR_FIELDLOG_COMPLETE_$session")
+    [IO.File]::WriteAllText($first, "2026-10-12 09:36:52.044 100 100 I adbd: shell log RESCUAR_FIELDLOG_VERIFY_$session RESCUAR_FIELDLOG_COMPLETE_$session I RescuAR-RouteProgress: echoed test")
     $echoedCommands = Get-FieldCaptureQuality @($first) $session $true
-    Check (-not $echoedCommands.StartMarkerFound -and -not $echoedCommands.EndMarkerFound) `
-        'ADB command echoes cannot substitute for captured completion markers'
+    Check (-not $echoedCommands.StartMarkerFound -and -not $echoedCommands.EndMarkerFound -and
+        -not $echoedCommands.HasNavigationEvidence -and $echoedCommands.ApplicationEvents -eq 0) `
+        'ADB command echoes cannot substitute for captured markers or navigation evidence'
     $markerPriority = (Get-FieldLogMarkerPriority 'D').ToUpperInvariant()
     [IO.File]::WriteAllText($first, @"
 2026-10-12 09:36:52.044 100 100 $markerPriority RescuAR-FieldLog: RESCUAR_FIELDLOG_VERIFY_$session
@@ -97,6 +99,9 @@ try {
         'a marker prefix cannot verify another session'
     Check (-not (Test-FieldLogMarkerLine "2026-10-12 09:36:52.044 100 100 I adbd: echoed I RescuAR-FieldLog: $marker" $marker)) `
         'a command echo containing a marker-like tag cannot pass startup verification'
+    $checkMarker = "RESCUAR_FIELDLOG_CHECK_${session}_00000000000000000000000000000000"
+    Check ((Get-FieldLogMarkerCommand $checkMarker 'D').Contains($checkMarker)) `
+        'field verification accepts a fresh health marker scoped to the current session'
 
     # Execute the generated POSIX-shell payload with a fake log command. This
     # checks quoting, message ordering and the actual burst without Android.
@@ -182,6 +187,30 @@ log() {
         [IO.File]::WriteAllText($shellPath, "log() { return 7; }`n$command`n", [Text.UTF8Encoding]::new($false))
         & $bashPath --noprofile --norc --posix ($shellPath -replace '\\', '/') | Out-Null
         Check ($LASTEXITCODE -eq 7) 'the shell preserves a failed marker emission exit code'
+
+        $wrapperMatch = [regex]::Match($ast.Extent.Text, "(?s)\x24wrapperContent = @'\r?\n(?<wrapper>.*?)\r?\n'@")
+        Check $wrapperMatch.Success 'the actual detached shell supervisor is available for the host check'
+        $fakeLogcat = @'
+cat() { printf '%s\n' 'fake process limits'; }
+logcat() {
+    printf '%s\n' "$@" > "$SESSION_DIR/logcat-arguments.txt"
+    return 7
+}
+'@
+        $wrapper = $wrapperMatch.Groups['wrapper'].Value -replace "`r`n", "`n"
+        [IO.File]::WriteAllText($shellPath, "$fakeLogcat`n$wrapper`n", [Text.UTF8Encoding]::new($false))
+        $unixDirectory = $testDirectory -replace '\\', '/'
+        & $bashPath --noprofile --norc --posix ($shellPath -replace '\\', '/') $unixDirectory `
+            "$unixDirectory/logcat.pid" "$unixDirectory/logger.status" '2032' '1024' 'D' '10000,2000' |
+            Out-Null
+        $workerExit = $LASTEXITCODE
+        $workerPid = (Get-Content -LiteralPath (Join-Path $testDirectory 'logcat.pid') -Raw).Trim()
+        $workerReport = Get-Content -LiteralPath (Join-Path $testDirectory 'logger-exit.txt') -Raw
+        $workerArgs = Get-Content -LiteralPath (Join-Path $testDirectory 'logcat-arguments.txt')
+        Check ($workerExit -eq 7 -and $workerPid -match '^\d+$' -and $workerReport.Contains("PID=$workerPid exit=7")) `
+            'the detached supervisor reports the tracked native process exit and PID'
+        Check ($workerArgs -contains "$unixDirectory/logcat" -and $workerArgs -contains '10000,2000') `
+            'the supervisor retains native rotation arguments and the configured app UID filter'
     }
     else { Write-Host 'SKIP: POSIX-shell payload and buffering model checks (Bash unavailable).' }
 
@@ -200,7 +229,14 @@ log() {
     $script:stopExit = 0
     $script:ignoreSignals = $false
     $script:deviceCommands = @()
-    function adb { $global:LASTEXITCODE = 0 }
+    function adb {
+        $global:LASTEXITCODE = 0
+        if ($args -contains '-d') {
+            "2026-10-12 09:36:51.999 100 100 I RescuAR-Replay: previous session"
+            "2026-10-12 09:36:52.001 300 300 I RescuAR-NavProgress: current session"
+            "2026-10-12 09:36:52.002 300 300 I Noise: unrelated"
+        }
+    }
     function Invoke-AdbShellResult {
         param([string]$Serial, [string]$Command)
         $script:lastDeviceCommand = $Command
@@ -230,6 +266,22 @@ log() {
         return ''
     }
     function Get-FieldLogDiagnostics { param($Serial, $BaseLogPath, $Marker, $UidFilter, $PidText); return 'mocked diagnostics' }
+
+    Check ((Test-FieldLogNavigationOnDevice 'fake' '/fake/logcat') -and
+        $script:lastDeviceCommand.StartsWith("grep -q -E '^") -and
+        $script:lastDeviceCommand.Contains('NavProgress|RouteProgress|NavigationQuality|Replay')) `
+        'pre-walk verification detects real navigation records without printing app messages'
+    $script:emissionExit = 1
+    Check (-not (Test-FieldLogNavigationOnDevice 'fake' '/fake/logcat')) `
+        'a persisted shell marker alone does not establish navigation capture'
+    $script:emissionExit = 0
+    $recoveryPath = Export-FieldLogRingRecovery 'fake' '2026-10-12 09:36:52' $testDirectory
+    $recoveryText = Get-Content -LiteralPath $recoveryPath -Raw
+    $recoveryQuality = Get-FieldCaptureQuality @($recoveryPath) $session $false $false
+    Check ($recoveryText.Contains('current session') -and -not $recoveryText.Contains('previous session') -and
+        -not $recoveryText.Contains('unrelated') -and $recoveryQuality.NavigationEvents -eq 1 -and
+        -not $recoveryQuality.CaptureComplete) `
+        'ring recovery salvages only current app evidence and stays incomplete'
 
     Check (Confirm-FieldLogMarker -Serial 'fake' -BaseLogPath '/fake/logcat' -Marker $marker -MinimumPriority 'D' -PidText '123') `
         'startup polls until a delayed file write contains the exact marker'
@@ -303,6 +355,10 @@ finally {
     Remove-Item -LiteralPath (Join-Path $testDirectory 'logcat-001.txt') -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $testDirectory 'logcat-002.txt') -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $testDirectory 'marker-check.sh') -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $testDirectory 'logcat-ring-recovery.txt') -Force -ErrorAction SilentlyContinue
+    foreach ($fileName in 'logcat.pid', 'logger.status', 'logger-limits.txt', 'logger-exit.txt', 'logcat-arguments.txt') {
+        Remove-Item -LiteralPath (Join-Path $testDirectory $fileName) -Force -ErrorAction SilentlyContinue
+    }
     Remove-Item -LiteralPath $testDirectory -Force
 }
 Write-Host "$passed field-log regression checks passed."

@@ -48,6 +48,17 @@ void Check(bool condition, string name)
     passed++;
     Console.WriteLine($"PASS: {name}");
 }
+if (args.Contains("--ar-chevron-guidance"))
+{
+    ArrivalArrowChecks.Run(Check);
+    ARRoutePresentationChecks.Run(Check);
+    PresentedRouteCueChecks.Run(Check);
+    ARRouteObstructionChecks.Run(Check);
+    ARRegistrationChecks.Run(Check);
+    await MldGuidanceOwnershipChecks.RunAsync(Check);
+    Console.WriteLine($"{passed} chevron guidance, obstruction, and placement checks passed.");
+    return;
+}
 if (args.Contains("--field-replay"))
 {
     NavigationReplayCaptureChecks.Run(Check);
@@ -1117,30 +1128,7 @@ Check(await new MLDARIntegrationService(directOnline).RequestRouteWithRoadApproa
 
 Check(RoadApproachCuePolicy.TryGetDirection(C(0),C(10),90,out var forwardDirection,out _) &&
     Math.Abs(forwardDirection.X)<0.001 && Math.Abs(forwardDirection.Y+1)<0.001,
-    "floor arrow uses the same geographic-to-AR yaw as the screen cue");
-var arrowGeometry = RoadApproachArrowGeometry.Create(new(0,-1));
-Check(arrowGeometry.Length == 3 && arrowGeometry.All(part =>
-    part.End == new System.Numerics.Vector2(0,-2)) &&
-    Math.Abs(arrowGeometry[1].Start.X + arrowGeometry[2].Start.X)<0.001,
-    "ground arrow has one shaft and two symmetric wings aimed at the road");
-Check(RoadApproachArrowGeometry.Create(new(float.NaN,0)).Length == 0 &&
-    RoadApproachArrowGeometry.Create(default).Length == 0,
-    "invalid floor arrow directions create no geometry");
-Check(RoadApproachArrowGeometry.Create(new(8,0)).All(part => part.End.X == 2 &&
-    part.End.Y == 0), "direction magnitude cannot stretch the floor arrow into a connector line");
-
-Check(arrowGeometry.All(part =>
-{
-    var transform = new Evergine.Framework.Graphics.Transform3D
-    {
-        LocalRotation = new Evergine.Mathematics.Vector3(0, part.YawRadians, 0)
-    };
-    var forward = Evergine.Mathematics.Vector3.Transform(
-        Evergine.Mathematics.Vector3.UnitZ, transform.LocalOrientation);
-    var expected = System.Numerics.Vector2.Normalize(part.End - part.Start);
-    return Math.Abs(forward.X - expected.X) < 0.001 &&
-        Math.Abs(forward.Z - expected.Y) < 0.001;
-}), "Evergine arrow parts point toward their endpoints using radians");
+    "screen approach cue uses the geographic-to-AR yaw");
 
 var arrowGeneration = new ARRenderGenerationToken(1,2,3);
 var arrowState = new ARRoadApproachBridge.Snapshot(true,new(0,-1),C(0),12,now,

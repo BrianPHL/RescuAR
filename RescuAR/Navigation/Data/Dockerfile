@@ -48,19 +48,22 @@ RUN set -eu; \
         echo "OSM version normalization failed: multiple object versions remain." >&2; \
         exit 1; \
     fi; \
-    osmium check-refs /data/map.osm.pbf
+    osmium check-refs /data/map.osm.pbf; \
+    python3 -c 'import json; print(json.load(open("/data/routing-manifest.json"))["datasetId"])' > /data/routing-version
 
 FROM ${OSRM_IMAGE} AS builder
 
 WORKDIR /data
 COPY --from=merger /data/map.osm.pbf /data/map.osm.pbf
 COPY --from=merger /data/routing-manifest.json /data/routing-manifest.json
+COPY --from=merger /data/routing-version /data/routing-version
 COPY profiles/evacuation-foot.lua /opt/evacuation-foot.lua
 COPY profiles/evacuation-access.lua /opt/evacuation-access.lua
 COPY --from=merger /policy/profiles/evacuation-policy.lua /opt/evacuation-policy.lua
 ENV LUA_PATH="/opt/?.lua;/opt/?/init.lua;;"
 
-RUN osrm-extract -p /opt/evacuation-foot.lua --small-component-size 1 /data/map.osm.pbf \
+RUN osrm-extract -p /opt/evacuation-foot.lua --small-component-size 1 \
+        --data_version "$(cat /data/routing-version)" /data/map.osm.pbf \
     && osrm-partition /data/map.osrm \
     && osrm-customize /data/map.osrm
 

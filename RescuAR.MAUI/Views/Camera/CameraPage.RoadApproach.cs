@@ -237,7 +237,7 @@ public partial class CameraPage
         var destination = NavigationDestinationBridge.Current;
         var frame = ARCameraPoseBridge.CurrentFrame;
         bool onSharedRoad = cue is { ReturningToRoute: false, Owner.Role: "MAPPED_TARGET" } &&
-            lastFloorWalkingLine is { Available: false, Kind: WalkingLineKind.SharedRoad } line &&
+            lastFloorWalkingLine is { Mapped: false, Kind: WalkingLineKind.SharedRoad } line &&
             ReferenceEquals(line.Route, activeRoute) && line.Trip == activeDestinationVersion;
         if (onSharedRoad)
         {
@@ -293,7 +293,7 @@ public partial class CameraPage
             if (direction.LengthSquared() < 1) { ARRoadApproachBridge.Clear(); return false; }
             registeredDirection = direction;
             worldTarget = new Vector2(targetReference.WorldX, targetReference.WorldZ);
-            // The panel and the floor arrow use the same mapped target.
+            // The locator points to the registered mapped target.
             var localDirection = Vector3.Transform(new Vector3(direction.X, 0, direction.Y),
                 Quaternion.Inverse(Quaternion.Normalize(rotation)));
             angle = Math.Atan2(localDirection.X, -localDirection.Z) * 180 / Math.PI;

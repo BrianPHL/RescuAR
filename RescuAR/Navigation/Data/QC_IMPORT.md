@@ -44,8 +44,10 @@ After reviewing coverage and facility reachability:
    Docker also give a complete central bundle precedence, so retained historical
    files cannot silently contaminate it. A partial or mismatched bundle fails.
 4. Build/install the app and build/deploy MLD together. Compare the app's logged
-   dataset ID with the server startup manifest. OSRM responses do not yet carry
-   a dataset identity handshake; do not infer deployment parity from an HTTP success.
+   dataset ID with the server startup manifest and the route response's
+   `data_version`. Qualifying MLD floor segments also require node annotations
+   that match the app's directed walking edges. A successful route can still use
+   geographic guidance without drawing floor chevrons.
 5. Repeat local route checks in each area and intended cross-area trips, then
    perform the original field walks. Missing OSM passages require verified edits
    in the common source used by both engines.

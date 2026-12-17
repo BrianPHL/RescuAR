@@ -589,6 +589,8 @@ public sealed partial class ArCoreService : IArCoreService
             session.Configure(
                 config);
 
+            ARCameraSpatialController.SetRouteDepthOcclusionEnabled(depthModeEnabled);
+
             Log.Debug(
                 Tag,
                 "ARCore configuration applied successfully.");
@@ -3369,9 +3371,7 @@ public sealed partial class ArCoreService : IArCoreService
         bool nearbyRouteAvailable =
             ARRouteRenderer.DepthOcclusionRequested &&
             powerThermalDecision.RouteDepthAllowed &&
-            route.IsAvailable &&
-            ARRouteVisualPolicy.HasNearbyRoute(
-                route.Points);
+            route.IsAvailable;
 
         if (!flood.IsAvailable &&
             !nearbyRouteAvailable)

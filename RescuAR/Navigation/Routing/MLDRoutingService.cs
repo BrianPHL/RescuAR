@@ -70,6 +70,13 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
                     15)
         };
 
+    private static readonly Lazy<Task<MldWalkingLineEvidence?>> walkingLineEvidence = new(
+        () => Task.Run<MldWalkingLineEvidence?>(async () =>
+        {
+            RoadGraph graph = await NavigationDataBootstrap.GetRoadGraphAsync().ConfigureAwait(false);
+            return new MldWalkingLineEvidence(NavigationDataBootstrap.DatasetId, graph);
+        }));
+
     private readonly string[] baseUrls;
     private readonly HttpClient httpClient;
 
@@ -658,20 +665,26 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
         // current origin. Do not reuse a cached response for a previous walk.
         using var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
         request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
-        using HttpResponseMessage response = await httpClient.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
         string json =
-            await response.Content.ReadAsStringAsync(
-                cancellationToken);
+            await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
         if (response.IsSuccessStatusCode)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            using JsonDocument document = ParseResponseDocument(json);
+            var root = document.RootElement;
+            string? version = root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("data_version", out var reported) &&
+                reported.ValueKind == JsonValueKind.String ? reported.GetString() : null;
             return ParseRoutes(
-                json,
+                root,
                 algorithmName,
                 new RouteProvenance("MLD", DatasetId: response.Headers.TryGetValues("X-RescuAR-Dataset-Id", out var ids)
                     ? DiagnosticToken(ids.FirstOrDefault()) : "unreported",
-                    RequestedCoordinates: coordinates.ToArray()));
+                    RequestedCoordinates: coordinates.ToArray()),
+                version);
         }
 
         if ((int)response.StatusCode <
@@ -700,14 +713,10 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
     }
 
     private static IReadOnlyList<RouteResult> ParseRoutes(
-        string json,
+        JsonElement root,
         string algorithmName,
-        RouteProvenance provenance)
+        RouteProvenance provenance, string? version)
     {
-        using JsonDocument document = ParseResponseDocument(json);
-
-        JsonElement root =
-            document.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("OSRM response must be an object.");
         var snapped = new List<GeoCoordinate>();
@@ -718,9 +727,16 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
                     pair[0].ValueKind == JsonValueKind.Number && pair[1].ValueKind == JsonValueKind.Number &&
                     pair[0].TryGetDouble(out double lon) && pair[1].TryGetDouble(out double lat) &&
                     new GeoCoordinate(lat, lon) is { IsValid: true } coordinate) snapped.Add(coordinate);
-        provenance = (provenance ?? RouteProvenance.Unreported) with { SnappedWaypoints = snapped.ToArray(),
-            DataVersion = root.TryGetProperty("data_version", out var dataVersion) && dataVersion.ValueKind == JsonValueKind.String
-                ? DiagnosticToken(dataVersion.GetString()) : "unreported" };
+        string embeddedDataset = NavigationDataBootstrap.DatasetId;
+        bool canPrepareWalkingLine = NavigationDataBootstrap.HasCentralDataset && version is { Length: 72 } &&
+            version.StartsWith("central-", StringComparison.Ordinal) &&
+            (embeddedDataset == "uninitialized" || version == embeddedDataset);
+        provenance = provenance with
+        {
+            SnappedWaypoints = snapped.ToArray(),
+            DatasetId = canPrepareWalkingLine && version == embeddedDataset ? version! : provenance.DatasetId,
+            DataVersion = DiagnosticToken(version)
+        };
 
         string code =
             root.TryGetProperty(
@@ -768,7 +784,7 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
             RouteResult? route =
                 ParseRouteElement(
                     routeElement,
-                    algorithmName, provenance);
+                    algorithmName, provenance, canPrepareWalkingLine ? version : null);
 
             if (route is not null)
             {
@@ -806,7 +822,7 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
 
     private static RouteResult? ParseRouteElement(
         JsonElement route,
-        string algorithmName, RouteProvenance provenance)
+        string algorithmName, RouteProvenance provenance, string? walkingLineVersion)
     {
         if (route.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("OSRM route must be an object.");
@@ -836,6 +852,7 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
 
         List<RoutePoint> points =
             new();
+        List<GeoCoordinate>? rawCoordinates = walkingLineVersion is not null ? new() : null;
 
         GeoCoordinate? previous =
             null;
@@ -864,6 +881,7 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
             {
                 throw new InvalidDataException("OSRM geometry contains an invalid coordinate.");
             }
+            rawCoordinates?.Add(coordinate);
 
             if (previous is GeoCoordinate prior)
             {
@@ -901,10 +919,12 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
             Math.Abs(apiDistanceMeters - totalDistanceMeters) > 5.0)
             AndroidLog.Warn(LogTag, $"OSRM distance differs from geometry: api={apiDistanceMeters:F1} m, geometry={totalDistanceMeters:F1} m.");
 
-        return new RouteResult(
-            points,
-            totalDistanceMeters,
-            algorithmName, provenance);
+        return new RouteResult(points.AsReadOnly(), totalDistanceMeters, algorithmName, provenance)
+        {
+            DeferredWalkingLineEvidence = rawCoordinates is not null && walkingLineVersion is not null
+                ? MldWalkingLineEvidence.DeferMatch(walkingLineVersion, route, rawCoordinates, points.Count, walkingLineEvidence)
+                : null
+        };
     }
 
     private static string DiagnosticToken(string? value) => string.IsNullOrWhiteSpace(value)
@@ -1149,6 +1169,7 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
             // Guidance derives turns from the retained full polyline; unused
             // OSRM step details only inflate the response and JSON document.
             "?overview=full&geometries=geojson&steps=false" +
+            (NavigationDataBootstrap.HasCentralDataset ? "&annotations=nodes" : string.Empty) +
             alternativesQuery + "&radiuses=" + radiuses;
     }
 

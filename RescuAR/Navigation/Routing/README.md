@@ -20,8 +20,9 @@ The exact embedded data/policy identity appears in startup diagnostics.
 MLD reads original OSM PBF through `Navigation/Data/Dockerfile`, using
 `profiles/evacuation-foot.lua` and the shared `evacuation-policy.json`.
 A central PBF and manifest take precedence over historical regional inputs.
-The server prints its dataset identity at startup. This is operator evidence;
-OSRM route responses currently provide no app/server identity handshake.
+The server prints its dataset identity at startup. With a central bundle, OSRM
+also returns the extraction's `data_version`. The Android app compares it with
+its embedded bundle before using OSRM node annotations as walking-line evidence.
 Map updates require a new extraction, image build and deployment.
 
 See [QC_IMPORT.md](../Data/QC_IMPORT.md) for the common-source export and
@@ -89,16 +90,24 @@ continue during AR startup or pauses. Heading recovery reuses the active route
 without restarting geographic progress. AR windows still require current session
 heading, tracking, an anchor and independent road-entry evidence.
 
-An A* or MLD floor ribbon requires mapped walking geometry on the forward part
-of the route. A* carries walking access and source edge information with its
-route segments. The current OSRM response does not carry that evidence, so its
-ordinary geographic route uses the maneuver card and 2D map. The floor ribbon
-and associated cyan locator stop at the first span without qualifying evidence.
-Sidewalk tags on a roadway centerline cannot supply a separate walking line.
-An unsupported span uses the geographic maneuver card or 2D Map. The complete
-geographic route, measured progress, and arrival eligibility remain independent
-of this display limit. Mapped walking geometry still needs physical alignment
-checks and can contain temporary obstacles.
+Floor chevrons require a contiguous mapped walkway or marked crossing ahead of
+the user. A* carries walking access and source edge information with its route
+segments. MLD can qualify segments when node annotations identify directed
+walking edges in an identical central bundle. The accepted route is available
+for geographic guidance while the app prepares the local evidence for AR. Once
+ready, that evidence applies to the same route and the usual placement checks
+can publish a window. Legacy bundles, responses without
+matching identity and ambiguous edges use the maneuver card and 2D Map. Sidewalk
+tags on a roadway centerline supply no path to pin the chevrons to. World cues
+stop before an unsupported span. Geographic progress and arrival eligibility
+remain independent of the floor display.
+
+GPS paired with an AR pose must support the registered placement on the walking
+line. Weak placement evidence holds the floor cues while geographic guidance
+continues. Chevrons stay world-anchored and move through the window as the user
+advances. A lightweight character points along the same route where the
+qualified window has room for its footprint and a chevron. Under elevated
+workload or power saver the decorative glow becomes static.
 Near the end of an A* route with an unmapped gap to the selected destination,
 Camera explains where mapped guidance ends and asks the user to verify marked
 pedestrian access. It does not extend the walking route across the gap. Add an
@@ -156,9 +165,13 @@ Route changes do not restart ARCore. After tracking
 recovery or a world-frame change, the camera remains visible while route and
 ground overlays wait for a pose from the new tracking epoch and world frame.
 
-Depth occlusion uses the native image timestamp and projection from the matching
-camera pose. Route and flood renderers can reuse that copy for up to 250 ms while
-its tracking epoch, world frame and zoom still match. Permanent surface detach
+Depth uses the native image timestamp and projection from the matching camera
+pose. The route obstruction check looks for raised geometry within the mapped
+walking corridor. It can hide the full world guidance when the corridor appears
+blocked. Missing or stale evidence cannot clear a confirmed hold. The geographic
+guidance and 2D Map remain available. A compatible Depth frame can be reused by
+the renderers for up to 250 ms while its tracking epoch, world frame and zoom
+still match. Permanent surface detach
 stops draws and hands off Vulkan cleanup before a replacement graphics context
 can start. Temporary surface recreation retains the graphics context.
 
@@ -207,6 +220,7 @@ From the repository root:
 dotnet run --project tests/RescuAR.RegressionChecks/RescuAR.RegressionChecks.csproj -- --field-cadence
 dotnet run --project tests/RescuAR.RegressionChecks/RescuAR.RegressionChecks.csproj -- --offline-handoff
 dotnet run --project tests/RescuAR.RegressionChecks/RescuAR.RegressionChecks.csproj -- --ar-audit
+dotnet run --project tests/RescuAR.RegressionChecks/RescuAR.RegressionChecks.csproj -- --ar-chevron-guidance
 dotnet run --project tests/RescuAR.RegressionChecks/RescuAR.RegressionChecks.csproj -- --field-replay
 python tests/routing-bundle-checks.py
 ./build/Verify-ARCoreReleaseReadiness.ps1

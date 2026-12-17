@@ -1,6 +1,7 @@
 using RescuAR.Diagnostics;
 using System;
 using System.Buffers;
+using System.Numerics;
 using System.Threading;
 
 namespace RescuAR.AR;
@@ -42,12 +43,12 @@ public static class ARDepthOcclusionBridge
         get { lock (sync) return rentedBufferCount - returnedBufferCount; }
     }
 
-    internal static DepthReadLease? Acquire()
+    internal static DepthReadLease? Acquire(long afterFrameTimestamp = 0)
     {
         lock (sync)
         {
             var publication = GetCurrentLocked();
-            if (publication is null) return null;
+            if (publication is null || publication.Snapshot.FrameTimestamp <= afterFrameTimestamp) return null;
             publication.ReaderCount++;
             return new DepthReadLease(publication);
         }
@@ -83,8 +84,11 @@ public static class ARDepthOcclusionBridge
         ArgumentNullException.ThrowIfNull(viewToTextureUv);
 
         var metadata = spatial.Metadata;
-        var groundState = spatial.Anchor.GroundState;
-        float groundWorldY = spatial.Anchor.IsAvailable ? spatial.Anchor.PositionY : 0.0f;
+        var anchor = spatial.Anchor;
+        var groundState = anchor.GroundState;
+        Vector3 groundPosition = anchor.IsAvailable
+            ? new(anchor.PositionX, anchor.PositionY, anchor.PositionZ) : default;
+        Vector3 groundNormal = anchor.HasRotation ? Vector3.Transform(Vector3.UnitY, anchor.Rotation) : default;
         if (imageTimestamp <= 0 || imageTimestamp != metadata.FrameTimestamp ||
             !ARCameraPoseBridge.IsCurrentTrackingFrame(spatial) ||
             width <= 0 ||
@@ -97,7 +101,8 @@ public static class ARDepthOcclusionBridge
             (double)rotationX * rotationX + (double)rotationY * rotationY +
                 (double)rotationZ * rotationZ + (double)rotationW * rotationW < 0.0001 ||
             !float.IsFinite(principalPointX) || !float.IsFinite(principalPointY) ||
-            !float.IsFinite(groundWorldY) ||
+            !float.IsFinite(groundPosition.X) || !float.IsFinite(groundPosition.Y) ||
+            !float.IsFinite(groundPosition.Z) ||
             (groundState.HasGroundReference && groundState.RenderGeneration != metadata.Generation) ||
             !float.IsFinite(focalLengthX) ||
             !float.IsFinite(focalLengthY) ||
@@ -141,7 +146,8 @@ public static class ARDepthOcclusionBridge
                 textureWidth,
                 textureHeight,
                 groundState,
-                groundWorldY);
+                groundPosition,
+                groundNormal);
 
             RetireCurrentBufferLocked();
             current = new PublishedDepth(next);
@@ -274,7 +280,8 @@ public static class ARDepthOcclusionBridge
             int textureWidth,
             int textureHeight,
             ARGroundStateBridge.GroundStateSnapshot groundState,
-            float groundWorldY)
+            Vector3 groundWorldPosition,
+            Vector3 groundNormal)
         {
             Version = version;
             Metadata = metadata;
@@ -298,7 +305,8 @@ public static class ARDepthOcclusionBridge
             TextureWidth = textureWidth;
             TextureHeight = textureHeight;
             GroundState = groundState;
-            GroundWorldY = groundWorldY;
+            GroundWorldPosition = groundWorldPosition;
+            GroundNormal = groundNormal;
         }
 
         public long Version { get; }
@@ -333,7 +341,9 @@ public static class ARDepthOcclusionBridge
         public bool GroundIsProvisional => GroundTrust == ARGroundTrust.Provisional;
         public bool GroundIsVerified => GroundTrust == ARGroundTrust.Verified;
         public long GroundReferenceGeneration => GroundState.ReferenceGeneration;
-        public float GroundWorldY { get; }
+        public Vector3 GroundWorldPosition { get; }
+        public Vector3 GroundNormal { get; }
+        public float GroundWorldY => GroundWorldPosition.Y;
         public bool IsFresh => Metadata.IsFresh(MaximumDepthAgeMilliseconds, Environment.TickCount64);
     }
 }

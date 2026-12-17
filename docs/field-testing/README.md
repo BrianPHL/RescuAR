@@ -91,7 +91,9 @@ package must explicitly use `RescuArDiagnosticBuild=false` and be checked with
 - Diagnostic logging does not bypass Depth crash protections. SM-A546E/API 34
   and SM-A546E or SM-A156E/API 36+ retain the baseline quarantine. A controlled
   diagnostic experiment requires `rescuar.arcore.force_depth_on`; explicit
-  `force_depth_off` takes precedence. Route-depth occlusion is separately opt-in.
+  `force_depth_off` takes precedence. A qualified AR route requests obstruction
+  Depth where supported. A thermal pause can withhold it while geographic
+  guidance remains available.
 
 The [November 2 cadence recovery report](2026-11-02-samsung-honor-cadence-recovery.md)
 records the prior cadence change and its local candidate evidence. The earlier
@@ -186,17 +188,33 @@ a matching screen recording and logs for each trial.
     interruption, expect old occlusion and placement to drop out until compatible
     camera, pose and Depth data return. Record mask misalignment, camera gaps or
     image exhaustion.
-13. Repeat a mapped walking segment with and without a parked vehicle nearby.
-    Record whether the ribbon follows the same mapped line in both trials and
-    whether it draws over the vehicle in the obstructed trial. Keep the Depth
-    configuration the same. Record device temperature if a camera interruption
-    recurs during ordinary use.
+13. From a safe standing position, compare a clear mapped walking segment, an
+    object beside the segment, and staged obstructions in the segment such as a
+    parked vehicle and a thin post. Keep the Depth configuration the same. Record
+    when the full chevron trail, character and locator disappear, whether adjacent
+    objects cause false holds, and when the overlay returns. Turn the camera away
+    during a confirmed hold to check that missing coverage does not clear it.
+    Repeat on the baseline Depth-disabled device and record the unavailable state.
 14. Repeat the MLD walk through the alignment hold while collecting exact logs.
     Track the elapsed time between withdrawal of the expired reference and a
     newly registered camera draw. Verify that the text and route distance keep
-    updating during the hold and that any returning ribbon follows the sidewalk.
+    updating during the hold and that any returning chevrons follow the sidewalk.
 
-After a trial, collect existing device evidence from the repository root:
+Before a disconnected walk, connect the recording phone over ADB and start the
+field logger from the repository root. Start a short route, then verify that the
+logger persisted a navigation event. Disconnect and reconnect USB briefly, then
+run `-Verify` again before leaving:
+
+```powershell
+./RescuAR-FieldLog.ps1 -Start -AppOnly
+./RescuAR-FieldLog.ps1 -Verify
+```
+
+After the walk, run `./RescuAR-FieldLog.ps1 -Collect`. An incomplete capture can
+include separate Android ring-buffer recovery. The recovery can still have
+missing events, and the primary capture remains marked incomplete.
+
+For a connected trial, collect existing device evidence from the repository root:
 
 ```powershell
 ./build/Capture-NavigationFieldEvidence.ps1 -DeviceSerial DEVICE_SERIAL -TrialName honor-astar-outbound -OutputDirectory artifacts/field-trials/honor-astar-outbound
@@ -212,34 +230,40 @@ lists the launch override; record that override explicitly.
 
 ## A* walking-line and camera guidance checks
 
-Use the same identified diagnostic APK on the Honor X9B and Galaxy A54. Keep
-the default Depth settings. Confirm the `A-STAR` provider and keep a matching
+Repeat the walking-line checks with A* and MLD. Use the same identified
+diagnostic APK on the Honor X9B and Galaxy A54. Keep
+the default Depth settings. Confirm the active provider and keep a matching
 screen recording and private field capture. Choose a safe route with a mapped
 footway or separate sidewalk, a corner, and a stretch of ordinary road or an
 unverified entrance. Include a marked crossing if one can be observed safely.
 
-1. Start on the mapped path. Once tracking and alignment qualify, expect cyan
-   on the mapped path. Compare it with visible landmarks. A sidewalk tag on a
-   roadway alone should leave the geographic card and 2D Map available.
-2. Approach the end of mapped walking geometry. Expect the ribbon and arrow
-   to stop at the boundary and drop out on the unsupported span. Verify the
+1. Start on the mapped path. Once tracking and alignment qualify, expect a
+   trail of glowing cyan chevrons on the mapped path and a character pointing
+   along it where there is room. Measure the lateral placement against known
+   sidewalk edges. Check a parallel sidewalk and a building corner for sideways
+   jumps and misleading placement. A sidewalk tag on a roadway alone should
+   leave the geographic card and 2D Map available.
+2. Approach the end of mapped walking geometry. Expect the chevrons to stop at
+   the boundary and the world guidance to drop out on the unsupported span. Verify the
    geographic instructions continue, the app does not ask you to find cyan,
    and 2D Map still shows the complete route. Resume on a later mapped footway
    and expect cyan to return after normal qualification.
 3. From a safe stationary point, pan left and right across the path and turn
-   the phone back toward it. Expect a locator only when the drawable route is
-   off-screen. When cyan returns to view, expect the locator to disappear.
-   At the corner, check that the card does not direct you straight through a
-   visible turn. Repeat while moving slowly along the mapped path.
+   the phone back toward it. Expect the chevrons to stay fixed in the world and
+   a locator only when the drawable route is off-screen. Walk slowly forward.
+   Expect chevrons to disappear behind progress and appear ahead as the trail
+   advances. At the corner, check that the trail and character turn with the
+   path and that the maneuver card agrees.
 4. Switch AR → 2D → AR and briefly interrupt tracking. Expect geographic
    guidance while cyan is withheld. When the overlay returns, check for old
-   arrows, contradictory prompts, and skipped turns. Repeat one online MLD
-   trip to check guidance with the other provider.
+   chevrons, contradictory prompts, and skipped turns. Repeat with both providers.
+   For an MLD trip with geographic guidance only, capture the app and server
+   routing data identities and the reason walking-line evidence was unavailable.
 5. At the destination, check that proximity leaves the route active and that
    **Keep guiding** does the same. Confirm only at the entrance. Expect the
    completion screen to identify the result as user-confirmed.
 
-Record clip times for the first useful ribbon, boundary exit and re-entry,
+Record clip times for the first useful chevron, boundary exit and re-entry,
 corner, and any cue or overlay mismatch. Collect the log bundle immediately
 after the trial with [the field collector](navigation-replay.md#collect-and-extract).
 
@@ -267,7 +291,12 @@ completed draw. Camera gaps are measured between distinct presented images, so
 record any outage that lasts through the end of the trial separately. Conversion
 timing includes time until the app observes GPU completion. Managed heap samples
 and post-trial Android process memory snapshots describe different things. Report
-growth only when the trial contains comparable samples over time.
+growth only when the trial contains comparable samples over time. Compare a
+clear-path walk and a blocked-path walk on the same route and device. Record
+Depth availability, frame cadence, workload mode, battery temperature and
+placement/obstruction outcomes together. During naturally occurring warm or
+power-saving operation, confirm that decorative animation can stop while the
+placement confidence requirements remain in force.
 
 Use the individual slow samples and Android skipped-frame/render-stall events
 in the performance report to compare logcat times and process IDs. Slow samples

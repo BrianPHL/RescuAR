@@ -30,7 +30,7 @@ public partial class CameraPage
     private sealed record Custom2DOrigin(string Name, string Subtitle, GeoCoordinate Coordinate);
 
     private readonly CameraMapViewportPolicy cameraMapViewport = new();
-    private RouteResult? cameraMapRenderedRoute;
+    private string? cameraMapRenderedGeometry;
     private long cameraMapRenderedTrip = -1;
     private RouteResult? cameraDirectionsRoute;
     private long cameraDirectionsTrip = -1;
@@ -39,6 +39,7 @@ public partial class CameraPage
     private bool? cameraMapHadLocation;
     private bool cameraLocationPermissionDenied;
     private LocationReading? cameraMapLastMeasuredLocation;
+    private bool? cameraOriginShowsAuto;
 
     // 2D-Map-only optional custom starting point (never used by AR Route).
     private Custom2DOrigin? _custom2DMapOrigin;
@@ -69,38 +70,23 @@ public partial class CameraPage
     private void Update2DMapOriginCardUi()
     {
         if (mapFromLocationLabel is null) return;
-        mapFromLocationLabel.FormattedText = null;
-        var gpsMarker = GetCameraMapLocationMarker();
-
-        if (_custom2DMapOrigin is { } custom)
-        {
-            if (mapFromModeLabel is not null)
-                mapFromModeLabel.Text = "From · Custom start (2D preview)";
-            mapFromLocationLabel.Text = custom.Name;
-            if (mapFromIconBadge is not null)
-                mapFromIconBadge.BackgroundColor = Color.FromArgb("#E8F1FB");
-            if (mapFromIconPath is not null)
-                mapFromIconPath.Fill = new SolidColorBrush(Color.FromArgb("#1D6FA5"));
-        }
-        else
-        {
-            if (mapFromModeLabel is not null)
-                mapFromModeLabel.Text = "From · Automatic GPS";
-            mapFromLocationLabel.Text = gpsMarker?.Label ?? "Your current location (acquiring GPS…)";
-            if (mapFromIconBadge is not null)
-                mapFromIconBadge.BackgroundColor = Color.FromArgb("#E5F3F0");
-            if (mapFromIconPath is not null)
-                mapFromIconPath.Fill = new SolidColorBrush(Color.FromArgb("#00747D"));
-        }
-
+        string? gpsLabel = GetCameraMapLocationMarker()?.Label;
+        SetLabelText(mapFromLocationLabel, _custom2DMapOrigin?.Name ?? gpsLabel ??
+            "Your current location (acquiring GPS…)");
         if (originAutomaticStatusLabel is not null)
-        {
-            originAutomaticStatusLabel.Text = gpsMarker is not null
-                ? $"Automatic · {gpsMarker.Value.Label}"
-                : "Automatic GPS · Live turn-by-turn guidance";
-        }
+            SetLabelText(originAutomaticStatusLabel, gpsLabel is not null
+                ? $"Automatic · {gpsLabel}"
+                : "Automatic GPS · Live turn-by-turn guidance");
 
         bool isAuto = _custom2DMapOrigin is null;
+        if (cameraOriginShowsAuto == isAuto) return;
+        cameraOriginShowsAuto = isAuto;
+        if (mapFromModeLabel is not null)
+            mapFromModeLabel.Text = isAuto ? "From · Automatic GPS" : "From · Custom start (2D preview)";
+        if (mapFromIconBadge is not null)
+            mapFromIconBadge.BackgroundColor = Color.FromArgb(isAuto ? "#E5F3F0" : "#E8F1FB");
+        if (mapFromIconPath is not null)
+            mapFromIconPath.Fill = new SolidColorBrush(Color.FromArgb(isAuto ? "#00747D" : "#1D6FA5"));
         if (originAutomaticCard is not null)
         {
             originAutomaticCard.Stroke = new SolidColorBrush(Color.FromArgb(isAuto ? "#00747D" : "#DFEAE7"));
@@ -439,17 +425,15 @@ public partial class CameraPage
         if (!CanSpeakCurrentRoute()) CancelCameraInstructionSpeech();
         if (currentCameraModuleView != CameraModuleViewMode.Map2D) return;
 
-        if (!ReferenceEquals(cameraMapRenderedRoute, route) || cameraMapRenderedTrip != destination.Version)
-        {
-            cameraMapRenderedRoute = route;
-            cameraMapRenderedTrip = destination.Version;
+        if (!string.Equals(cameraMapRenderedGeometry, route?.GeometryFingerprint, StringComparison.Ordinal) ||
+            cameraMapRenderedTrip != destination.Version)
             InitializeOrRefresh2DCameraMap();
-        }
-        RefreshCameraMapLocationPin();
+        else
+            RefreshCameraMapLocationPin();
         var reading = GetCameraMapReading();
         Update2DMapOriginCardUi();
-        mapSearchOrderLabel.Text = cameraDirectoryRefreshing ? "Fetching shelters…"
-            : $"{EvacuationDirectoryRuntime.Current.Current.Centers.Count} shelters · {(_custom2DMapOrigin is not null ? "nearest to start" : (reading is null ? "by name" : "nearest first"))}";
+        SetLabelText(mapSearchOrderLabel, cameraDirectoryRefreshing ? "Fetching shelters…"
+            : $"{EvacuationDirectoryRuntime.Current.Current.Centers.Count} shelters · {(_custom2DMapOrigin is not null ? "nearest to start" : (reading is null ? "by name" : "nearest first"))}");
         if (cameraMapHadLocation != (reading is not null))
         {
             cameraMapHadLocation = reading is not null;
@@ -464,24 +448,26 @@ public partial class CameraPage
         endNavigationButton.IsVisible = navigating;
         startRoutingButton.IsVisible = !destination.IsAvailable && _selectedShelterFor2DMap is not null && !safeZoneConfirmed;
         exploreSafeZonesButton.IsVisible = !destination.IsAvailable && _selectedShelterFor2DMap is null && !safeZoneConfirmed;
-        mapRouteDestinationNameLabel.Text = _activeRouteUsesCustom2DOrigin && _custom2DMapOrigin is { } activeCustomOrigin
+        SetLabelText(mapRouteDestinationNameLabel, _activeRouteUsesCustom2DOrigin && _custom2DMapOrigin is { } activeCustomOrigin
             ? $"From: {activeCustomOrigin.Name} → {destination.Name}"
-            : $"To: {destination.Name}";
-        mapRouteStepsButton.Text = route is null ? "Retry" : "Steps";
+            : $"To: {destination.Name}");
+        string stepsButtonText = route is null ? "Retry" : "Steps";
+        if (mapRouteStepsButton.Text != stepsButtonText) mapRouteStepsButton.Text = stepsButtonText;
         mapRouteStepsButton.IsEnabled = !routeRequestInProgress;
+        string stats;
         if (route is null)
         {
-            mapRouteStatsLabel.Text = safeZoneConfirmed ? "Arrival confirmed"
+            stats = safeZoneConfirmed ? "Arrival confirmed"
                 : routeHazardNotice ?? routeStartupFailureMessage ?? "Calculating pedestrian route…";
             if (!safeZoneConfirmed && activeRoute is not null)
-                mapRouteStatsLabel.Text += $"\n{GetRouteHazardCoverageDescription()}";
+                stats += $"\n{GetRouteHazardCoverageDescription()}";
         }
         else if (_activeRouteUsesCustom2DOrigin)
         {
             string providerLabel = Is2DMapFallbackRoute(route)
                 ? (route.Algorithm.Contains("Direct", StringComparison.OrdinalIgnoreCase) ? "2D preview (offline direct)" : "2D preview (offline)")
                 : "2D preview";
-            mapRouteStatsLabel.Text = $"{providerLabel} · {route.TotalDistanceMeters:F0} m · ~{Math.Max(1, Math.Round(route.TotalDistanceMeters / 80)):F0} min walk\n{GetRouteHazardCoverageDescription()}";
+            stats = $"{providerLabel} · {route.TotalDistanceMeters:F0} m · ~{Math.Max(1, Math.Round(route.TotalDistanceMeters / 80)):F0} min walk\n{GetRouteHazardCoverageDescription()}";
         }
         else
         {
@@ -490,10 +476,13 @@ public partial class CameraPage
             string providerLabel = Is2DMapFallbackRoute(route)
                 ? (route.Algorithm.Contains("Direct", StringComparison.OrdinalIgnoreCase) ? "Offline 2D direct" : "Offline 2D map")
                 : offlineRouteHandoff.ProviderLabel(route);
-            mapRouteStatsLabel.Text = $"{providerLabel} · {remaining:F0} m · ~{Math.Max(1, Math.Round(remaining / 80)):F0} min walk\n{GetRouteHazardCoverageDescription()}";
+            stats = $"{providerLabel} · {remaining:F0} m · ~{Math.Max(1, Math.Round(remaining / 80)):F0} min walk\n{GetRouteHazardCoverageDescription()}";
             if (GetCameraMapLocationMarker() is { } marker)
-                mapRouteStatsLabel.Text += $"\n{marker.Label}";
+                stats += $"\n{marker.Label}";
+            if (dynamicRerouteInProgress && routeHazardNotice is null)
+                stats += "\nRecalculating route…";
         }
+        SetLabelText(mapRouteStatsLabel, stats);
 
         RefreshCameraMapTurnGuidance(route);
         if (cameraOpenDirectionsWhenReady && route is not null)
@@ -518,11 +507,12 @@ public partial class CameraPage
                 return;
             }
 
-            turnDirectionIconLabel.Source = "lucide_arrow_up_teal.png";
-            turnInstructionLabel.Text = _custom2DMapOrigin is { } custom
+            SetTurnGuidanceStyle(correctiveGuidance: false);
+            SetGuidanceImage(turnDirectionIconLabel, "lucide_arrow_up_teal.png");
+            SetLabelText(turnInstructionLabel, _custom2DMapOrigin is { } custom
                 ? $"Route preview from {custom.Name}"
-                : "2D route preview";
-            turnDistanceLabel.Text = $"{route.TotalDistanceMeters:F0} m to {activeDestinationName} · Tap Steps for turns";
+                : "2D route preview");
+            SetLabelText(turnDistanceLabel, $"{route.TotalDistanceMeters:F0} m to {activeDestinationName} · Tap Steps for turns");
             SetTurnGuidanceVisible(true);
             return;
         }
@@ -539,17 +529,16 @@ public partial class CameraPage
             SetTurnGuidanceVisible(false);
             return;
         }
-        turnDirectionIconLabel.Source = RouteDirectionsService.Icon(guidance.Instruction);
+        SetTurnGuidanceStyle(correctiveGuidance: false);
+        SetGuidanceImage(turnDirectionIconLabel, RouteDirectionsService.Icon(guidance.Instruction));
         string text = RouteDirectionsService.Text(guidance.Instruction);
         if (RouteDirectionsService.IsTurn(guidance.Instruction) && double.IsFinite(guidance.DistanceToTurnMeters))
             text += $" in {Math.Max(0, guidance.DistanceToTurnMeters):F0} m";
-        turnInstructionLabel.Text = text;
-        turnDistanceLabel.Text = guidance.RemainingRouteMeters < .5
+        SetLabelText(turnInstructionLabel, guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.Arrive &&
+            guidance.RemainingRouteMeters < .5 ? "Near the end of the mapped route" : text);
+        SetLabelText(turnDistanceLabel, guidance.RemainingRouteMeters < .5
             ? "Check the entrance and your position"
-            : $"{guidance.RemainingRouteMeters:F0} m remaining to {activeDestinationName}";
-        if (guidance.Instruction == PedestrianTurnGuidanceService.TurnInstruction.Arrive &&
-            guidance.RemainingRouteMeters < .5)
-            turnInstructionLabel.Text = "Near the end of the mapped route";
+            : $"{guidance.RemainingRouteMeters:F0} m remaining to {activeDestinationName}");
         SetTurnGuidanceVisible(true);
         TrySpeakGuidanceCue(guidance, text);
     }

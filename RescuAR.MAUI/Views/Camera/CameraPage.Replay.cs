@@ -4,6 +4,7 @@ using RescuAR.MAUI.Services.Location;
 using RescuAR.Navigation.Guidance;
 using RescuAR.Navigation.Models;
 using RescuAR.Navigation.Progress;
+using RescuAR.Navigation.Projection;
 using RescuAR.Navigation.State;
 using RescuAR.Navigation.Timing;
 using System.Diagnostics;
@@ -111,6 +112,10 @@ public partial class CameraPage
             reading = ReplayReading(reading), evaluatedAtUtc = evaluatedAt,
             before, matched, fused, fusion, observation, stability, motion,
             geographicHeld = positionObservationHeld, arHeld = arPositionObservationHeld,
+            walkingLineAvailableAtProgress = IsMldRoute(route)
+                ? RouteWalkingLinePolicy.GetWalkableWindowMeters(route, fused.CommittedProgressMeters,
+                    LocalArNavigationPolicy.ApproachWindowMeters) > 0
+                : (bool?)null,
             yawDegrees = activeMapToArYawDegrees,
             headingTrusted = HasCurrentRouteHeading(),
             frame = new { frame.Version, frame.FrameTimestamp, frame.TrackingEpoch,

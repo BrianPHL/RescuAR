@@ -24,11 +24,13 @@ public static class RouteWalkingLinePolicy
 
         double coveredUntil = progressMeters;
         double end = progressMeters + requestedMeters;
+        var resolvedEvidence = route.GetResolvedWalkingLineEvidence();
         for (int i = RouteDistanceIndex.After(route.Points, progressMeters);
             i < route.Points.Count && coveredUntil < end; i++)
         {
             var point = route.Points[i];
-            if (point.IncomingSegment?.WalkingLine is not (WalkingLineKind.MappedWalkway or WalkingLineKind.MarkedCrossing) ||
+            var source = resolvedEvidence?[i] ?? point.IncomingSegment;
+            if (source?.WalkingLine is not (WalkingLineKind.MappedWalkway or WalkingLineKind.MarkedCrossing) ||
                 !double.IsFinite(point.DistanceFromStartMeters) || point.DistanceFromStartMeters <= coveredUntil)
                 break;
             coveredUntil = point.DistanceFromStartMeters;
@@ -54,7 +56,8 @@ public static class RouteWalkingLinePolicy
     {
         int end = RouteDistanceIndex.After(route.Points, progressMeters);
         return end > 0 && end < route.Points.Count
-            ? route.Points[end].IncomingSegment?.WalkingLine ?? WalkingLineKind.Unknown
+            ? (route.GetResolvedWalkingLineEvidence()?[end] ?? route.Points[end].IncomingSegment)?.WalkingLine ??
+                WalkingLineKind.Unknown
             : WalkingLineKind.Unknown;
     }
 }

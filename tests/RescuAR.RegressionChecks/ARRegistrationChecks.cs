@@ -51,6 +51,7 @@ internal static class ARRegistrationChecks
                 FrequentGpsCorrection(check, provider);
                 October30MapGeometry(check, provider);
                 CorrectionAndOwnership(check, provider);
+                FloorAlignment(check, provider);
                 Arrival(check, provider);
             }
             ExpiredMldReference(check);
@@ -60,6 +61,33 @@ internal static class ARRegistrationChecks
             ARRouteBridge.Clear();
             if (accepting) ARRenderGenerationBridge.Activate(previous); else ARRenderGenerationBridge.Invalidate();
         }
+    }
+
+    private static void FloorAlignment(Action<bool, string> check, string provider)
+    {
+        var route = Road(provider);
+        var gate = new RouteWalkingAlignmentPolicy();
+        var owner = new RouteWalkingAlignmentPolicy.Owner(route, 1, 1, 1, 1, 1);
+        var at = DateTimeOffset.UnixEpoch;
+        var fix = Fix(route, C(2), accuracy: 4);
+        var agreement = new RouteDisplayProgressPolicy.RegistrationDecision("REFERENCE_SUPPORTED", .35, false);
+        gate.Observe(owner, at, fix, agreement);
+        gate.Observe(owner, at, fix, agreement);
+        check(!gate.IsSupported(owner, at.AddSeconds(1)), $"{provider}: a repeated GPS fix cannot qualify the floor display");
+        gate.Observe(owner, at.AddSeconds(2), fix, agreement);
+        check(gate.IsSupported(owner, at.AddSeconds(2)) &&
+            !gate.IsSupported(owner with { World = 2 }, at.AddSeconds(2)) &&
+            !gate.IsSupported(owner with { Route = Road(provider) }, at.AddSeconds(2)) &&
+            !gate.IsSupported(owner, at.AddSeconds(9)),
+            $"{provider}: independent fresh agreement qualifies only its current route and tracked frame");
+        gate.Observe(owner, at.AddSeconds(3), fix with { CrossTrackErrorMeters = 3 }, agreement);
+        gate.Observe(owner, at.AddSeconds(4), fix, agreement);
+        check(!gate.IsSupported(owner, at.AddSeconds(4)),
+            $"{provider}: leaving the walking line clears prior qualification and requires two fresh fixes");
+        check(RouteWalkingAlignmentPolicy.LimitWindow(20, 10, 1) is > 7 and < 8 &&
+            RouteWalkingAlignmentPolicy.LimitWindow(20, 15, 0) == 0 &&
+            RouteWalkingAlignmentPolicy.LimitWindow(20, 2, 3) == 0,
+            $"{provider}: heading uncertainty clips the local window and tracking disagreement withholds it");
     }
 
     private static void ExpiredMldReference(Action<bool, string> check)

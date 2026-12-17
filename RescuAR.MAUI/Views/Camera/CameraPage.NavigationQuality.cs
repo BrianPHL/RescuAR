@@ -48,9 +48,11 @@ public partial class CameraPage
         if (!headingTrusted) blockers |= NavigationBlockers.Heading;
         if (!frame.Anchor.IsAvailable) blockers |= NavigationBlockers.Ground;
         if (positionObservationHeld || arPositionObservationHeld || _gpsPdrFusionPolicy.IsRouteIdentitySuspended) blockers |= NavigationBlockers.Position;
-        if (lastFloorWalkingLine is { Available: false } line &&
+        if (activeRoute?.HasPendingWalkingLineEvidence == true)
+            blockers |= NavigationBlockers.WalkingLinePending;
+        else if (lastFloorWalkingLine is { Aligned: false } line &&
             ReferenceEquals(line.Route, activeRoute) && line.Trip == activeDestinationVersion)
-            blockers |= NavigationBlockers.WalkingLine;
+            blockers |= line.Mapped ? NavigationBlockers.Registration : NavigationBlockers.WalkingLine;
         else if (!window.IsAvailable || _routeDisplayProgressPolicy.RegistrationSupportedAt is null)
             blockers |= NavigationBlockers.Registration;
         if (!confidence.AllowsRouteGeometry && blockers == NavigationBlockers.None) blockers |= NavigationBlockers.Geometry;
@@ -58,7 +60,9 @@ public partial class CameraPage
         var activeBlockers = confidence.AllowsRouteGeometry ? blockers & NavigationBlockers.CameraPresentation : blockers;
         var recovery = navigationRecovery.Evaluate(activeDestinationVersion, activeBlockers, monoNow,
             headingNeedsMovementEvidence: heading is { RequiresMovementValidation: true });
-        if (!confidence.AllowsRouteGeometry && recovery.RecommendMap && !routeHazardBlocksGuidance && !lowLightFallbackActive)
+        if (!confidence.AllowsRouteGeometry && !routeHazardBlocksGuidance && !lowLightFallbackActive &&
+            (recovery.RecommendMap ||
+             (activeBlockers & (NavigationBlockers.Registration | NavigationBlockers.WalkingLinePending)) != 0))
             confidence = confidence with { DisplayMessage = recovery.Message };
         // GPS and compass repeatability do not certify a surveyed walking line.
         if (confidence.AllowsRouteGeometry && confidence.State == ARGuidanceConfidencePolicy.GuidanceConfidenceState.Full)
@@ -88,8 +92,8 @@ public partial class CameraPage
                 $"registration={_routeDisplayProgressPolicy.LastRegistrationDecision.State}; " +
                 $"geographicHeld={positionObservationHeld}; arObservationHeld={arPositionObservationHeld}; " +
                 $"epoch={frame.TrackingEpoch}; world={frame.WorldFrame}; ground={frame.Anchor.ReferenceGeneration}; " +
-                $"renderRoot={rendered.RootEnabled}; enabledSegments={rendered.EnabledSegments}; " +
-                $"depthHidden={rendered.DepthHiddenSegments}; inFront={rendered.InFrontSegments}; " +
+                $"renderRoot={rendered.RootEnabled}; enabledChevrons={rendered.EnabledMarks}; guideEnabled={rendered.GuideEnabled}; " +
+                $"inFront={rendered.InFrontMarks}; " +
                 $"viewport={rendered.ViewportMidpoints}; routeVersion={window.Version}.");
         }
         return confidence;

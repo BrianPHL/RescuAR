@@ -11,14 +11,6 @@ internal static class MldRibbonRegistrationChecks
 
     public static void Run(Action<bool, string> check)
     {
-        check(ARRouteVisualPolicy.ShouldRenderForwardArrow(RouteVisualKind.RouteWindow) &&
-            !ARRouteVisualPolicy.ShouldRenderForwardArrow(RouteVisualKind.Unavailable),
-            "solid route: qualified mapped windows retain their ribbon and a forward arrowhead");
-        check(ARRouteVisualPolicy.ShouldRenderForwardArrow(RouteVisualKind.ApproachConnector),
-            "solid route: a verified access connector retains its directional arrow");
-        check(ARRouteVisualPolicy.GetRouteWidthMeters(0) == .25f &&
-            ARRouteVisualPolicy.GetRouteWidthMeters(30) == .25f,
-            "solid route: the quarter-metre ribbon keeps one width across near and far segments");
         foreach (string algorithm in new[] { "MLD (Railway OSRM)", "AStar" })
         foreach (double yaw in new[] { 0.0, 90.0, -77.75 })
         {

@@ -34,4 +34,8 @@
 		<EmbeddedResource Include="Navigation\Data\Resources\routing-manifest.json" Condition="Exists('Navigation\Data\Resources\routing-manifest.json')" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<InternalsVisibleTo Include="RescuAR.RegressionChecks" />
+	</ItemGroup>
+
 </Project>

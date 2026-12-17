@@ -20,8 +20,9 @@
 Current policy reviewed on 2026-11-03. Diagnostic logging alone does not enable
 Depth on a quarantined device. `ArCoreService.DeviceCompatibility.cs` passes an
 explicit `rescuar.arcore.force_depth_on` launch flag into the compatibility policy;
-`force_depth_off` takes precedence when both flags are set. Route-depth occlusion
-is a separate opt-in flag. Use the [current field procedure](docs/field-testing/README.md).
+`force_depth_off` takes precedence when both flags are set. A qualified AR route
+requests obstruction Depth only when the session and thermal policy allow it.
+Use the [current field procedure](docs/field-testing/README.md).
 
 | Target | Required checks |
 |---|---|

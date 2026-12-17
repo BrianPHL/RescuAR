@@ -1,171 +1,55 @@
-using Evergine.Common.Graphics;
-using Evergine.Components.Graphics3D;
-using Evergine.Framework;
-using Evergine.Framework.Graphics;
-using Evergine.Framework.Graphics.Materials;
-using Evergine.Mathematics;
-using RescuAR.Diagnostics;
-using RescuAR.Navigation.Projection;
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Evergine.Framework;
+using Evergine.Framework.Graphics;
+using Evergine.Mathematics;
+using RescuAR.Diagnostics;
+using RescuAR.Navigation.Projection;
 using NumericsVector3 = System.Numerics.Vector3;
 
 namespace RescuAR.AR;
 
-/// <summary>
-/// Draw-thread AR route renderer.
-///
-/// Create() allocates a small reusable pool of route segments once. Runtime
-/// route updates only modify those already-created Evergine entities on the
-/// draw thread. No HTTP/navigation worker thread touches the scene graph.
-///
-/// Route points are local X/Z coordinates whose root is positioned on the
-/// current ARCore ground anchor by ARCameraSpatialController.
-/// </summary>
+/// <summary>Renders one trusted route window with a pooled set of floor chevrons.</summary>
 public static partial class ARRouteRenderer
 {
-    private const string LogTag =
-        "RescuAR-ARRoute";
-    public const string RouteRootEntityName =
-        "ARRouteRoot";
+    private const string LogTag = "RescuAR-ARRoute";
+    public const string RouteRootEntityName = "ARRouteRoot";
 
-    private const float RouteWidthMeters =
-        0.25f;
+    // Keep route-geometry validation and diagnostic display capacities independent of the chevron pool.
+    public static int MaximumRouteSegments => 64;
+    public static int MaximumDiagnosticSegments => 512;
 
-    private const float RouteThicknessMeters =
-        0.04f;
-
-    /*
-     * Adjacent cube segments meet at different yaw angles around road bends.
-     * A bounded longitudinal extension removes hairline gaps on nearly
-     * straight joins. It tapers to zero as bends sharpen so overlapping cubes
-     * cannot form a large wedge around a corner.
-     */
-    private const float MaximumJoinExtensionMeters =
-        0.12f;
-
-    private const double FullOverlapTurnDegrees =
-        20.0;
-
-    private const double NoOverlapTurnDegrees =
-        60.0;
-
-    private const float ArrowWingLengthMeters =
-        0.82f;
-
-    private const float ArrowHalfWidthMeters =
-        0.46f;
-
-    private const float ArrowWingWidthMeters =
-        0.26f;
-
-    private const int ArrowWingCount =
-        2;
-
-    private const int OccludedDepthSamplesRequiredToHide =
-        3;
-
-    private const int ClearDepthSamplesRequiredToShow =
-        2;
-
-    /*
-     * The route visual has two bounded local horizons: a 40 m road-following
-     * window during normal navigation and a short recovery window after
-     * verified off-course detection. The renderer reuses a measured fixed
-     * pool, while ARRouteGeometrySanitizer maps the complete local window into
-     * that budget by distance and curvature. Capacity pressure therefore
-     * reduces detail explicitly instead of cutting off the route tail.
-     */
-    private const int MaxRouteSegments =
-        64;
-
-    public static int MaximumRouteSegments => MaxRouteSegments;
-
-    // Diagnostic mode either displays every local line or declines to start.
-    private const int MaxDiagnosticSegments = 512;
-
-    private static readonly object sync =
-        new();
-
+    private static readonly object sync = new();
     private static Entity? activeRouteRoot;
-
     private static long boundGraphicsGeneration;
+    private static long appliedRouteVersion = -1;
+    private static int activeSegmentCount;
+    private static ARRoutePlacement appliedPlacement;
+    private static RouteVisibilitySnapshot visibility;
+    private static int depthOcclusionRequested;
 
-    private static SegmentSlot[] segmentSlots =
-        [];
-
-    private static SegmentSlot[] arrowSlots =
-        [];
-    private static Material? segmentMaterial;
-    private static NearbyRoadLineProjector.RoadLineSegment[] diagnosticSegments = [];
+    private static ChevronDrawSlot[] chevrons = [];
+    private static ARChevronVisual.Style? chevronStyle;
+    private static Entity? character;
+    private static Transform3D? characterTransform;
+    private static DiagnosticLine[] diagnosticSlots = [];
+    private static Material? diagnosticMaterial;
+    private static NearbyRoadLineProjector.RoadLineSegment[] diagnosticLines = [];
     private static RoadDiagnosticPlacement diagnosticPlacement;
     private static long diagnosticVersion;
     private static long appliedDiagnosticVersion = -1;
 
     public readonly record struct RoadDiagnosticPlacement(
-        bool Active, float X, float Z, long AnchorGeneration,
-        long SessionGeneration);
+        bool Active, float X, float Z, long AnchorGeneration, long SessionGeneration);
 
-    public static RoadDiagnosticPlacement CurrentRoadDiagnosticPlacement
-    {
-        get { lock (sync) return diagnosticPlacement; }
-    }
-
-    public static int MaximumDiagnosticSegments => MaxDiagnosticSegments;
-
-    public static void ShowRoadDiagnostics(
-        IReadOnlyList<NearbyRoadLineProjector.RoadLineSegment> lines,
-        float worldX, float worldZ, long anchorGeneration,
-        long sessionGeneration)
-    {
-        ArgumentNullException.ThrowIfNull(lines);
-        if (lines.Count == 0 || lines.Count > MaxDiagnosticSegments ||
-            anchorGeneration <= 0 || sessionGeneration <= 0)
-            throw new ArgumentOutOfRangeException(nameof(lines));
-        var copy = new NearbyRoadLineProjector.RoadLineSegment[lines.Count];
-        for (int i = 0; i < copy.Length; i++) copy[i] = lines[i];
-        lock (sync)
-        {
-            diagnosticSegments = copy;
-            diagnosticPlacement = new RoadDiagnosticPlacement(
-                true, worldX, worldZ, anchorGeneration, sessionGeneration);
-            diagnosticVersion++;
-        }
-    }
-
-    public static void HideRoadDiagnostics()
-    {
-        lock (sync)
-        {
-            diagnosticPlacement = default;
-            diagnosticSegments = [];
-            diagnosticVersion++;
-            appliedRouteVersion = -1;
-        }
-    }
-
-    private static long appliedRouteVersion =
-        -1;
-
-    private static int activeSegmentCount;
-    private static RouteVisibilitySnapshot visibility;
-    private static ARRoutePlacement appliedPlacement;
-
-    public static ARRoutePlacement AppliedPlacement { get { lock (sync) return appliedPlacement; } }
-
-    /// <summary>Measured draw-thread state, not a claim that pixels are visible.</summary>
-    public readonly record struct RouteVisibilitySnapshot(long RouteVersion,
-        long Session, long GroundReference, long MeasuredAt, bool RootEnabled, int PreparedSegments,
-        int EnabledSegments, int DepthHiddenSegments, int PrefixHiddenSegments,
-        int InFrontSegments, int ViewportMidpoints, int EnabledArrowWings,
+    public readonly record struct RouteVisibilitySnapshot(
+        long RouteVersion, long Session, long GroundReference, long MeasuredAt, bool RootEnabled,
+        int PreparedMarks, int EnabledMarks, int InFrontMarks, int ViewportMidpoints,
         ARRoutePlacement Placement = default, float RootX = 0, float RootZ = 0,
-        float CameraX = 0, float CameraZ = 0,
-        ViewportBounds RibbonBounds = default, ViewportBounds ArrowBounds = default,
-        int ArrowDepthHidden = 0, int ArrowPrefixHidden = 0,
-        float RootY = 0, float CameraY = 0);
+        float CameraX = 0, float CameraZ = 0, ViewportBounds MarkBounds = default,
+        float RootY = 0, float CameraY = 0, bool GuideEnabled = false);
 
-    /// <summary>Clipped centerline bounds; does not claim raster/UI visibility.</summary>
     public readonly record struct ViewportBounds(int Segments, float Left, float Top, float Right, float Bottom)
     {
         public ViewportBounds Include(System.Numerics.Vector2 a, System.Numerics.Vector2 b) =>
@@ -176,1381 +60,391 @@ public static partial class ARRouteRenderer
                 Segments == 0 ? MathF.Max(a.Y, b.Y) : MathF.Max(Bottom, MathF.Max(a.Y, b.Y)));
     }
 
+    public static RoadDiagnosticPlacement CurrentRoadDiagnosticPlacement
+    {
+        get { lock (sync) return diagnosticPlacement; }
+    }
+
     public static RouteVisibilitySnapshot Visibility
     {
         get { lock (sync) return visibility; }
     }
 
-    private static int depthOcclusionRequested;
-
-    public static bool DepthOcclusionRequested =>
-        Volatile.Read(
-            ref depthOcclusionRequested) ==
-        1;
+    public static ARRoutePlacement AppliedPlacement
+    {
+        get { lock (sync) return appliedPlacement; }
+    }
 
     public static int ActiveSegmentCount
     {
-        get
-        {
-            lock (sync)
-            {
-                return activeSegmentCount;
-            }
-        }
+        get { lock (sync) return activeSegmentCount; }
     }
 
     public static long AppliedRouteVersion
     {
-        get
-        {
-            lock (sync)
-            {
-                return appliedRouteVersion;
-            }
-        }
+        get { lock (sync) return appliedRouteVersion; }
     }
 
-    /// <summary>
-    /// Creates an initially-empty route hierarchy using a clone of the
-    /// capsule's already-proven material/render path.
-    /// </summary>
-    public static Entity Create(
-        Material sourceMaterial)
+    public static bool DepthOcclusionRequested => Volatile.Read(ref depthOcclusionRequested) != 0;
+
+    public static void SetDepthOcclusionRequested(bool requested) =>
+        Volatile.Write(ref depthOcclusionRequested, requested ? 1 : 0);
+
+    public static Entity Create(Material sourceMaterial)
     {
-        ArgumentNullException.ThrowIfNull(
-            sourceMaterial);
-
-        Material routeMaterial =
-            sourceMaterial.Clone();
-
-        StandardMaterial standardMaterial =
-            new(routeMaterial)
-            {
-                BaseColorLinear =
-                    new LinearColor
-                    {
-                        A = 1.0f,
-                        AsVector3 =
-                            new Vector3(
-                                0.0f,
-                                0.82f,
-                                0.92f)
-                    },
-
-                LightingEnabled =
-                    false,
-
-                IBLEnabled =
-                    false,
-
-                Metallic =
-                    0.0f,
-
-                Roughness =
-                    1.0f
-            };
-
-        Entity routeRoot =
-            new()
-            {
-                Name =
-                    RouteRootEntityName,
-
-                IsEnabled =
-                    false
-            };
-
-        routeRoot.AddComponent(
-            new Transform3D());
-
-        SegmentSlot[] slots =
-            new SegmentSlot[
-                MaxRouteSegments];
-
-        for (int i = 0;
-             i < slots.Length;
-             i++)
-        {
-            SegmentSlot slot =
-                CreateSegmentSlot(
-                    i,
-                    standardMaterial.Material);
-
-            slots[i] =
-                slot;
-
-            routeRoot.AddChild(
-                slot.Entity);
-        }
-
-        SegmentSlot[] arrows =
-            new SegmentSlot[
-                ArrowWingCount];
-
-        for (int i = 0;
-             i < arrows.Length;
-             i++)
-        {
-            SegmentSlot arrow =
-                CreateSegmentSlot(
-                    MaxRouteSegments +
-                        i,
-                    standardMaterial.Material);
-
-            arrow.Entity.Name =
-                $"ARRouteForwardArrow_{i}";
-
-            arrows[i] =
-                arrow;
-
-            routeRoot.AddChild(
-                arrow.Entity);
-        }
+        ArgumentNullException.ThrowIfNull(sourceMaterial);
+        var root = new Entity { Name = RouteRootEntityName, IsEnabled = false };
+        root.AddComponent(new Transform3D());
+        var style = new ARChevronVisual.Style(sourceMaterial);
+        var slots = new ChevronDrawSlot[ARRouteChevronLayout.Capacity];
+        for (int i = 0; i < slots.Length; i++)
+            slots[i] = new(new ARChevronVisual(root, $"ARRouteChevron_{i}", style));
+        var model = CreateCharacter(root, sourceMaterial, out var modelTransform);
 
         lock (sync)
         {
-            activeRouteRoot =
-                routeRoot;
-
-            boundGraphicsGeneration =
-                ARRenderGenerationBridge.Current.GraphicsGeneration;
-
-            segmentSlots =
-                slots;
-            segmentMaterial = standardMaterial.Material;
+            activeRouteRoot = root;
+            boundGraphicsGeneration = ARRenderGenerationBridge.Current.GraphicsGeneration;
+            chevrons = slots;
+            chevronStyle = style;
+            character = model;
+            characterTransform = modelTransform;
+            diagnosticSlots = [];
+            diagnosticMaterial = style.Core.Material;
             appliedDiagnosticVersion = -1;
-
-            arrowSlots =
-                arrows;
-
-            appliedRouteVersion =
-                -1;
-
-            activeSegmentCount =
-                0;
+            appliedRouteVersion = -1;
+            appliedPlacement = default;
+            activeSegmentCount = 0;
+            visibility = default;
             appliedGuidancePoints = [];
             presentedGuidance = default;
+            lastCompletedGuidanceFrame = default;
             lastGuidanceNotification = long.MinValue;
-
-            Volatile.Write(
-                ref depthOcclusionRequested,
-                0);
+            Volatile.Write(ref depthOcclusionRequested, 0);
         }
-
-        AndroidLog.Debug(
-            LogTag,
-            $"AR route renderer created with {MaxRouteSegments} pooled route " +
-            $"segments and a {ArrowWingCount}-wing forward arrowhead.");
-
-        return routeRoot;
+        return root;
     }
 
-    /// <summary>
-    /// Applies the newest route snapshot to the pooled Evergine geometry.
-    ///
-    /// Must be called on the Evergine draw thread.
-    ///
-    /// Returns true when at least one valid segment is available.
-    /// </summary>
-    public static bool ProcessDrawThreadWork(
-        Entity routeRoot)
+    public static void ShowRoadDiagnostics(IReadOnlyList<NearbyRoadLineProjector.RoadLineSegment> lines,
+        float worldX, float worldZ, long anchorGeneration, long sessionGeneration)
     {
-        ArgumentNullException.ThrowIfNull(
-            routeRoot);
-
-        SegmentSlot[] slots;
-        SegmentSlot[] arrows;
-
+        ArgumentNullException.ThrowIfNull(lines);
+        if (lines.Count == 0 || lines.Count > MaximumDiagnosticSegments || anchorGeneration <= 0 || sessionGeneration <= 0)
+            throw new ArgumentOutOfRangeException(nameof(lines));
+        var copy = new NearbyRoadLineProjector.RoadLineSegment[lines.Count];
+        for (int i = 0; i < copy.Length; i++) copy[i] = lines[i];
         lock (sync)
         {
-            if (!ReferenceEquals(
-                    activeRouteRoot,
-                    routeRoot) ||
-                !ARRenderGenerationBridge.IsCurrentGraphics(
-                    boundGraphicsGeneration))
-            {
+            diagnosticLines = copy;
+            diagnosticPlacement = new(true, worldX, worldZ, anchorGeneration, sessionGeneration);
+            diagnosticVersion++;
+        }
+    }
+
+    public static void HideRoadDiagnostics()
+    {
+        lock (sync)
+        {
+            diagnosticPlacement = default;
+            diagnosticLines = [];
+            diagnosticVersion++;
+        }
+    }
+
+    /// <summary>Updates route entities only when a new qualified navigation window is published.</summary>
+    public static bool ProcessDrawThreadWork(Entity routeRoot)
+    {
+        ArgumentNullException.ThrowIfNull(routeRoot);
+        RoadDiagnosticPlacement roads;
+        NearbyRoadLineProjector.RoadLineSegment[] lines;
+        long roadsVersion;
+        lock (sync)
+        {
+            if (!ReferenceEquals(activeRouteRoot, routeRoot) ||
+                !ARRenderGenerationBridge.IsCurrentGraphics(boundGraphicsGeneration))
                 return false;
-            }
-
-            slots =
-                segmentSlots;
-
-            arrows =
-                arrowSlots;
+            roads = diagnosticPlacement;
+            lines = diagnosticLines;
+            roadsVersion = diagnosticVersion;
         }
-
-        RoadDiagnosticPlacement placement;
-        NearbyRoadLineProjector.RoadLineSegment[] diagnosticLines;
-        long nextDiagnosticVersion;
-        lock (sync)
-        {
-            placement = diagnosticPlacement;
-            diagnosticLines = diagnosticSegments;
-            nextDiagnosticVersion = diagnosticVersion;
-        }
-        if (placement.Active)
-        {
-            lock (sync) appliedPlacement = default;
-            if (appliedDiagnosticVersion != nextDiagnosticVersion)
-            {
-                if (segmentMaterial is null) return false;
-                if (slots.Length < diagnosticLines.Length)
-                {
-                    int oldCount = slots.Length;
-                    Array.Resize(ref slots, diagnosticLines.Length);
-                    for (int i = oldCount; i < slots.Length; i++)
-                    {
-                        slots[i] = CreateSegmentSlot(i, segmentMaterial);
-                        routeRoot.AddChild(slots[i].Entity);
-                    }
-                    lock (sync) segmentSlots = slots;
-                }
-                DisableAll(slots);
-                DisableAll(arrows);
-                activeSegmentCount = 0;
-                for (int i = 0; i < diagnosticLines.Length; i++)
-                    if (TryApplySegment(slots[i], diagnosticLines[i].Start,
-                            diagnosticLines[i].End)) activeSegmentCount++;
-                appliedDiagnosticVersion = nextDiagnosticVersion;
-                AndroidLog.Debug(LogTag,
-                    $"GEOJSON DIAGNOSTIC LINES: {activeSegmentCount}/{diagnosticLines.Length} rendered.");
-            }
-            return activeSegmentCount > 0;
-        }
+        if (roads.Active)
+            return ApplyRoadDiagnostics(routeRoot, lines, roadsVersion);
 
         if (appliedDiagnosticVersion != -1)
         {
-            DisableAll(slots);
+            foreach (var line in diagnosticSlots) line.Entity.IsEnabled = false;
             appliedDiagnosticVersion = -1;
-            appliedRouteVersion = -1;
+            lock (sync) appliedRouteVersion = -1;
         }
 
-        ARRouteBridge.RouteSnapshot snapshot =
-            ARRouteBridge.Current;
-
-        if (!ARRenderGenerationBridge.IsCurrentSession(
-                snapshot.Generation))
+        var route = ARRouteBridge.Current;
+        if (!ARRenderGenerationBridge.IsCurrentSession(route.Generation))
         {
-            DisableAll(slots);
-            DisableAll(arrows);
-            activeSegmentCount = 0;
+            if (activeSegmentCount > 0) ClearRouteMarks();
+            return false;
+        }
+        if (route.Version == appliedRouteVersion) return activeSegmentCount > 0;
+
+        lock (sync)
+        {
+            appliedRouteVersion = route.Version;
+            appliedPlacement = route.Placement;
+        }
+        if (!route.IsAvailable || route.Points.Count < 2)
+        {
+            ClearRouteMarks();
             return false;
         }
 
-        if (snapshot.Version ==
-            appliedRouteVersion)
+        var prepared = ARRouteGeometrySanitizer.Prepare(route.Points, MaximumRouteSegments + 1);
+        var points = prepared.Points;
+        Span<ARRouteChevronLayout.Mark> marks = stackalloc ARRouteChevronLayout.Mark[ARRouteChevronLayout.Capacity];
+        int count = points.Count >= 2 && points.Count <= MaximumRouteSegments + 1 &&
+            prepared.FirstPointPreserved && prepared.FinalPointPreserved
+            ? ARRouteChevronLayout.Fill(points, route.NavigationState.VisualKind,
+                route.NavigationState.WindowStartProgressMeters, marks)
+            : 0;
+
+        // Bridge quality remains the count of accepted centerline spans. Actual visible marks are measured separately.
+        ARRouteBridge.PublishGeometryQuality(route, prepared, count == 0 ? 0 : points.Count - 1, MaximumRouteSegments);
+        if (count == 0)
         {
-            return activeSegmentCount >
-                0;
-        }
-
-        appliedRouteVersion =
-            snapshot.Version;
-        lock (sync) appliedPlacement = snapshot.Placement;
-        appliedGuidancePoints = [];
-
-        if (!snapshot.IsAvailable ||
-            snapshot.Points.Count <
-                2)
-        {
-            DisableAll(
-                slots);
-
-            DisableAll(
-                arrows);
-
-            activeSegmentCount =
-                0;
-
-            AndroidLog.Warn(
-                LogTag,
-                "Renderer received no usable route geometry: " +
-                $"routeVersion={snapshot.Version}, " +
-                $"available={snapshot.IsAvailable}, " +
-                $"points={snapshot.Points.Count}");
-
+            ClearRouteMarks();
             return false;
         }
 
-        ARRouteGeometrySanitizer.GeometryPreparationResult prepared =
-            ARRouteGeometrySanitizer.Prepare(
-                snapshot.Points,
-                MaxRouteSegments +
-                    1);
+        for (int i = 0; i < count; i++) chevrons[i].Apply(marks[i]);
+        for (int i = count; i < chevrons.Length; i++) chevrons[i].Visual.Root.IsEnabled = false;
+        appliedGuidancePoints = CopyGuidancePrefix(points, marks[count - 1].EndProgress);
+        lock (sync) activeSegmentCount = count;
 
-        IReadOnlyList<ArHorizontalRoutePoint> renderPoints =
-            prepared.Points;
-
-        if (renderPoints.Count <
-            2)
+        if (character is not null && characterTransform is not null)
         {
-            DisableAll(
-                slots);
-
-            DisableAll(
-                arrows);
-
-            activeSegmentCount =
-                0;
-
-            AndroidLog.Warn(
-                LogTag,
-                "Renderer rejected route geometry after removing invalid or tiny segments.");
-
-            ARRouteBridge.PublishGeometryQuality(
-                snapshot,
-                prepared,
-                0,
-                MaxRouteSegments);
-
-            return false;
-        }
-
-        if (renderPoints.Count -
-                1 >
-                    MaxRouteSegments ||
-            !prepared.FirstPointPreserved ||
-            !prepared.FinalPointPreserved)
-        {
-            DisableAll(
-                slots);
-
-            DisableAll(
-                arrows);
-
-            activeSegmentCount =
-                0;
-
-            AndroidLog.Warn(
-                LogTag,
-                "Renderer rejected route geometry that exceeded the pool or " +
-                "did not preserve both route-window endpoints: " +
-                $"preparedPoints={renderPoints.Count}, " +
-                $"segmentCapacity={MaxRouteSegments}, " +
-                $"firstPreserved={prepared.FirstPointPreserved}, " +
-                $"finalPreserved={prepared.FinalPointPreserved}.");
-
-            ARRouteBridge.PublishGeometryQuality(
-                snapshot,
-                prepared,
-                0,
-                MaxRouteSegments);
-
-            return false;
-        }
-
-        int requestedSegmentCount =
-            renderPoints.Count -
-                1;
-
-        int renderedSegmentCount =
-            0;
-
-        for (int i = 0;
-             i < requestedSegmentCount;
-             i++)
-        {
-            ArHorizontalRoutePoint start =
-                renderPoints[i];
-
-            ArHorizontalRoutePoint end =
-                renderPoints[i + 1];
-
-            if (TryApplySegment(
-                    slots[i],
-                    start,
-                    end,
-                    RouteWidthMeters,
-                    GetJoinExtensionMeters(
-                        renderPoints,
-                        i),
-                    GetJoinExtensionMeters(
-                        renderPoints,
-                        i +
-                            1)))
+            if (route.NavigationState.VisualKind == RouteVisualKind.RouteWindow &&
+                ARRouteChevronLayout.TryGetGuidePose(points, marks[..count], out var pose))
             {
-                renderedSegmentCount++;
+                character.IsEnabled = true;
+                characterTransform.LocalPosition = new(pose.Center.X, 0, pose.Center.Z);
+                characterTransform.LocalRotation = new(0, MathF.Atan2(pose.Direction.X, pose.Direction.Y), 0);
             }
-            else
-            {
-                slots[i].Entity.IsEnabled =
-                    false;
-            }
+            else character.IsEnabled = false;
         }
 
-        for (int i = requestedSegmentCount;
-             i < slots.Length;
-             i++)
-        {
-            slots[i].GeometryAvailable =
-                false;
-
-            slots[i].Entity.IsEnabled =
-                false;
-        }
-
-        if (renderedSegmentCount != requestedSegmentCount)
-        {
-            // A broken span must never leave a disconnected line or a
-            // forward arrow that appears to skip the missing road geometry.
-            DisableAll(slots);
-            DisableAll(arrows);
-            activeSegmentCount = 0;
-            ARRouteBridge.PublishGeometryQuality(
-                snapshot, prepared, 0, MaxRouteSegments);
-            AndroidLog.Warn(LogTag,
-                $"Incomplete route geometry rejected: {renderedSegmentCount}/{requestedSegmentCount} spans.");
-            return false;
-        }
-
-        bool arrowVisible = false;
-        if (ARRouteVisualPolicy.ShouldRenderForwardArrow(snapshot.NavigationState.VisualKind))
-            arrowVisible = ApplyForwardArrow(arrows, renderPoints, snapshot.NavigationState.VisualKind);
-        else
-            DisableAll(arrows);
-
-        activeSegmentCount =
-            renderedSegmentCount;
-        appliedGuidancePoints = renderPoints;
-
-        ARRouteBridge.PublishGeometryQuality(
-            snapshot,
-            prepared,
-            renderedSegmentCount,
-            MaxRouteSegments);
-
-        AndroidLog.Debug(
-            LogTag,
-            "Renderer applied route snapshot: " +
-            $"routeVersion={snapshot.Version}, " +
-            $"inputPoints={snapshot.Points.Count}, " +
-            $"preparedPoints={renderPoints.Count}, " +
-            $"removedPoints={prepared.RemovedPointCount}, " +
-            $"beveledCorners={prepared.BeveledCornerCount}, " +
-            $"subdivisionPoints={prepared.InsertedSubdivisionPointCount}, " +
-            $"capacityLimited={prepared.WasCapacityLimited}, " +
-            $"endpointPreserved=" +
-            $"{prepared.FirstPointPreserved && prepared.FinalPointPreserved}, " +
-            $"maximumSegment=" +
-            $"{prepared.MaximumRenderedSegmentLengthMeters:F2}m, " +
-            $"requestedSegments={requestedSegmentCount}, " +
-            $"activeSegments={activeSegmentCount}, " +
-            $"forwardArrow={arrowVisible}");
-
-        return activeSegmentCount >
-            0;
+        AndroidLog.Debug(LogTag, $"Route renderer applied window {route.Version} with {count} chevrons.");
+        return true;
     }
 
-    public static void TeardownGraphicsGeneration(
-        long graphicsGeneration)
+    private static IReadOnlyList<ArHorizontalRoutePoint> CopyGuidancePrefix(IReadOnlyList<ArHorizontalRoutePoint> points,
+        double endProgress)
+    {
+        var prefix = new List<ArHorizontalRoutePoint> { points[0] };
+        for (int i = 1; i < points.Count; i++)
+        {
+            var end = points[i];
+            if (end.DistanceFromWindowStartMeters <= endProgress)
+            {
+                prefix.Add(end);
+                continue;
+            }
+            var start = points[i - 1];
+            double span = end.DistanceFromWindowStartMeters - start.DistanceFromWindowStartMeters;
+            double portion = (endProgress - start.DistanceFromWindowStartMeters) / span;
+            if (portion > 0)
+                prefix.Add(new((float)(start.X + (end.X - start.X) * portion),
+                    (float)(start.Z + (end.Z - start.Z) * portion), endProgress));
+            break;
+        }
+        return prefix;
+    }
+
+    private static void ClearRouteMarks()
+    {
+        foreach (var mark in chevrons) mark.Visual.Root.IsEnabled = false;
+        if (character is not null) character.IsEnabled = false;
+        appliedGuidancePoints = [];
+        lock (sync) activeSegmentCount = 0;
+    }
+
+    private static bool ApplyRoadDiagnostics(Entity root, NearbyRoadLineProjector.RoadLineSegment[] lines, long version)
+    {
+        if (appliedDiagnosticVersion == version) return activeSegmentCount > 0;
+        ClearRouteMarks();
+        lock (sync) appliedPlacement = default;
+        if (diagnosticMaterial is null) return false;
+
+        if (diagnosticSlots.Length < lines.Length)
+        {
+            int previousCount = diagnosticSlots.Length;
+            Array.Resize(ref diagnosticSlots, lines.Length);
+            for (int i = previousCount; i < diagnosticSlots.Length; i++)
+            {
+                var entity = ARChevronVisual.CreatePart($"ARRoadDiagnostic_{i}", diagnosticMaterial,
+                    Vector3.Zero, Vector3.One);
+                entity.IsEnabled = false;
+                root.AddChild(entity);
+                diagnosticSlots[i] = new(entity, entity.FindComponent<Transform3D>()!);
+            }
+        }
+        int count = 0;
+        for (int i = 0; i < diagnosticSlots.Length; i++)
+        {
+            var line = diagnosticSlots[i];
+            line.Entity.IsEnabled = i < lines.Length && line.Apply(lines[i]);
+            if (line.Entity.IsEnabled) count++;
+        }
+        appliedDiagnosticVersion = version;
+        lock (sync) activeSegmentCount = count;
+        AndroidLog.Debug(LogTag, $"GEOJSON DIAGNOSTIC LINES: {count}/{lines.Length} rendered.");
+        return count > 0;
+    }
+
+    public static void TeardownGraphicsGeneration(long graphicsGeneration)
     {
         lock (sync)
         {
-            if (boundGraphicsGeneration != graphicsGeneration)
-            {
-                return;
-            }
-
-            DisableAll(segmentSlots);
-            DisableAll(arrowSlots);
-
-            if (activeRouteRoot is not null)
-            {
-                activeRouteRoot.IsEnabled = false;
-            }
-
+            if (boundGraphicsGeneration != graphicsGeneration) return;
+            if (activeRouteRoot is not null) activeRouteRoot.IsEnabled = false;
             activeRouteRoot = null;
-            segmentSlots = [];
-            arrowSlots = [];
-            segmentMaterial = null;
+            chevrons = [];
+            chevronStyle = null;
+            character = null;
+            characterTransform = null;
+            diagnosticSlots = [];
+            diagnosticMaterial = null;
             diagnosticPlacement = default;
-            diagnosticSegments = [];
+            diagnosticLines = [];
             appliedDiagnosticVersion = -1;
             appliedRouteVersion = -1;
             activeSegmentCount = 0;
+            appliedPlacement = default;
             boundGraphicsGeneration = 0;
             visibility = default;
             appliedGuidancePoints = [];
             presentedGuidance = default;
+            lastCompletedGuidanceFrame = default;
             lastGuidanceNotification = long.MinValue;
             Volatile.Write(ref depthOcclusionRequested, 0);
         }
     }
 
-    public static void SetDepthOcclusionRequested(
-        bool requested)
+    public static void ApplyCameraVisualPolicy(Vector3 routeRootWorldPosition, ARCameraPoseBridge.SpatialSnapshot frame)
     {
-        Volatile.Write(
-            ref depthOcclusionRequested,
-            requested
-                ? 1
-                : 0);
+        if (!frame.IsTracking || !frame.Pose.IsTracking || appliedDiagnosticVersion != -1 || activeSegmentCount == 0 ||
+            chevronStyle is not { } style || !style.Update()) return;
+        foreach (var mark in chevrons) mark.Visual.Edges.IsEnabled = style.EdgesEnabled;
     }
 
-    // Draw-thread only. Segment midpoints in the viewport are a diagnostic
-    // approximation; occlusion, UI overlays and pixel visibility are separate.
-    public static void PublishVisibility(bool rootEnabled, Vector3 rootPosition,
-        ARCameraPoseBridge.SpatialSnapshot frame)
+    public static void PublishVisibility(bool rootEnabled, Vector3 rootPosition, ARCameraPoseBridge.SpatialSnapshot frame)
     {
-        // This is telemetry, not the render/occlusion gate. Four samples per
-        // second satisfy its consumers' one-second freshness budget; context
-        // and visibility transitions still publish immediately.
         long measuredAt = Environment.TickCount64;
         var previous = Visibility;
         if (previous.RouteVersion == appliedRouteVersion && previous.RootEnabled == rootEnabled &&
             previous.Session == frame.Generation.SessionGeneration &&
             previous.GroundReference == frame.Anchor.ReferenceGeneration &&
             measuredAt >= previous.MeasuredAt && measuredAt - previous.MeasuredAt < 250) return;
-        int prepared = 0, enabled = 0, depthHidden = 0, prefixHidden = 0;
-        int inFront = 0, viewport = 0, enabledArrows = 0;
-        int arrowDepthHidden = 0, arrowPrefixHidden = 0;
-        ViewportBounds ribbonBounds = default, arrowBounds = default;
-        var rotation = new System.Numerics.Quaternion(frame.Pose.RotationX,
-            frame.Pose.RotationY, frame.Pose.RotationZ, frame.Pose.RotationW);
-        bool poseValid = frame.IsFresh && frame.IsTracking && frame.Pose.IsTracking &&
-            float.IsFinite(rotation.LengthSquared()) && rotation.LengthSquared() > 0.0001f;
-        if (poseValid) rotation = System.Numerics.Quaternion.Conjugate(
-            System.Numerics.Quaternion.Normalize(rotation));
-        var projection = frame.Projection;
-        void IncludeBounds(SegmentSlot slot, ref ViewportBounds bounds)
+
+        int prepared = appliedDiagnosticVersion == -1 ? activeSegmentCount : 0;
+        int enabled = rootEnabled ? prepared : 0;
+        int inFront = 0, viewport = 0;
+        ViewportBounds bounds = default;
+        var root = ToNumerics(rootPosition);
+        var orientation = new System.Numerics.Quaternion(frame.Pose.RotationX, frame.Pose.RotationY,
+            frame.Pose.RotationZ, frame.Pose.RotationW);
+        if (enabled > 0 && FloodSimulationProjection.TryCreateProjector(
+                new(frame.Pose.PositionX, frame.Pose.PositionY, frame.Pose.PositionZ),
+                orientation, frame.Projection, out var projector))
         {
+            for (int i = 0; i < enabled; i++)
+            {
+                var mark = chevrons[i];
+                var center = projector.ToCameraSpace(root + ToNumerics(mark.Center));
+                if (center.Z < -0.01f)
+                {
+                    inFront++;
+                    var clip = projector.ToClipSpace(center);
+                    if (clip.W > 0 && MathF.Abs(clip.X) <= clip.W && MathF.Abs(clip.Y) <= clip.W)
+                        viewport++;
+                }
 #if RESCUAR_DIAGNOSTICS
-            if (!poseValid || !slot.Entity.IsEnabled) return;
-            var start = new NumericsVector3(rootPosition.X + slot.LocalStart.X,
-                rootPosition.Y + slot.LocalStart.Y, rootPosition.Z + slot.LocalStart.Z);
-            var end = new NumericsVector3(rootPosition.X + slot.LocalEnd.X,
-                rootPosition.Y + slot.LocalEnd.Y, rootPosition.Z + slot.LocalEnd.Z);
-            if (FloodSimulationProjection.TryProjectSegment(start, end,
-                    new(frame.Pose.PositionX, frame.Pose.PositionY, frame.Pose.PositionZ),
-                    new(frame.Pose.RotationX, frame.Pose.RotationY, frame.Pose.RotationZ, frame.Pose.RotationW),
-                    projection, out var a, out var b)) bounds = bounds.Include(a, b);
+                var tip = root + ToNumerics(mark.Tip);
+                if (projector.TryProjectSegment(root + ToNumerics(mark.LeftWing), tip, out var a, out var b))
+                    bounds = bounds.Include(a, b);
+                if (projector.TryProjectSegment(root + ToNumerics(mark.RightWing), tip, out a, out b))
+                    bounds = bounds.Include(a, b);
 #endif
-        }
-        foreach (SegmentSlot slot in segmentSlots)
-        {
-            if (!slot.GeometryAvailable) continue;
-            prepared++;
-            if (slot.DepthOccluded) depthHidden++;
-            if (!slot.Entity.IsEnabled)
-            {
-                if (!slot.DepthOccluded) prefixHidden++;
-                continue;
             }
-            enabled++;
-            IncludeBounds(slot, ref ribbonBounds);
-            if (!poseValid) continue;
-            var local = System.Numerics.Vector3.Transform(new NumericsVector3(
-                rootPosition.X + slot.LocalMidpoint.X - frame.Pose.PositionX,
-                rootPosition.Y + slot.LocalMidpoint.Y - frame.Pose.PositionY,
-                rootPosition.Z + slot.LocalMidpoint.Z - frame.Pose.PositionZ), rotation);
-            if (local.Z >= -0.01f) continue;
-            inFront++;
-            if (!projection.IsAvailable) continue;
-            float x = projection.M11 * local.X + projection.M12 * local.Y +
-                projection.M13 * local.Z + projection.M14;
-            float y = projection.M21 * local.X + projection.M22 * local.Y +
-                projection.M23 * local.Z + projection.M24;
-            float w = projection.M41 * local.X + projection.M42 * local.Y +
-                projection.M43 * local.Z + projection.M44;
-            if (w > 0 && MathF.Abs(x) <= w && MathF.Abs(y) <= w) viewport++;
         }
-        foreach (SegmentSlot arrow in arrowSlots)
-        {
-            if (!arrow.GeometryAvailable) continue;
-            if (arrow.DepthOccluded) arrowDepthHidden++;
-            if (arrow.Entity.IsEnabled) { enabledArrows++; IncludeBounds(arrow, ref arrowBounds); }
-            else if (!arrow.DepthOccluded) arrowPrefixHidden++;
-        }
+
         lock (sync) visibility = new(appliedRouteVersion, frame.Generation.SessionGeneration,
-            frame.Anchor.ReferenceGeneration, measuredAt, rootEnabled,
-            prepared, enabled, depthHidden, prefixHidden,
-            inFront, viewport, enabledArrows, appliedPlacement,
-            rootPosition.X, rootPosition.Z, frame.Pose.PositionX, frame.Pose.PositionZ,
-            ribbonBounds, arrowBounds, arrowDepthHidden, arrowPrefixHidden,
-            rootPosition.Y, frame.Pose.PositionY);
+            frame.Anchor.ReferenceGeneration, measuredAt, rootEnabled, prepared, enabled, inFront, viewport,
+            appliedPlacement, rootPosition.X, rootPosition.Z, frame.Pose.PositionX, frame.Pose.PositionZ,
+            bounds, rootPosition.Y, frame.Pose.PositionY, enabled > 0 && character?.IsEnabled == true);
     }
 
-    /// <summary>
-    /// Applies camera-relative width and conservative nearby depth occlusion
-    /// to the already-pooled route geometry. Called once per tracked ARCore
-    /// frame; it performs no scene allocation and samples one depth location
-    /// per nearby segment.
-    /// </summary>
-    public static void ApplyCameraVisualPolicy(
-        Vector3 routeRootWorldPosition,
-        ARCameraPoseBridge.SpatialSnapshot frame)
+    private static Entity CreateCharacter(Entity root, Material source, out Transform3D transform)
     {
-        if (!frame.IsTracking ||
-            !frame.Pose.IsTracking)
-        {
-            return;
-        }
+        transform = new();
+        var model = new Entity { Name = "ARRoutePointingGuide", IsEnabled = false };
+        model.AddComponent(transform);
+        root.AddChild(model);
 
-        SegmentSlot[] slots;
-        SegmentSlot[] arrows;
-
-        lock (sync)
-        {
-            slots =
-                segmentSlots;
-
-            arrows =
-                arrowSlots;
-        }
-
-        if (CurrentRoadDiagnosticPlacement.Active)
-        {
-            // Raw data inspection shows every line, including those that
-            // would normally be hidden by the depth-based guidance policy.
-            foreach (SegmentSlot slot in slots)
-                ResetOcclusionState(slot, visible: true);
-            DisableAll(arrows);
-            return;
-        }
-
-        using var depthLease = DepthOcclusionRequested
-            ? ARFrameCoherencePolicy.AcquireDepthForSpatialFrame(frame) : null;
-        var depth = depthLease?.Snapshot ?? ARDepthOcclusionBridge.DepthSnapshot.Unavailable;
-
-        int routeSlotCount = Math.Min(slots.Length, MaxRouteSegments);
-        ApplyCameraVisualPolicy(
-            slots,
-            routeSlotCount,
-            routeRootWorldPosition,
-            frame,
-            depth,
-            protectNearCameraSegments: true);
-
-        // An occluded middle cube followed by visible cubes looks like a
-        // zebra crossing or a path through an obstacle. Display only the
-        // uninterrupted, visible prefix until the obstruction clears.
-        bool blocked = false;
-        for (int i = 0; i < routeSlotCount; i++)
-        {
-            SegmentSlot slot = slots[i];
-            if (!slot.GeometryAvailable) continue;
-            if (!slot.Entity.IsEnabled) blocked = true;
-            if (blocked) slot.Entity.IsEnabled = false;
-        }
-
-        ApplyCameraVisualPolicy(
-            arrows,
-            arrows.Length,
-            routeRootWorldPosition,
-            frame,
-            depth,
-            protectNearCameraSegments: false);
-
-        if (blocked)
-            foreach (SegmentSlot arrow in arrows)
-                arrow.Entity.IsEnabled = false;
+        Material vest = ARChevronVisual.Unlit(source, 0.02f, 0.58f, 0.65f).Material;
+        Material uniform = ARChevronVisual.Unlit(source, 0.025f, 0.10f, 0.14f).Material;
+        Material accent = ARChevronVisual.Unlit(source, 0.90f, 0.98f, 0.95f).Material;
+        model.AddChild(ARChevronVisual.CreatePart("Helmet", accent, new(0, 0.73f, 0), new(0.19f, 0.13f, 0.19f), round: true));
+        model.AddChild(ARChevronVisual.CreatePart("Head", uniform, new(0, 0.65f, 0.01f), new(0.14f, 0.15f, 0.14f), round: true));
+        model.AddChild(ARChevronVisual.CreatePart("Vest", vest, new(0, 0.46f, 0), new(0.24f, 0.27f, 0.13f), round: true));
+        model.AddChild(ARChevronVisual.CreatePart("ReflectiveStripe", accent, new(0, 0.47f, 0), new(0.235f, 0.032f, 0.131f)));
+        model.AddChild(ARChevronVisual.CreatePart("LeftLeg", uniform, new(-0.065f, 0.17f, 0), new(0.083f, 0.34f, 0.10f)));
+        model.AddChild(ARChevronVisual.CreatePart("RightLeg", uniform, new(0.065f, 0.17f, 0), new(0.083f, 0.34f, 0.10f)));
+        model.AddChild(ARChevronVisual.CreatePart("RestingArm", vest, new(0.14f, 0.45f, 0), new(0.07f, 0.21f, 0.07f),
+            new(0, 0, 0.16f)));
+        model.AddChild(ARChevronVisual.CreatePart("PointingArm", vest, new(-0.14f, 0.555f, 0.15f), new(0.075f, 0.075f, 0.28f)));
+        model.AddChild(ARChevronVisual.CreatePart("PointingHand", accent, new(-0.14f, 0.555f, 0.304f), new(0.064f, 0.055f, 0.073f), round: true));
+        return model;
     }
 
-    private static void ApplyCameraVisualPolicy(
-        SegmentSlot[] slots,
-        int slotCount,
-        Vector3 routeRootWorldPosition,
-        ARCameraPoseBridge.SpatialSnapshot frame,
-        ARDepthOcclusionBridge.DepthSnapshot depth,
-        bool protectNearCameraSegments)
+    private sealed class ChevronDrawSlot(ARChevronVisual visual)
     {
-        float cameraX =
-            frame.Pose.PositionX;
+        public ARChevronVisual Visual { get; } = visual;
+        public Vector3 Center { get; private set; }
+        public Vector3 Forward { get; private set; }
+        public Vector3 Tip { get; private set; }
+        public Vector3 LeftWing { get; private set; }
+        public Vector3 RightWing { get; private set; }
 
-        float cameraZ =
-            frame.Pose.PositionZ;
-
-        for (int i = 0;
-             i < slotCount;
-             i++)
+        public void Apply(ARRouteChevronLayout.Mark mark)
         {
-            SegmentSlot slot =
-                slots[i];
-
-            if (!slot.GeometryAvailable)
-            {
-                slot.Entity.IsEnabled =
-                    false;
-
-                continue;
-            }
-
-            float worldX =
-                routeRootWorldPosition.X +
-                slot.LocalMidpoint.X;
-
-            float worldY =
-                routeRootWorldPosition.Y +
-                slot.LocalMidpoint.Y;
-
-            float worldZ =
-                routeRootWorldPosition.Z +
-                slot.LocalMidpoint.Z;
-
-            NumericsVector3 worldMidpoint =
-                new(
-                    worldX,
-                    worldY,
-                    worldZ);
-
-            float deltaX =
-                worldX -
-                cameraX;
-
-            float deltaZ =
-                worldZ -
-                cameraZ;
-
-            float horizontalDistance =
-                MathF.Sqrt(
-                    deltaX * deltaX +
-                    deltaZ * deltaZ);
-
-            float routeWidth =
-                ARRouteVisualPolicy.GetRouteWidthMeters(
-                    horizontalDistance);
-
-            float widthScale =
-                routeWidth /
-                RouteWidthMeters;
-
-            Vector3 scale = slot.Transform.LocalScale;
-            float width = MathF.Max(0.18f, slot.BaseWidthMeters * widthScale);
-            // The current width policy is constant. Avoid dirtying every
-            // segment's world transform on every camera frame when it agrees.
-            if (scale.X != width)
-                slot.Transform.LocalScale = new Vector3(width, scale.Y, scale.Z);
-
-            bool nearCameraExempt =
-                protectNearCameraSegments &&
-                (slot.Index ==
-                    0 ||
-                 horizontalDistance <=
-                    ARRouteVisualPolicy.NearCameraOcclusionExemptionMeters);
-
-            if (nearCameraExempt ||
-                !ARRouteVisualPolicy.IsDepthSnapshotUsable(
-                    depth,
-                    frame.FrameTimestamp))
-            {
-                ResetOcclusionState(
-                    slot,
-                    visible: true);
-
-                continue;
-            }
-
-            if (slot.LastOcclusionDepthVersion ==
-                depth.Version)
-            {
-                slot.Entity.IsEnabled =
-                    !slot.DepthOccluded;
-
-                continue;
-            }
-
-            slot.LastOcclusionDepthVersion =
-                depth.Version;
-
-            NumericsVector3 worldStart =
-                new(
-                    routeRootWorldPosition.X +
-                        slot.LocalStart.X,
-                    routeRootWorldPosition.Y +
-                        slot.LocalStart.Y,
-                    routeRootWorldPosition.Z +
-                        slot.LocalStart.Z);
-
-            NumericsVector3 worldEnd =
-                new(
-                    routeRootWorldPosition.X +
-                        slot.LocalEnd.X,
-                    routeRootWorldPosition.Y +
-                        slot.LocalEnd.Y,
-                    routeRootWorldPosition.Z +
-                        slot.LocalEnd.Z);
-
-            bool occluded =
-                horizontalDistance <=
-                    ARRouteVisualPolicy.MaximumOcclusionDistanceMeters &&
-                ARRouteVisualPolicy.IsWorldSegmentOccluded(
-                    depth,
-                    frame.FrameTimestamp,
-                    worldStart,
-                    worldMidpoint,
-                    worldEnd);
-
-            UpdateOcclusionState(
-                slot,
-                occluded,
-                horizontalDistance,
-                depth.Version);
+            const float coreHeight = 0.018f;
+            Forward = new(mark.Direction.X, 0, mark.Direction.Y);
+            var right = new Vector3(Forward.Z, 0, -Forward.X);
+            Center = new(mark.Center.X, 0, mark.Center.Z);
+            var core = Center + new Vector3(0, coreHeight * mark.Scale, 0);
+            var along = Forward * (ARChevronVisual.HalfLength * mark.Scale);
+            var across = right * (ARChevronVisual.HalfWidth * mark.Scale);
+            Tip = core + along;
+            LeftWing = core - along - across;
+            RightWing = core - along + across;
+            Visual.Transform.LocalPosition = Center;
+            Visual.Transform.LocalRotation = new(0, MathF.Atan2(Forward.X, Forward.Z), 0);
+            Visual.Transform.LocalScale = new(mark.Scale, mark.Scale, mark.Scale);
+            Visual.Root.IsEnabled = true;
         }
     }
 
-    private static void UpdateOcclusionState(
-        SegmentSlot slot,
-        bool occluded,
-        float horizontalDistance,
-        long depthVersion)
+    private sealed class DiagnosticLine(Entity entity, Transform3D transform)
     {
-        bool previousState =
-            slot.DepthOccluded;
+        public Entity Entity { get; } = entity;
 
-        if (occluded)
+        public bool Apply(NearbyRoadLineProjector.RoadLineSegment line)
         {
-            slot.ConsecutiveOccludedSamples++;
-            slot.ConsecutiveClearSamples =
-                0;
-
-            if (!slot.DepthOccluded &&
-                slot.ConsecutiveOccludedSamples >=
-                    OccludedDepthSamplesRequiredToHide)
-            {
-                slot.DepthOccluded =
-                    true;
-            }
+            var delta = new Vector3(line.End.X - line.Start.X, 0, line.End.Z - line.Start.Z);
+            float length = delta.Length();
+            if (!float.IsFinite(length) || length < 0.009f) return false;
+            transform.LocalPosition = new(line.Start.X + delta.X * 0.5f, 0, line.Start.Z + delta.Z * 0.5f);
+            transform.LocalRotation = new(0, MathF.Atan2(delta.X, delta.Z), 0);
+            transform.LocalScale = new(0.25f, 0.04f, length);
+            return true;
         }
-        else
-        {
-            slot.ConsecutiveClearSamples++;
-            slot.ConsecutiveOccludedSamples =
-                0;
-
-            if (slot.DepthOccluded &&
-                slot.ConsecutiveClearSamples >=
-                    ClearDepthSamplesRequiredToShow)
-            {
-                slot.DepthOccluded =
-                    false;
-            }
-        }
-
-        slot.Entity.IsEnabled =
-            !slot.DepthOccluded;
-
-        if (previousState !=
-            slot.DepthOccluded)
-        {
-            AndroidLog.Debug(
-                LogTag,
-                "ROUTE SEGMENT OCCLUSION CHANGED: " +
-                $"segment={slot.Index}, " +
-                $"hidden={slot.DepthOccluded}, " +
-                $"distance={horizontalDistance:F2}m, " +
-                $"depthVersion={depthVersion}, " +
-                $"occludedSamples={slot.ConsecutiveOccludedSamples}, " +
-                $"clearSamples={slot.ConsecutiveClearSamples}.");
-        }
-    }
-
-    private static void ResetOcclusionState(
-        SegmentSlot slot,
-        bool visible)
-    {
-        slot.DepthOccluded =
-            !visible;
-
-        slot.ConsecutiveOccludedSamples =
-            0;
-
-        slot.ConsecutiveClearSamples =
-            0;
-
-        slot.LastOcclusionDepthVersion =
-            long.MinValue;
-
-        slot.Entity.IsEnabled =
-            visible &&
-            slot.GeometryAvailable;
-    }
-
-    private static bool TryApplySegment(
-        SegmentSlot slot,
-        ArHorizontalRoutePoint start,
-        ArHorizontalRoutePoint end,
-        float widthMeters = RouteWidthMeters,
-        float startExtensionMeters = 0.0f,
-        float endExtensionMeters = 0.0f)
-    {
-        slot.GeometryAvailable =
-            false;
-
-        Vector3 startPoint =
-            new(
-                start.X,
-                0.0f,
-                start.Z);
-
-        Vector3 endPoint =
-            new(
-                end.X,
-                0.0f,
-                end.Z);
-
-        Vector3 delta =
-            endPoint -
-            startPoint;
-
-        float horizontalLength =
-            MathF.Sqrt(
-                delta.X * delta.X +
-                delta.Z * delta.Z);
-
-        // The sanitizer retains every source span of at least 1 cm. A wider
-        // renderer cutoff silently left gaps between otherwise valid pieces.
-        if (horizontalLength <
-            0.009f)
-        {
-            return false;
-        }
-
-        float directionX =
-            delta.X /
-            horizontalLength;
-
-        float directionZ =
-            delta.Z /
-            horizontalLength;
-
-        float maximumExtension =
-            MathF.Min(
-                MaximumJoinExtensionMeters,
-                horizontalLength *
-                    0.25f);
-
-        float boundedStartExtension =
-            Math.Clamp(
-                startExtensionMeters,
-                0.0f,
-                maximumExtension);
-
-        float boundedEndExtension =
-            Math.Clamp(
-                endExtensionMeters,
-                0.0f,
-                maximumExtension);
-
-        Vector3 horizontalDirection =
-            new(
-                directionX,
-                0.0f,
-                directionZ);
-
-        startPoint -=
-            horizontalDirection *
-            boundedStartExtension;
-
-        endPoint +=
-            horizontalDirection *
-            boundedEndExtension;
-
-        delta =
-            endPoint -
-            startPoint;
-
-        horizontalLength =
-            MathF.Sqrt(
-                delta.X * delta.X +
-                delta.Z * delta.Z);
-
-        Vector3 midpoint =
-            (startPoint + endPoint) *
-            0.5f;
-
-        float yaw =
-            MathF.Atan2(
-                delta.X,
-                delta.Z);
-
-        slot.Transform.LocalPosition =
-            midpoint;
-
-        slot.Transform.LocalRotation =
-            new Vector3(
-                0.0f,
-                yaw,
-                0.0f);
-
-        slot.Transform.LocalScale =
-            new Vector3(
-                widthMeters,
-                RouteThicknessMeters,
-                horizontalLength);
-
-        slot.LocalMidpoint =
-            midpoint;
-
-        slot.LocalStart =
-            startPoint;
-
-        slot.LocalEnd =
-            endPoint;
-
-        slot.BaseWidthMeters =
-            widthMeters;
-
-        slot.GeometryAvailable =
-            true;
-
-        ResetOcclusionState(
-            slot,
-            visible: true);
-
-        return true;
-    }
-
-    private static float GetJoinExtensionMeters(
-        IReadOnlyList<ArHorizontalRoutePoint> points,
-        int vertexIndex)
-    {
-        if (vertexIndex <=
-                0 ||
-            vertexIndex >=
-                points.Count -
-                    1)
-        {
-            return 0.0f;
-        }
-
-        ArHorizontalRoutePoint previous =
-            points[vertexIndex - 1];
-
-        ArHorizontalRoutePoint corner =
-            points[vertexIndex];
-
-        ArHorizontalRoutePoint next =
-            points[vertexIndex + 1];
-
-        float incomingX =
-            corner.X -
-            previous.X;
-
-        float incomingZ =
-            corner.Z -
-            previous.Z;
-
-        float outgoingX =
-            next.X -
-            corner.X;
-
-        float outgoingZ =
-            next.Z -
-            corner.Z;
-
-        float incomingLength =
-            MathF.Sqrt(
-                incomingX * incomingX +
-                incomingZ * incomingZ);
-
-        float outgoingLength =
-            MathF.Sqrt(
-                outgoingX * outgoingX +
-                outgoingZ * outgoingZ);
-
-        if (incomingLength <=
-                0.05f ||
-            outgoingLength <=
-                0.05f)
-        {
-            return 0.0f;
-        }
-
-        double dot =
-            incomingX /
-                incomingLength *
-                outgoingX /
-                outgoingLength +
-            incomingZ /
-                incomingLength *
-                outgoingZ /
-                outgoingLength;
-
-        double turnDegrees =
-            Math.Acos(
-                Math.Clamp(
-                    dot,
-                    -1.0,
-                    1.0)) *
-            180.0 /
-            Math.PI;
-
-        double overlapScale =
-            turnDegrees >= NoOverlapTurnDegrees
-                ? 0.25
-                : turnDegrees <= FullOverlapTurnDegrees
-                ? 1.0
-                : (NoOverlapTurnDegrees -
-                   turnDegrees) /
-                    (NoOverlapTurnDegrees -
-                     FullOverlapTurnDegrees);
-
-        float lengthLimit =
-            MathF.Min(
-                incomingLength,
-                outgoingLength) *
-            0.25f;
-
-        return MathF.Min(
-                MaximumJoinExtensionMeters,
-                lengthLimit) *
-            (float)overlapScale;
-    }
-
-    private static bool ApplyForwardArrow(
-        SegmentSlot[] arrows,
-        System.Collections.Generic.IReadOnlyList<ArHorizontalRoutePoint> points,
-        RouteVisualKind kind)
-    {
-        if (arrows.Length <
-                ArrowWingCount ||
-            !ARRouteVisualPolicy.TryGetForwardArrowLeg(points, kind, out var previous, out var end))
-        {
-            DisableAll(
-                arrows);
-
-            return false;
-        }
-
-        float routeDeltaX =
-            end.X -
-            previous.X;
-
-        float routeDeltaZ =
-            end.Z -
-            previous.Z;
-
-        float routeLength =
-            MathF.Sqrt(
-                routeDeltaX * routeDeltaX +
-                routeDeltaZ * routeDeltaZ);
-
-        if (routeLength <=
-            0.01f)
-        {
-            DisableAll(
-                arrows);
-
-            return false;
-        }
-
-        float directionX =
-            routeDeltaX /
-            routeLength;
-
-        float directionZ =
-            routeDeltaZ /
-            routeLength;
-
-        float perpendicularX =
-            -directionZ;
-
-        float perpendicularZ =
-            directionX;
-
-        // Keep the base on this leg, including a short final or corner span.
-        float wingLength = MathF.Min(ArrowWingLengthMeters, routeLength * .75f);
-        float halfWidth = ArrowHalfWidthMeters * wingLength / ArrowWingLengthMeters;
-
-        float arrowBaseX =
-            end.X -
-            directionX *
-            wingLength;
-
-        float arrowBaseZ =
-            end.Z -
-            directionZ *
-            wingLength;
-
-        ArHorizontalRoutePoint leftWing =
-            new(
-                arrowBaseX +
-                    perpendicularX *
-                    halfWidth,
-                arrowBaseZ +
-                    perpendicularZ *
-                    halfWidth,
-                end.DistanceFromWindowStartMeters);
-
-        ArHorizontalRoutePoint rightWing =
-            new(
-                arrowBaseX -
-                    perpendicularX *
-                    halfWidth,
-                arrowBaseZ -
-                    perpendicularZ *
-                    halfWidth,
-                end.DistanceFromWindowStartMeters);
-
-        bool leftVisible =
-            TryApplySegment(
-                arrows[0],
-                leftWing,
-                end,
-                ArrowWingWidthMeters);
-
-        bool rightVisible =
-            TryApplySegment(
-                arrows[1],
-                rightWing,
-                end,
-                ArrowWingWidthMeters);
-
-        if (!leftVisible)
-        {
-            arrows[0].Entity.IsEnabled =
-                false;
-        }
-
-        if (!rightVisible)
-        {
-            arrows[1].Entity.IsEnabled =
-                false;
-        }
-
-        return leftVisible &&
-            rightVisible;
-    }
-
-    private static SegmentSlot CreateSegmentSlot(
-        int index,
-        Material material)
-    {
-        Transform3D transform =
-            new()
-            {
-                LocalPosition =
-                    new Vector3(
-                        0.0f,
-                        0.0f,
-                        0.0f),
-
-                LocalRotation =
-                    new Vector3(
-                        0.0f,
-                        0.0f,
-                        0.0f),
-
-                LocalScale =
-                    new Vector3(
-                        RouteWidthMeters,
-                        RouteThicknessMeters,
-                        0.01f)
-            };
-
-        Entity entity =
-            new Entity()
-            {
-                Name =
-                    $"ARRouteSegment_{index}",
-
-                IsEnabled =
-                    false
-            }
-            .AddComponent(
-                transform)
-            .AddComponent(
-                new MaterialComponent
-                {
-                    Material =
-                        material,
-
-                    UseCopy =
-                        false,
-
-                    AsignedTo =
-                        "Default"
-                })
-            .AddComponent(
-                new CubeMesh
-                {
-                    Size =
-                        1.0f
-                })
-            .AddComponent(
-                new MeshRenderer
-                {
-                    IsCullingEnabled =
-                        false,
-
-                    IsEnabled =
-                        true
-                });
-
-        return new SegmentSlot(
-            entity,
-            transform);
-    }
-
-    private static void DisableAll(
-        SegmentSlot[] slots)
-    {
-        for (int i = 0;
-             i < slots.Length;
-             i++)
-        {
-            slots[i].GeometryAvailable =
-                false;
-
-            ResetOcclusionState(
-                slots[i],
-                visible: false);
-        }
-    }
-
-    private sealed class SegmentSlot
-    {
-        public SegmentSlot(
-            Entity entity,
-            Transform3D transform)
-        {
-            Entity =
-                entity;
-
-            Transform =
-                transform;
-
-            string name =
-                entity.Name ??
-                string.Empty;
-
-            int separatorIndex =
-                name.LastIndexOf(
-                    '_');
-
-            Index =
-                separatorIndex >= 0 &&
-                int.TryParse(
-                    name[(separatorIndex + 1)..],
-                    out int parsedIndex)
-                    ? parsedIndex
-                    : -1;
-        }
-
-        public int Index { get; }
-
-        public Entity Entity { get; }
-
-        public Transform3D Transform { get; }
-
-        public Vector3 LocalMidpoint { get; set; }
-
-        public Vector3 LocalStart { get; set; }
-
-        public Vector3 LocalEnd { get; set; }
-
-        public float BaseWidthMeters { get; set; } =
-            RouteWidthMeters;
-
-        public bool GeometryAvailable { get; set; }
-
-        public bool DepthOccluded { get; set; }
-
-        public int ConsecutiveOccludedSamples { get; set; }
-
-        public int ConsecutiveClearSamples { get; set; }
-
-        public long LastOcclusionDepthVersion { get; set; } =
-            long.MinValue;
     }
 }

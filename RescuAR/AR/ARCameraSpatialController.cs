@@ -15,7 +15,7 @@ namespace RescuAR.AR;
 /// has its own independent bridge because an MLD response can arrive between
 /// ARCore frames. Both are consumed only on the Evergine draw thread.
 /// </summary>
-public static class ARCameraSpatialController
+public static partial class ARCameraSpatialController
 {
     private const string RouteLogTag =
         "RescuAR-ARRoute";
@@ -578,7 +578,6 @@ public static class ARCameraSpatialController
             graphicsGeneration);
         ARFloodDepthRenderer.TeardownGraphicsGeneration(
             graphicsGeneration);
-        ARRoadApproachRenderer.TeardownGraphicsGeneration(graphicsGeneration);
     }
 
     public static void SetRouteRenderingEnabled(
@@ -1211,10 +1210,26 @@ public static class ARCameraSpatialController
             hasValidRouteSpatialPlacement = false;
         }
 
-        // The access arrow supplements any independently trusted mapped
-        // route window. It must not replace that geometry while entry is pending.
-        ARRoadApproachRenderer.ProcessDrawThreadWork(frame,
-            routeGroundHeightPlausible, roadDiagnostic.Active);
+        bool qualifiedObstructionWindow = route.IsEnabled && headingTrusted && !roadDiagnostic.Active &&
+            mappedWindow.DestinationVersion > 0 &&
+            mappedWindow.DestinationVersion == destinationVersion &&
+            mappedWindow.NavigationState.VisualKind == RouteVisualKind.RouteWindow &&
+            mappedWindow.Points.Count >= 2 &&
+            anchor.Trust == ARGroundTrust.Verified;
+        if (qualifiedObstructionWindow)
+        {
+            var entry = mappedWindow.Points[0];
+            float x = routeRootTransform.Position.X + entry.X - frame.Pose.PositionX;
+            float z = routeRootTransform.Position.Z + entry.Z - frame.Pose.PositionZ;
+            qualifiedObstructionWindow = x * x + z * z <= 64.0f;
+        }
+        bool depthEnabled = RouteDepthOcclusionEnabled;
+        bool thermalAllowsDepth = ARPowerThermalPolicy.CurrentDecision.RouteDepthAllowed;
+        var destination = NavigationDestinationBridge.Current;
+        var obstruction = UpdateRouteObstruction(destination.IsAvailable ? destination.Version : 0,
+            mappedWindow, frame, qualifiedObstructionWindow && destination.Version == destinationVersion,
+            depthEnabled, thermalAllowsDepth, routeRootTransform.Position.X, routeRootTransform.Position.Z);
+        if (obstruction.BlocksGuidance && !roadDiagnostic.Active) route.IsEnabled = false;
 
         bool routeHeldFromLastValidPlacement =
             route.IsEnabled &&
@@ -1224,8 +1239,7 @@ public static class ARCameraSpatialController
             (!trackingValid || !anchor.IsAvailable);
 
         ARRouteRenderer.SetDepthOcclusionRequested(
-            routeDepthOcclusionEnabled && route.IsEnabled &&
-            trackingValid && !roadDiagnostic.Active);
+            depthEnabled && thermalAllowsDepth && qualifiedObstructionWindow);
 
         if (route.IsEnabled &&
             trackingValid)

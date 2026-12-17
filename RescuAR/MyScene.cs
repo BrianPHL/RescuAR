@@ -65,19 +65,13 @@ namespace RescuAR
                     "The capsule does not contain a usable MaterialComponent.");
             }
 
-            /*
-             * Milestone 3:
-             * Build a small hardcoded cyan ground route using the same proven
-             * Standard-material/render-layer path as the capsule.
-             */
+            // Route chevrons and their guide share the rendered camera's scene root.
             Entity routeEntity =
                 ARRouteRenderer.Create(
                     capsuleMaterialComponent.Material);
 
             this.Managers.EntityManager.Add(
                 routeEntity);
-            this.Managers.EntityManager.Add(
-                ARRoadApproachRenderer.Create(capsuleMaterialComponent.Material));
 
             /*
              * Stage 7B - AR-space Flood Depth Visualization

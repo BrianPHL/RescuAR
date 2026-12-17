@@ -296,10 +296,13 @@ public static class NavigationDecisionReplay
                             AStarDestinationAccessPolicy.ShouldShow(route, requested[^1], fused.RemainingMeters,
                                 reading.Coordinate, reading.AccuracyMeters, reading.ObservationTimeUtc, now,
                                 observation.IsHeld || !stability.Reliable || state.Fusion.IsRouteIdentitySuspended);
-                        bool? walkingLineAvailableAtProgress = RouteWalkingLinePolicy.RequiresWalkingLine(route)
+                        // Deferred MLD evidence can arrive after route.geometry.
+                        // Use the actual evidence at this fix when the capture has it.
+                        bool? walkingLineAvailableAtProgress = ReadNullable<bool>(data, "walkingLineAvailableAtProgress") ??
+                            (RouteWalkingLinePolicy.RequiresWalkingLine(route)
                             ? RouteWalkingLinePolicy.GetWalkableWindowMeters(route, fused.CommittedProgressMeters,
                                 LocalArNavigationPolicy.ApproachWindowMeters) > 0
-                            : null;
+                            : (bool?)null);
                         Add(new { reading.Provider, reading.AccuracyMeters, reading.Latitude, reading.Longitude,
                             reading.ObservationTimeUtc, ageMilliseconds = (now - reading.ObservationTimeUtc).TotalMilliseconds,
                             gpsDisplacementMeters = gpsDisplacement, trackedDisplacementMeters = trackedDisplacement,

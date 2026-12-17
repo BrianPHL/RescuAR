@@ -10,6 +10,7 @@ Records preserve what was changed and checked at that time. Consult the
 
 | Date (Asia/Manila) | Record | Scope |
 | --- | --- | --- |
+| 2026-12-11 | [AR chevrons and obstruction guidance](2026-12-11-ar-chevrons-and-obstruction-guidance.md) | Continuous world cues, pedestrian placement, Depth obstruction holds and thermal work limits |
 | 2026-12-08 | [Pedestrian AR and arrival delivery](2026-12-08-pedestrian-ar-and-arrival-delivery.md) | Floor-ribbon qualification, speech outcomes, entrance guidance and Android stall tracing |
 | 2026-12-08 | [Exact field replay guidance fixes](2026-12-08-exact-field-replay-guidance-fixes.md) | A* endpoint access, AR display requalification, arrival cue stability, visible map status and stall evidence |
 | 2026-12-08 | [Field test AR recovery and arrival feedback](2026-12-08-field-test-ar-recovery-and-arrival.md) | Camera and route recovery, guidance presentation, map loading, and automatic arrival cue |
