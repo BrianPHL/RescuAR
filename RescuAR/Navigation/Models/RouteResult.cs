@@ -22,17 +22,33 @@ public sealed class RouteResult
     public string Algorithm { get; }
     public string GeometryFingerprint { get; }
     public RouteProvenance Provenance { get; }
-    internal Lazy<Task<RouteSegmentSource?[]?>>? DeferredWalkingLineEvidence { get; init; }
+    internal RouteWalkingLineEvidenceStatus InitialWalkingLineEvidenceStatus { get; init; }
+    internal Lazy<Task<ResolvedWalkingLineEvidence>>? DeferredWalkingLineEvidence { get; init; }
+
+    public RouteWalkingLineEvidenceStatus WalkingLineEvidenceStatus
+    {
+        get
+        {
+            if (DeferredWalkingLineEvidence is not { } evidence)
+                return InitialWalkingLineEvidenceStatus;
+            if (!evidence.IsValueCreated || !evidence.Value.IsCompleted)
+                return RouteWalkingLineEvidenceStatus.Pending;
+            return evidence.Value.IsCompletedSuccessfully ? evidence.Value.Result.Status
+                : RouteWalkingLineEvidenceStatus.LocalBundleUnavailable;
+        }
+    }
 
     public bool HasPendingWalkingLineEvidence =>
-        DeferredWalkingLineEvidence is { } evidence && (!evidence.IsValueCreated || !evidence.Value.IsCompleted);
+        WalkingLineEvidenceStatus == RouteWalkingLineEvidenceStatus.Pending;
 
     /// <summary>Prepares the route's optional ground-placement evidence without changing its geometry or progress.</summary>
     public async Task<bool> WaitForWalkingLineEvidenceAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return DeferredWalkingLineEvidence is { } evidence &&
-            (await evidence.Value.WaitAsync(cancellationToken).ConfigureAwait(false))?.Length == Points.Count;
+        if (DeferredWalkingLineEvidence is not { } evidence) return false;
+        var resolved = await evidence.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return resolved.Status == RouteWalkingLineEvidenceStatus.Matched &&
+            resolved.Segments?.Length == Points.Count;
     }
 
     internal IReadOnlyList<RouteSegmentSource?>? GetResolvedWalkingLineEvidence()
@@ -40,7 +56,7 @@ public sealed class RouteResult
         if (DeferredWalkingLineEvidence is not { IsValueCreated: true } evidence ||
             !evidence.Value.IsCompletedSuccessfully)
             return null;
-        var matches = evidence.Value.Result;
+        var matches = evidence.Value.Result.Segments;
         return matches?.Length == Points.Count ? matches : null;
     }
 

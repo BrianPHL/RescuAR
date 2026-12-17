@@ -84,3 +84,89 @@ The [routing guide](../../RescuAR/Navigation/Routing/README.md),
   nullable warning in `SafetyCircleService.cs:274`.
 - The documentation checker still reports 25 existing broken links outside
   the guides and record updated here.
+
+## December 17 recurring field failures
+
+- Added distinct MLD walking-evidence states and kept the existing world
+  placement gates. The character can use a later verified gap when a corner
+  makes the first gap too short. A* and live MLD qualified the same 116.7 m
+  Marikina City Hall sidewalk corner and 79.6 m straight sidewalk. Host layout
+  generated chevrons and a guide pose for each route and provider. The original
+  field route still lacks qualified walking geometry near its start.
+- The distance filter now accepts a tighter reference after multiple precise
+  same-route fixes and waits for corroborated travel before crediting progress.
+  The exact captures replayed without input errors. The MLD replay held
+  131 of 143 GPS observations, down from 143, and computed up to 12.01 m of
+  progress at the recorded inputs, compared with 3.41 m previously. The A*
+  replay held 71 of 79 fixes, down from 73. These are policy-stage comparisons
+  against recorded state.
+- Moved serial GPS policy work off the UI thread and deferred hidden maps
+  and closed directions. Prepare 2D route layers away from the UI and
+  measure startup, deviation confirmation, provider request and map apply
+  separately. Collect Android HWUI stalls and use the platform's typed
+  thermal status reading, with the existing workload and Depth rules.
+- Host checks passed for navigation (64), field replay and route continuity
+  (403), chevrons and placement (229), navigation presentation (71), and
+  Android performance export (12). The signed ARM64 Release diagnostic APK
+  uses source label `0034493-local-marikina-97def01a` and SHA-256
+  `86a7fb168cf8440a0134dbca1e05df98faf192a106bd293dd3eb6c546dee8603`.
+  Package checks passed and the embedded roads, points, manifest and policy
+  match the production bundle. Physical placement, thermal results and
+  replacement-route timing need the same-phone field trial.
+
+## December 17 user-relative centerline guidance
+
+- Both providers can show a short route-directed cue on a verified shared-road
+  centerline. It uses three preallocated cyan chevrons, the coherent camera
+  pose and the existing glow and power settings. Verified pavement geometry
+  remains eligible for ground chevrons and the character.
+- Direction confidence acquires immediately with a strong fix, otherwise uses
+  distinct agreeing observations, and can retain direction for 1.25 seconds
+  through a soft dip. A conflicting turn requires confirmation. Hard safety,
+  trip and tracking changes invalidate the previous cue. Mapped placement
+  keeps its existing accuracy and age limits with grace for one weak fix.
+- Updated the [routing guide](../../RescuAR/Navigation/Routing/README.md) and
+  [phone procedure](../field-testing/README.md). The focused chevron,
+  obstruction and placement suite passed 274 host checks. The field replay
+  suite passed 411 checks. The signed Release diagnostic APK uses source label
+  `0034493-local-relative-chevron-97def01a` and SHA-256
+  `3ec9bfdea08f275b57960eb36b745bff96a09f4ed101459a30c26c483ddcba4e`.
+  Signature, native bridge and embedded shared dataset checks passed. Actual
+  rendering, transition timing and sustained workload remain to be checked
+  on the phone.
+
+## December 17 stalls, pointing guide, rerouting and arrival
+
+- The follow-up recordings showed hovering chevrons for both providers. The
+  relative renderer now draws one pooled pointing character with those chevrons.
+  The character shares the direction, qualification and obstruction holds and
+  yields to the pavement cue. Its diagnostics record scene draw completion.
+- On a switch to 2D, the map opens while the Android renderer drains the current
+  frame on its attached surface. Stop admitting new frames before hiding the
+  surface. Android-driven detach retains its native safety drain. Coalesce
+  viewport checks and move exact replay encoding and Logcat writes onto a
+  bounded ordered writer with explicit drop receipts. Diagnostic traces cover
+  graphics boundaries, resize, GPS fusion and 2D viewport work.
+- Shared navigation location requests wake on native candidates and existing
+  deadlines. Precise fixes clearly beyond the full route corridor can confirm
+  a reroute between scheduled assessments. Independent fix, elapsed time,
+  destination, ambiguity, hazard and cooldown checks still apply.
+- Automatic navigation completion uses a reviewed entrance and a measured
+  directed approach for either provider in either view. The bundled entrance
+  list is empty pending a site review. The manual action now has space in the
+  2D route layout. Both providers can explain a gap at the end of the route.
+- The [routing guide](../../RescuAR/Navigation/Routing/README.md) documents the
+  entrance input and the [field procedure](../field-testing/README.md) covers
+  same-phone timing, placement, rerouting and arrival acceptance. The two
+  original captures retain zero differences across 1,397 available progress
+  comparisons. One capture has a gap in its first two replay records.
+- Focused host suites passed for camera lifecycle (91), chevrons and placement
+  (276), field cadence (587), arrival and replay (419), and replay transport (8).
+  XAML, JSON and whitespace checks passed. The documentation checker still
+  reports 25 pre-existing links in archived material.
+- The ARM64 Release diagnostic APK built with the existing nullable warning in
+  `SafetyCircleService.cs`. Its SHA-256 is
+  `84d5e2e668d8bb638b3dbf98c29bd76e12db7b9f3914319af8cc4149284dea84`.
+  APK signature and native bridge checks passed. The embedded roads, points,
+  manifest and policy match the field bundle. Device rendering, repeat stall
+  timing, reroute latency and verified-entrance field checks remain pending.

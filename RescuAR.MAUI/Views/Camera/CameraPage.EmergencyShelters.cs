@@ -150,7 +150,8 @@ public partial class CameraPage
                 long destinationVersion = unselected.Version + 1;
                 preparedEmergencyRoute = new(destinationVersion, shelter.Coordinate,
                     routeReading.Coordinate, route, NavigationClock.UtcNow);
-                if (!NavigationDestinationBridge.TrySetIfUnselected(unselected.Version, current.Name.Trim(), shelter.Coordinate))
+                if (!NavigationDestinationBridge.TrySetIfUnselected(unselected.Version, current.Name.Trim(), shelter.Coordinate,
+                    current.Id))
                 {
                     preparedEmergencyRoute = null;
                     return false;

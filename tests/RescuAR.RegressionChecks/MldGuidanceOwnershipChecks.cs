@@ -225,7 +225,7 @@ internal static class MldGuidanceOwnershipChecks
 
     private static async Task VersionsAndDirectedWalkingEvidenceAsync(Action<bool, string> check)
     {
-        const string version = "central-test";
+        string version = "central-" + new string('a', 64);
         var a = new GeoCoordinate(14.6, 121);
         var b = new GeoCoordinate(14.6, 121.0001);
         var c = new GeoCoordinate(14.6001, 121.0001);
@@ -313,7 +313,7 @@ internal static class MldGuidanceOwnershipChecks
             };
         }
         string fingerprint = accepted.GeometryFingerprint;
-        check(accepted.HasPendingWalkingLineEvidence && !index.IsValueCreated &&
+        check(accepted.WalkingLineEvidenceStatus == RouteWalkingLineEvidenceStatus.Pending && !index.IsValueCreated &&
             RouteWalkingLinePolicy.GetWalkableWindowMeters(accepted, 0, total) == 0,
             "MLD: the accepted cold route exposes geographic geometry immediately and reserves ground cues");
         using var cancellation = new CancellationTokenSource();
@@ -331,18 +331,41 @@ internal static class MldGuidanceOwnershipChecks
                 "MLD: cancelling a retired wait does not cancel the evidence for the active route");
         }
         graphReady.SetResult(evidence);
-        check(await activeWait && !accepted.HasPendingWalkingLineEvidence &&
+        check(await activeWait && accepted.WalkingLineEvidenceStatus == RouteWalkingLineEvidenceStatus.Matched &&
             ReferenceEquals(accepted.Points, acceptedPoints) && accepted.GeometryFingerprint == fingerprint &&
             RouteWalkingLinePolicy.GetWalkingLineKind(accepted, 0) == WalkingLineKind.MappedWalkway &&
             RouteWalkingLinePolicy.GetWalkingLineKind(accepted, splitDistance) == WalkingLineKind.MarkedCrossing &&
             RouteWalkingLinePolicy.GetWalkableWindowMeters(accepted, 0, total) == total,
             "MLD: delayed evidence upgrades the same route and preserves attribution across duplicate coordinates");
-        check(!await mismatched.WaitForWalkingLineEvidenceAsync() && !mismatched.HasPendingWalkingLineEvidence &&
+        check(!await mismatched.WaitForWalkingLineEvidenceAsync() &&
+            mismatched.WalkingLineEvidenceStatus == RouteWalkingLineEvidenceStatus.DatasetMismatch &&
             RouteWalkingLinePolicy.GetWalkableWindowMeters(mismatched, 0, total) == 0,
             "MLD: delayed evidence with a different dataset remains unqualified");
-        check(!await unavailable.WaitForWalkingLineEvidenceAsync() && !unavailable.HasPendingWalkingLineEvidence &&
+        check(!await unavailable.WaitForWalkingLineEvidenceAsync() &&
+            unavailable.WalkingLineEvidenceStatus == RouteWalkingLineEvidenceStatus.LocalBundleUnavailable &&
             RouteWalkingLinePolicy.GetWalkableWindowMeters(unavailable, 0, total) == 0,
             "MLD: an unavailable local index leaves geographic routing usable and ground cues unqualified");
+
+        var mismatchedNodes = new RouteResult(acceptedPoints, total, "MLD")
+        {
+            DeferredWalkingLineEvidence = MldWalkingLineEvidence.DeferMatch(version, missingEdge.RootElement,
+                [start, b, end], acceptedPoints.Length, index)
+        };
+        check(!await mismatchedNodes.WaitForWalkingLineEvidenceAsync() &&
+            mismatchedNodes.WalkingLineEvidenceStatus == RouteWalkingLineEvidenceStatus.DirectedMatchUnavailable,
+            "MLD: an identified dataset with no matching directed edges reports an annotation-to-geometry failure");
+        check(MLDRoutingService.GetWalkingLineVersionStatus("legacy-regional-unverified", true, version) ==
+            RouteWalkingLineEvidenceStatus.DatasetMismatch &&
+            MLDRoutingService.GetWalkingLineVersionStatus(null, true, version) ==
+            RouteWalkingLineEvidenceStatus.ServerVersionMissing &&
+            MLDRoutingService.GetWalkingLineVersionStatus(version, true, "uninitialized") ==
+            RouteWalkingLineEvidenceStatus.Pending,
+            "MLD: missing and legacy versions have separate holds while a verified cold bundle can prepare evidence");
+        var held = new NavigationRecoveryPolicy().Evaluate(1,
+            NavigationBlockers.WalkingLine | NavigationBlockers.Heading, 0,
+            walkingLineEvidence: RouteWalkingLineEvidenceStatus.DatasetMismatch);
+        check(held.RecommendMap && held.Message.Contains("maps differ", StringComparison.Ordinal),
+            "MLD: a permanent dataset mismatch explains the hold immediately while geographic guidance remains usable");
     }
 
     private static ARCameraPoseBridge.SpatialSnapshot Frame(long ground, float x, float z, float anchorX,

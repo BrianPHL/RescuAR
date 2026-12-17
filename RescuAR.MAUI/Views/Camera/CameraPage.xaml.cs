@@ -681,6 +681,7 @@ namespace RescuAR.App.Views.Camera
             }
             currentCameraModuleView =
                 mode;
+            if (mode != CameraModuleViewMode.ArCamera) ClearRelativeChevronCue(requireFreshFix: true);
             RefreshForegroundLocationOwnership();
 
             bool arCameraMode =
@@ -726,8 +727,7 @@ namespace RescuAR.App.Views.Camera
             mapModeLayer.IsVisible =
                 mapMode;
 
-            evergineView.IsVisible =
-                !mapMode;
+            SetCameraSurfaceVisibility(!mapMode);
 
             floodDepthOcclusionView.IsVisible =
                 floodMode &&
@@ -911,7 +911,10 @@ namespace RescuAR.App.Views.Camera
             using var trace = RescuAR.MAUI.Platforms.Android.AndroidArTrace.Begin("RescuAR.AR.RefreshCameraUi");
 #endif
             RefreshCameraBasemap();
-            confirmUserArrivalButton.IsVisible = CanOfferUserArrival();
+            bool offerManualArrival = CanOfferUserArrival();
+            bool useMapArrivalFooter = currentCameraModuleView == CameraModuleViewMode.Map2D && activeRoute is not null;
+            confirmUserArrivalButton.IsVisible = offerManualArrival && !useMapArrivalFooter;
+            mapConfirmUserArrivalButton.IsVisible = offerManualArrival && useMapArrivalFooter;
             RefreshLowLightFallbackState();
             RefreshFloodGroundTrustState();
 
@@ -1263,6 +1266,7 @@ namespace RescuAR.App.Views.Camera
             trackingBannerUsesPresentedRoute = false;
             if (safeZoneConfirmed)
             {
+                ClearRelativeChevronCue();
                 arTrackingStatusBanner.IsVisible = false;
                 ARCameraSpatialController.SetRouteRenderingEnabled(false, "arrival already confirmed");
                 return;
@@ -1271,6 +1275,7 @@ namespace RescuAR.App.Views.Camera
             if (ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active &&
                 !cameraPipelineTerminalFailureVisible)
             {
+                ClearRelativeChevronCue(requireFreshFix: true);
                 arTrackingStatusBanner.IsVisible = true;
                 arTrackingStatusLabel.Text =
                     "GeoJSON roads - estimated placement" +
@@ -1286,6 +1291,7 @@ namespace RescuAR.App.Views.Camera
                     RescuAR.MAUI.Evergine.EvergineViewHandler handler &&
                 handler.IsSurfaceResizeFailed)
             {
+                ClearRelativeChevronCue(requireFreshFix: true);
 #if RESCUAR_DIAGNOSTICS
                 ARRouteRenderer.HideRoadDiagnostics();
 #endif
@@ -1304,6 +1310,7 @@ namespace RescuAR.App.Views.Camera
 #endif
             if (cameraPipelineTerminalFailureVisible)
             {
+                ClearRelativeChevronCue(requireFreshFix: true);
 #if RESCUAR_DIAGNOSTICS
                 ARRouteRenderer.HideRoadDiagnostics();
 #endif
@@ -1695,6 +1702,12 @@ namespace RescuAR.App.Views.Camera
                     State = ARGuidanceConfidencePolicy.GuidanceConfidenceState.Recovery };
             confidence = ResolveMldPresentation(confidence, route, placementFrame);
             confidence = PresentNavigationQuality(confidence, route, placementFrame, headingTrusted, gpsFresh);
+            if (RefreshRelativeChevronCue(placementFrame, headingTrusted, confidence.AllowsRouteGeometry))
+                confidence = confidence with
+                {
+                    State = ARGuidanceConfidencePolicy.GuidanceConfidenceState.Degraded,
+                    DisplayMessage = "Direction only — follow the walking path"
+                };
             bool confidenceChanged =
                 confidence.State !=
                     lastArGuidanceConfidence.State ||
@@ -2128,7 +2141,7 @@ namespace RescuAR.App.Views.Camera
                 return;
             }
 
-            if (TryShowAStarDestinationAccess(acceptedRoute))
+            if (TryShowDestinationAccess(acceptedRoute))
             {
                 PresentArTrackingStatusBanner(null);
                 ClearPresentedTurnGuidance();
@@ -2844,7 +2857,7 @@ namespace RescuAR.App.Views.Camera
                 return;
             }
             cameraOpenDirectionsWhenReady = true;
-            NavigationDestinationBridge.Set(selected.Name, new GeoCoordinate(selected.Latitude, selected.Longitude));
+            NavigationDestinationBridge.Set(selected.Name, new GeoCoordinate(selected.Latitude, selected.Longitude), selected.Id);
             RefreshCameraMapNavigation();
         }
 
@@ -3072,6 +3085,7 @@ namespace RescuAR.App.Views.Camera
 #endif
             pageIsVisible =
                 false;
+            ClearRelativeChevronCue(requireFreshFix: true);
             ARRouteRenderer.PresentedGuidanceChanged -= OnPresentedGuidanceChanged;
             ARCameraSpatialController.RouteObstructionChanged -= OnPresentedGuidanceChanged;
             locatorConfirmation.Reset();
@@ -3785,12 +3799,6 @@ namespace RescuAR.App.Views.Camera
                     Dispatcher.Dispatch(() =>
                     {
                         if (!CanApplyRouteRequest(destination.Version, cancellationToken) || !ReferenceEquals(activeRoute, customRoute)) return;
-                        if (routeCalculatingOverlay != null) routeCalculatingOverlay.IsVisible = false;
-                        InitializeOrRefresh2DCameraMap();
-                        PopulateRouteDirectionsSheet();
-                        if (mapRouteSearchCard != null) mapRouteSearchCard.IsVisible = false;
-                        if (mapRouteSummaryPanel != null) mapRouteSummaryPanel.IsVisible = true;
-                        if (endNavigationButton != null) endNavigationButton.IsVisible = true;
                         RefreshCameraMapNavigation();
                     });
 
@@ -3821,11 +3829,13 @@ namespace RescuAR.App.Views.Camera
                     Connectivity.Current.NetworkAccess == NetworkAccess.Internet, cancellationToken);
                 if (!CanApplyRouteRequest(destination.Version, cancellationToken)) return false;
 
+                long originWaitStarted = Environment.TickCount64;
                 (LocationReading? locationReading,
                  string locationSource,
                  bool usedFallbackBootstrap) =
                     await ResolveRouteStartupLocationAsync(
-                        cancellationToken);
+                        cancellationToken, allowCurrentPreciseFix: true);
+                long originWaitMs = Environment.TickCount64 - originWaitStarted;
 
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -3849,7 +3859,7 @@ namespace RescuAR.App.Views.Camera
                 Log.Info(
                     RoutingLogTag,
                     "navigation route-start location selected: " +
-                    $"source={locationSource}, " +
+                    $"source={locationSource}, originWaitMs={originWaitMs}, " +
                     $"cachedBootstrap={usedFallbackBootstrap}, " +
                     $"startupElapsed={startupClock.ElapsedMilliseconds}ms, " +
                     $"accuracy=" +
@@ -4141,22 +4151,6 @@ namespace RescuAR.App.Views.Camera
                 Dispatcher.Dispatch(() =>
                 {
                     if (!CanApplyRouteRequest(destination.Version, cancellationToken) || !ReferenceEquals(activeRoute, route)) return;
-                    if (routeCalculatingOverlay != null) routeCalculatingOverlay.IsVisible = false;
-                    InitializeOrRefresh2DCameraMap();
-                    PopulateRouteDirectionsSheet();
-                    if (mapRouteSummaryPanel != null)
-                    {
-                        mapRouteSummaryPanel.IsVisible = true;
-                        if (mapRouteDestinationNameLabel != null)
-                            mapRouteDestinationNameLabel.Text = $"To: {destination.Name}";
-                        if (mapRouteStatsLabel != null)
-                        {
-                            int walkMins = (int)Math.Max(1, Math.Round(route.TotalDistanceMeters / 80.0));
-                            mapRouteStatsLabel.Text = $"{route.TotalDistanceMeters:F0} m • ~{walkMins} mins walk";
-                        }
-                    }
-                    if (mapRouteSearchCard != null) mapRouteSearchCard.IsVisible = false;
-                    if (endNavigationButton != null) endNavigationButton.IsVisible = true;
                     RefreshCameraMapNavigation();
                 });
 
@@ -4313,10 +4307,16 @@ namespace RescuAR.App.Views.Camera
         }
 
         private async Task<(LocationReading? Reading, string Source, bool UsedFallbackBootstrap)>
-            ResolveRouteStartupLocationAsync(CancellationToken cancellationToken)
+            ResolveRouteStartupLocationAsync(CancellationToken cancellationToken, bool allowCurrentPreciseFix = false)
         {
             LocationReading? cached;
             lock (routeProgressFusionSync) cached = latestRouteStartupReading;
+            // The foreground source can already have a measured, precise fix.
+            // Reuse the same fresh reading without manufacturing another fix.
+            if (allowCurrentPreciseFix &&
+                LocationAcquisitionPolicy.CanComplete(cached, NavigationClock.UtcNow, TimeSpan.Zero))
+                return (cached, "FOREGROUND_PRECISE", false);
+
             if (_locationService is INavigationLocationSource)
             {
                 var newerThan = LocationAcquisitionPolicy.IsCurrent(cached, NavigationClock.UtcNow)
@@ -4940,11 +4940,6 @@ namespace RescuAR.App.Views.Camera
         {
             _pdrService.Stop();
 
-            lastRouteMatchConfidence =
-                RouteMatchConfidence.Unavailable;
-
-            verifiedPosition = null;
-
             CancellationTokenSource? cancellation =
                 routeProgressCancellation;
 
@@ -4954,27 +4949,21 @@ namespace RescuAR.App.Views.Camera
             routeProgressTask =
                 null;
 
-            if (cancellation is null)
+            if (cancellation is not null)
             {
-                return;
-            }
-
 #if ANDROID
-            LogDetailedDebug(
-                ProgressLogTag,
-                $"Stopping GPS route-progress loop: {reason}");
+                LogDetailedDebug(ProgressLogTag, $"Stopping GPS route-progress loop: {reason}");
 #endif
-
-            try
-            {
-                cancellation.Cancel();
+                try { cancellation.Cancel(); }
+                catch { /* Best effort. */ }
+                cancellation.Dispose();
             }
-            catch
+            lock (routeProgressFusionSync)
             {
-                // Best effort.
+                lastRouteMatchConfidence = RouteMatchConfidence.Unavailable;
+                verifiedPosition = null;
+                ClearRelativeChevronCue();
             }
-
-            cancellation.Dispose();
         }
 
         private async Task<LocationReading?> TryGetRouteLocationAsync(
@@ -5114,407 +5103,15 @@ namespace RescuAR.App.Views.Camera
                     if (newObservation && reading is not null)
                     {
                         consumedLocationAt = reading.ObservationTime;
-                        lock (routeProgressFusionSync)
-                        {
-                            latestRouteStartupReading = reading;
-                            latestGpsCoordinateForRouting =
-                                reading.Coordinate;
-
-                            latestGpsAccuracyForRouting =
-                                reading.AccuracyMeters;
-
-                            latestGpsTimestampForRouting =
-                                reading.ObservationTime;
-                        }
-
-                        bool shouldStartDynamicReroute =
-                            false;
-
-                        bool verifiedOffCourseThisCycle =
-                            false;
-
-
-                        GeoCoordinate rerouteOrigin =
-                            default;
-
-                        string rerouteReason =
-                            string.Empty;
-
-                        RouteProgressTracker.RouteProgressUpdate?
-                            turnGuidanceUpdate =
-                                null;
-
-                        SafeZoneConfirmationService.SafeZoneDecision?
-                            safeZoneDecision =
-                                null;
-
-                        lock (routeProgressFusionSync)
-                        {
-                            if (!ReferenceEquals(route, activeRoute)) continue;
-                            ObserveHeadingContinuity(reading);
-                            // This observer must remain reachable even when the
-                            // retained yaw rejects GPS-to-AR vector innovations.
-                            bool headingObservedForRecovery =
-                                _headingAlignmentService.LastResult is { IsStable: false };
-                            bool headingPublishedForRecovery = false;
-                            if (headingObservedForRecovery)
-                            {
-                                var recoveryMatch = _routeProgressTracker.Update(reading.Coordinate,
-                                    reading.AccuracyMeters, reading.QualifiedCourseDegrees, reading.SpeedMetersPerSecond,
-                                    observeOnly: true);
-                                headingPublishedForRecovery = TryApplyHeadingRevalidation(route, reading, recoveryMatch);
-                            }
-                            RouteProgressTracker.ProgressSnapshot beforeGps =
-                                _routeProgressTracker.Current;
-
-                            var replayObservationMotion = GetAcquisitionMotion(reading, requireTrustedHeading: false);
-                            var replayEvaluatedAt = NavigationClock.UtcNow;
-                            var observation = positionObservationPolicy.Evaluate(route, reading.Coordinate,
-                                reading.AccuracyMeters, reading.ObservationTime, replayEvaluatedAt,
-                                replayObservationMotion);
-                            var stability = navigationStability.ObserveGeographic(route, reading.Coordinate, reading.AccuracyMeters,
-                                reading.ObservationTime, replayEvaluatedAt);
-                            // AR disagreement suppresses placement, not
-                            // independently qualified map/text/voice/arrival GPS.
-                            arPositionObservationHeld = observation.IsHeld;
-                            positionObservationHeld = !stability.Reliable;
-                            LogDetailedDebug(ProgressLogTag,
-                                $"NAV_STABILITY sample={reading.ObservationTime.ToUnixTimeMilliseconds()}; trip={activeDestinationVersion}; " +
-                                $"reliable={stability.Reliable}; assess={stability.AssessDeviation}; prolonged={stability.ProlongedUncertainty}; " +
-                                $"reliableAgeSec={stability.ReliableAgeSeconds:F1}; intervalSec={navigationStability.Options.AssessmentInterval.TotalSeconds:F1}; " +
-                                $"reason='{stability.Reason}'.");
-                            if (observation.IsConfirmedCorrection)
-                            {
-                                _offRouteReroutePolicy.ResetConfirmation();
-                                _routeBacktrackingPolicy.ResetEvidence();
-                            }
-                            if (observation.IsHeld || observation.IsConfirmedCorrection)
-                                LogDetailedDebug(ProgressLogTag,
-                                    $"NAV_OBSERVATION held={observation.IsHeld}; confirmedCorrection={observation.IsConfirmedCorrection}; " +
-                                    $"sample={reading.ObservationTime.ToUnixTimeMilliseconds()}; residual={observation.ResidualMeters:F2}m; " +
-                                    $"reason='{observation.Reason}'.");
-
-                            RouteProgressTracker.RouteProgressUpdate matchedGps =
-                                positionObservationHeld ? HeldGpsObservation(beforeGps, reading) : _routeProgressTracker.Update(
-                                    reading.Coordinate,
-                                    reading.AccuracyMeters,
-                                    reading.QualifiedCourseDegrees,
-                                    reading.SpeedMetersPerSecond);
-
-                            /*
-                             * A rejected/no-fix GPS observation has no new
-                             * segment identity evidence. Preserve the last
-                             * real route match so one accuracy outage cannot
-                             * immediately disable otherwise valid PDR.
-                             */
-                            if (!positionObservationHeld && matchedGps.MatchConfidence !=
-                                RouteMatchConfidence.Unavailable)
-                            {
-                                lastRouteMatchConfidence =
-                                    matchedGps.MatchConfidence;
-                            }
-
-                            bool nearDestination = activeDestinationCoordinate.HasValue &&
-                                _destinationProximityReroutePolicy.ShouldHold(reading.Coordinate,
-                                    activeDestinationCoordinate.Value, reading.AccuracyMeters,
-                                    reading.ObservationTime, NavigationClock.UtcNow,
-                                    accessVerified: arrivalRoadGraph is not null &&
-                                        !arrivalRoadGraph.AccessCrossesMajorRoad(reading.Coordinate,
-                                            activeDestinationCoordinate.Value));
-                            OffRouteReroutePolicy.OffRouteDecision offRouteDecision =
-                                !stability.AssessDeviation ? default : _offRouteReroutePolicy.Evaluate(
-                                    matchedGps,
-                                    reading.ObservationTime,
-                                    destinationProximityUncertain: nearDestination);
-
-                            DateTimeOffset evaluatedAt = NavigationClock.UtcNow;
-                            TimeSpan observationAge = evaluatedAt - reading.ObservationTime;
-                            if (stability.AssessDeviation) lastBacktrackingDecision = _routeBacktrackingPolicy.Evaluate(route,
-                                matchedGps, reading.ObservationTime, evaluatedAt, nearDestination,
-                                observationAge >= TimeSpan.Zero && observationAge <= TimeSpan.FromSeconds(3) &&
-                                    !_gpsPdrFusionPolicy.IsRouteIdentitySuspended
-                                    ? GetTrackedRouteMotion() : null);
-
-                            if (stability.AssessDeviation) lastOffRouteCandidate =
-                                offRouteDecision.IsCandidate;
-
-                            if (stability.AssessDeviation) lastOffRouteConfirmationCount =
-                                offRouteDecision.ConfirmationCount;
-
-#if ANDROID
-                            if (offRouteDecision.IsCandidate)
-                            {
-                                Log.Warn(
-                                    RerouteLogTag,
-                                    "OFF-ROUTE GPS candidate: " +
-                                    $"confirmation={offRouteDecision.ConfirmationCount}/" +
-                                    $"{offRouteDecision.RequiredConfirmationCount}, " +
-                                    $"crossTrack={offRouteDecision.CrossTrackErrorMeters:F1} m, " +
-                                    $"matchConfidence={offRouteDecision.MatchConfidence}, " +
-                                    $"accuracy=" +
-                                    $"{(offRouteDecision.AccuracyMeters.HasValue ? offRouteDecision.AccuracyMeters.Value.ToString("F1") : "<unknown>")} m, " +
-                                    $"reroute={offRouteDecision.ShouldReroute}, " +
-                                    $"reason='{offRouteDecision.Reason}'");
-                            }
-                            if (lastBacktrackingDecision.IsCandidate)
-                                Log.Warn(RerouteLogTag,
-                                    $"ROUTE_BACKTRACKING algorithm='{route.Algorithm}'; " +
-                                    $"samples={lastBacktrackingDecision.ConfirmationCount}/" +
-                                    $"{lastBacktrackingDecision.RequiredConfirmationCount}; " +
-                                    $"displacement={lastBacktrackingDecision.DisplacementMeters:F1}m; " +
-                                    $"retreat={lastBacktrackingDecision.RetreatMeters:F1}m; " +
-                                    $"arRetreat={lastBacktrackingDecision.ArRetreatMeters:F1}m; " +
-                                    $"evidence={lastBacktrackingDecision.EvidenceSource}; " +
-                                    $"accuracy={reading.AccuracyMeters:F1}m; " +
-                                    $"replan={lastBacktrackingDecision.ShouldReplan}; " +
-                                    $"reason='{lastBacktrackingDecision.Reason}'.");
-#endif
-
-                            if (offRouteDecision.ShouldReroute)
-                            {
-                                shouldStartDynamicReroute =
-                                    true;
-
-                                verifiedOffCourseThisCycle =
-                                    true;
-
-                                rerouteOrigin =
-                                    reading.Coordinate;
-
-                                rerouteReason =
-                                    offRouteDecision.Reason;
-                            }
-                            else if (stability.AssessDeviation && lastBacktrackingDecision.ShouldReplan)
-                            {
-                                shouldStartDynamicReroute = true;
-                                rerouteOrigin = reading.Coordinate;
-                                rerouteReason = lastBacktrackingDecision.Reason;
-                            }
-
-                            RouteProgressTracker.RouteProgressUpdate fusedGps =
-                                matchedGps;
-
-                            GpsPdrFusionPolicy.GpsFusionDecision gpsFusionDecision =
-                                positionObservationHeld
-                                    ? new(GpsPdrFusionPolicy.GpsConfidence.Low, GpsPdrFusionPolicy.GpsFusionAction.HoldLowReliability,
-                                        beforeGps.CommittedProgressMeters, 0, 0, lastGpsRouteIdentityConfirmationCount, 0,
-                                        observation.Reason)
-                                    : _gpsPdrFusionPolicy.EvaluateGps(
-                                    beforeGps.HasProgress
-                                        ? beforeGps.CommittedProgressMeters
-                                        : 0.0,
-                                    beforeGps.HasProgress,
-                                    matchedGps,
-                                    reading.ObservationTime);
-
-                            if (!positionObservationHeld && matchedGps.IsAccepted && !matchedGps.IsOffRoute)
-                            {
-                                double motionFilteredProgress = progressMotionPolicy.Filter(route,
-                                    reading.Coordinate, reading.AccuracyMeters, reading.ObservationTime,
-                                    beforeGps.CommittedProgressMeters, gpsFusionDecision.TargetProgressMeters,
-                                    motion: null, out bool stationary);
-                                if (stationary)
-                                    gpsFusionDecision = gpsFusionDecision with {
-                                        TargetProgressMeters = motionFilteredProgress,
-                                        Action = GpsPdrFusionPolicy.GpsFusionAction.HoldStationary,
-                                        Reason = "Stationary positioning noise; retaining accepted trip distance." };
-                            }
-
-                            lastGpsConfidence =
-                                gpsFusionDecision.Confidence;
-
-                            lastGpsFusionAction =
-                                gpsFusionDecision.Action;
-
-                            lastGpsPdrDivergenceMeters =
-                                gpsFusionDecision.RawGpsMinusPreviousProgressMeters;
-
-                            lastGpsBackwardConfirmationCount =
-                                gpsFusionDecision.BackwardConfirmationCount;
-
-                            lastGpsRouteIdentityConfirmationCount =
-                                gpsFusionDecision.RouteIdentityConfirmationCount;
-
-                            lastGpsReliabilityWeight =
-                                gpsFusionDecision.ReliabilityWeight;
-
-                            if (matchedGps.IsAccepted &&
-                                !matchedGps.IsOffRoute)
-                            {
-                                if (Math.Abs(
-                                        gpsFusionDecision.TargetProgressMeters -
-                                        matchedGps.CommittedProgressMeters) >
-                                    0.001)
-                                {
-                                    fusedGps =
-                                        _routeProgressTracker.ApplyFusionCorrection(
-                                            gpsFusionDecision.TargetProgressMeters,
-                                            matchedGps,
-                                            $"GPS_PDR_{gpsFusionDecision.Action}");
-                                }
-
-                                turnGuidanceUpdate =
-                                    fusedGps;
-
-                            }
-
-                            // Record each stage in its actual evaluation order:
-                            // registration/Position.Seed runs only after this GPS stage.
-                            LogReplayObservation(route, reading, beforeGps, matchedGps, fusedGps,
-                                gpsFusionDecision, observation, stability, replayObservationMotion, replayEvaluatedAt);
-                            if (matchedGps.IsAccepted && !matchedGps.IsOffRoute &&
-                                matchedGps.MatchConfidence >= RouteMatchConfidence.Medium &&
-                                gpsFusionDecision.Confidence >= GpsPdrFusionPolicy.GpsConfidence.Medium &&
-                                gpsFusionDecision.ReliabilityWeight >= 0.35 &&
-                                !_gpsPdrFusionPolicy.IsRouteIdentitySuspended && reading.AccuracyMeters <= 20.0)
-                                ObserveVerifiedGpsPosition(route, fusedGps, reading);
-                            else
-                                walkingAlignment.Reset();
-
-#if ANDROID
-                            LogDetailedDebug(
-                                FusionLogTag,
-                                "GPS/PDR fusion: " +
-                                $"confidence={gpsFusionDecision.Confidence}, " +
-                                $"reliability={gpsFusionDecision.ReliabilityWeight:F2}, " +
-                                $"action={gpsFusionDecision.Action}, " +
-                                $"rawGps={matchedGps.RawProgressMeters:F1} m, " +
-                                $"before=" +
-                                $"{(beforeGps.HasProgress ? beforeGps.CommittedProgressMeters.ToString("F1") : "0.0")} m, " +
-                                $"target={gpsFusionDecision.TargetProgressMeters:F1} m, " +
-                                $"gpsMinusPrevious=" +
-                                $"{gpsFusionDecision.RawGpsMinusPreviousProgressMeters:F1} m, " +
-                                $"backConfirmations=" +
-                                $"{gpsFusionDecision.BackwardConfirmationCount}, " +
-                                $"identityConfirmations=" +
-                                $"{gpsFusionDecision.RouteIdentityConfirmationCount}, " +
-                                $"routeIdentitySuspended=" +
-                                $"{_gpsPdrFusionPolicy.IsRouteIdentitySuspended}, " +
-                                $"reason='{gpsFusionDecision.Reason}'");
-#endif
-
-                            if (verifiedOffCourseThisCycle)
-                            {
-                                /*
-                                 * Switch before publishing this GPS cycle so
-                                 * the cyan visual immediately becomes the
-                                 * access arrow instead of waiting for another
-                                 * location poll after the 3/3 confirmation.
-                                 */
-                                EnterVerifiedOffCourseVisualMode(
-                                    rerouteReason);
-                            }
-
-                            LogPositionPipeline(route, reading, matchedGps, fusedGps);
-                            bool routeVisualModeChanged =
-                                !positionObservationHeld && UpdateRoadFollowingVisualModeFromAcceptedGps(
-                                    fusedGps);
-
-                            publishedRealProgress = headingObservedForRecovery ? headingPublishedForRecovery :
-                                !positionObservationHeld && TryApplyHeadingRevalidation(
-                                    route,
-                                    reading,
-                                    fusedGps);
-
-                            if (!positionObservationHeld && !publishedRealProgress &&
-                                arRouteVisualMode ==
-                                ArRouteVisualMode.ApproachOrOffCourseShort)
-                            {
-                                /*
-                                 * Use the raw matched GPS update here even
-                                 * when it is outside the accuracy-aware route
-                                 * corridor. RouteProgressTracker still gives
-                                 * us the nearest snapped route coordinate,
-                                 * which is exactly where the access arrow
-                                 * needs to point.
-                                 */
-                                publishedRealProgress =
-                                    TryPublishApproachToRouteVisual(
-                                        route,
-                                        matchedGps,
-                                        "GPS");
-                            }
-                            else if (!positionObservationHeld && !publishedRealProgress &&
-                                     fusedGps.IsAccepted &&
-                                     (fusedGps.ShouldPublishWindow ||
-                                      !ARRouteBridge.Current.IsAvailable ||
-                                      Math.Abs(fusedGps.RawProgressMeters -
-                                          ARRouteBridge.Current.NavigationState.WindowStartProgressMeters) >= 3.0 ||
-                                      routeVisualModeChanged))
-                            {
-                                publishedRealProgress =
-                                    TryPublishMovingRouteWindow(
-                                        route,
-                                        fusedGps,
-                                        routeVisualModeChanged
-                                            ? "GPS/FUSION/VISUAL-MODE"
-                                            : "GPS/FUSION");
-                            }
-
-                            RouteProgressTracker.ProgressSnapshot afterGps =
-                                _routeProgressTracker.Current;
-
-                            if (activeDestinationCoordinate.HasValue)
-                            {
-                                GeoCoordinate safeZoneEvaluationCoordinate =
-                                    activeDestinationCoordinate.Value;
-
-                                double safeZoneEvaluationRadiusMeters =
-                                    activeDestinationSafeZoneRadiusMeters;
-
-                                double safeZoneEvaluationRemainingMeters =
-                                    afterGps.RemainingMeters;
-
-                                bool developerArrivalTest = false;
-
-#if RESCUAR_DIAGNOSTICS
-                                if (EnableDeveloperSafeZoneValidation &&
-                                    developerSafeZoneValidationArmed &&
-                                    developerSafeZoneTargetCoordinate.HasValue &&
-                                    double.IsFinite(
-                                        developerSafeZoneTargetProgressMeters))
-                                {
-                                    developerArrivalTest = true;
-                                    safeZoneEvaluationCoordinate =
-                                        developerSafeZoneTargetCoordinate.Value;
-
-                                    /*
-                                     * Keep the Stage 5 synthetic test on the
-                                     * original 30 m production baseline so
-                                     * existing developer-validation behavior
-                                     * remains deterministic.
-                                     */
-                                    safeZoneEvaluationRadiusMeters =
-                                        SafeZoneConfirmationService.ArrivalRadiusMeters;
-
-                                    safeZoneEvaluationRemainingMeters =
-                                        Math.Max(
-                                            0.0,
-                                            developerSafeZoneTargetProgressMeters -
-                                            afterGps.CommittedProgressMeters);
-                                }
-#endif
-
-                                SafeZoneConfirmationService.SafeZoneDecision decision =
-                                    EvaluateArrivalReading(
-                                        reading,
-                                        safeZoneEvaluationCoordinate,
-                                        safeZoneEvaluationRadiusMeters,
-                                        safeZoneEvaluationRemainingMeters,
-                                        majorRoadBarrier: !developerArrivalTest &&
-                                            (arrivalGraph is null || arrivalGraph.AccessCrossesMajorRoad(
-                                                reading.Coordinate,
-                                                safeZoneEvaluationCoordinate)),
-                                        trip: tripDestination.Version,
-                                        geographicHeld: positionObservationHeld);
-
-                                safeZoneDecision =
-                                    decision;
-
-                                // Vicinity evidence cannot suppress navigation
-                                // or a separately confirmed route deviation.
-                            }
-                        }
+                        // Apply all location samples serially. The worker owns each
+                        // fix through fusion and replay before any UI is dispatched.
+                        var result = await Task.Run(() => ProcessNavigationFix(route, reading, arrivalGraph,
+                            tripDestination.Version, cancellationToken), cancellationToken);
+                        if (!CanApplyRouteRequest(tripDestination.Version, cancellationToken)) return;
+                        if (result is not { } fix || !ReferenceEquals(route, activeRoute)) continue;
+                        publishedRealProgress = fix.PublishedWindow;
+                        var safeZoneDecision = fix.Arrival;
+                        bool shouldStartDynamicReroute = fix.ShouldReroute;
 
                         if (safeZoneDecision.HasValue)
                         {
@@ -5529,7 +5126,7 @@ namespace RescuAR.App.Views.Camera
                         }
 
                         if (!safeZoneConfirmed &&
-                            (publishedRealProgress || turnGuidanceUpdate.HasValue ||
+                            (publishedRealProgress || fix.HasProgressUpdate ||
                              currentCameraModuleView == CameraModuleViewMode.Map2D))
                         {
                             UpdateTurnGuidance();
@@ -5563,9 +5160,7 @@ namespace RescuAR.App.Views.Camera
                         if (shouldStartDynamicReroute &&
                             !hazardRerouteOwnsThisCycle)
                         {
-                            StartDynamicRerouteIfPossible(
-                                rerouteOrigin,
-                                rerouteReason);
+                            StartDynamicRerouteIfPossible(fix.RerouteOrigin, fix.RerouteReason);
                         }
 
 #if RESCUAR_DIAGNOSTICS
@@ -5637,9 +5232,21 @@ namespace RescuAR.App.Views.Camera
                     }
 #endif
 
-                    await Task.Delay(
-                        AStarLocationAcquisitionPolicy.PollInterval,
-                        cancellationToken);
+#if ANDROID
+                    if (newObservation && reading is { AcquisitionMonotonicMilliseconds: not null } &&
+                        _locationService is MauiLocationService)
+                    {
+                        // Keep the pedestrian processing cadence even when GPS
+                        // and fused callbacks arrive together. Acquisition can
+                        // then wait for the next real fix without another poll.
+                        var remainingCadence = AStarLocationAcquisitionPolicy.PollInterval -
+                            (NavigationClock.UtcNow - reading.ObservationTime);
+                        if (remainingCadence > TimeSpan.Zero)
+                            await Task.Delay(remainingCadence, cancellationToken);
+                        continue;
+                    }
+#endif
+                    await Task.Delay(AStarLocationAcquisitionPolicy.PollInterval, cancellationToken);
                 }
             }
             catch (OperationCanceledException)
@@ -6312,8 +5919,6 @@ namespace RescuAR.App.Views.Camera
             routeRequestInProgress =
                 true;
 
-            dynamicRerouteInProgress = !backgroundRefresh;
-
             lastRerouteResult =
                 "Requesting";
 
@@ -6327,33 +5932,13 @@ namespace RescuAR.App.Views.Camera
 
             long rerouteStarted = Environment.TickCount64;
             long requestStarted = -1;
+            long providerStarted = -1;
             long requestMs = -1;
             long accessMs = -1;
             long validationMs = -1;
             long validationStarted = -1;
             try
             {
-                Log.Warn(
-                    RerouteLogTag,
-                    "DYNAMIC REROUTE STARTED: " +
-                    $"trip={destinationVersion}, " +
-                    $"reason='{reason}', " +
-                    $"previousAlgorithm='{routeBeforeReroute.Algorithm}', " +
-                    $"origin={DiagnosticPrivacyPolicy.FormatCoordinate(origin.Latitude, origin.Longitude)}, " +
-                    $"destination='{DiagnosticPrivacyPolicy.FormatRouteLabel(destinationName)}'. " +
-                    "The geographic route is retained until a validated replacement is ready.");
-
-                if (hazardAware &&
-                    triggeringHazard is not null)
-                {
-                    if (hazardAssessment.HasValue)
-                        UpdateRouteHazardNotice(routeBeforeReroute, hazardAssessment.Value, findingAlternative: true);
-                }
-                else if (!backgroundRefresh)
-                {
-                    UpdateTurnGuidance();
-                }
-
                 LocationReading? rerouteReading;
                 bool needsReliableFix = backgroundRefresh || hazardAssessment.HasValue;
                 lock (routeProgressFusionSync)
@@ -6367,32 +5952,58 @@ namespace RescuAR.App.Views.Camera
                         return false;
                     }
                 }
+
+                dynamicRerouteInProgress = !backgroundRefresh;
+                if (dynamicRerouteInProgress) ClearRelativeChevronCue(requireFreshFix: true);
+                Log.Warn(
+                    RerouteLogTag,
+                    "DYNAMIC REROUTE STARTED: " +
+                    $"trip={destinationVersion}, " +
+                    $"reason='{reason}', " +
+                    $"previousAlgorithm='{routeBeforeReroute.Algorithm}', " +
+                    $"fixAgeMs={(NavigationClock.UtcNow - rerouteReading!.ObservationTime).TotalMilliseconds:F0}, " +
+                    $"accuracyM={rerouteReading.AccuracyMeters:F1}.");
+
+                if (hazardAware && triggeringHazard is not null)
+                {
+                    if (hazardAssessment.HasValue)
+                        UpdateRouteHazardNotice(routeBeforeReroute, hazardAssessment.Value, findingAlternative: true);
+                }
+                else if (!backgroundRefresh)
+                {
+                    UpdateTurnGuidance();
+                }
+
                 var replanningHazards = hazardsToAvoid ?? _hazardReroutingService.GetRouteHazards();
                 bool forceOffline = offlineRouteHandoff.OfflineSelected;
                 requestStarted = Environment.TickCount64;
                 RouteReplacementResult replacement =
-                    await Task.Run(() => _hybridRoutingService.FindReplacementRouteResultAsync(
-                        routeBeforeReroute,
-                        origin,
-                        destination,
-                        async token =>
-                        {
-                            long accessStarted = Environment.TickCount64;
-                            try
+                    await Task.Run(() =>
+                    {
+                        providerStarted = Environment.TickCount64;
+                        return _hybridRoutingService.FindReplacementRouteResultAsync(
+                            routeBeforeReroute,
+                            origin,
+                            destination,
+                            async token =>
                             {
-                                if (rerouteReading is null || rerouteReading.Coordinate.DistanceTo(origin) > 5 ||
-                                    !IsCurrentRouteStartupLocationAcceptable(rerouteReading)) return null;
-                                RoadGraph? accessGraph = await GetArrivalGraphSafelyAsync().WaitAsync(token);
-                                return accessGraph is null ? null : FindRoadAccess(rerouteReading, accessGraph, destination, token);
-                            }
-                            finally
-                            {
-                                accessMs = Environment.TickCount64 - accessStarted;
-                            }
-                        },
-                        replanningHazards,
-                        cancellationToken,
-                        forceOffline), cancellationToken).ConfigureAwait(false);
+                                long accessStarted = Environment.TickCount64;
+                                try
+                                {
+                                    if (rerouteReading is null || rerouteReading.Coordinate.DistanceTo(origin) > 5 ||
+                                        !IsCurrentRouteStartupLocationAcceptable(rerouteReading)) return null;
+                                    RoadGraph? accessGraph = await GetArrivalGraphSafelyAsync().WaitAsync(token);
+                                    return accessGraph is null ? null : FindRoadAccess(rerouteReading, accessGraph, destination, token);
+                                }
+                                finally
+                                {
+                                    accessMs = Environment.TickCount64 - accessStarted;
+                                }
+                            },
+                            replanningHazards,
+                            cancellationToken,
+                            forceOffline);
+                    }, cancellationToken).ConfigureAwait(false);
                 requestMs = Environment.TickCount64 - requestStarted;
                 validationStarted = Environment.TickCount64;
                 RouteResult? replacementRoute = replacement.Route;
@@ -6521,6 +6132,7 @@ namespace RescuAR.App.Views.Camera
                         bool wasFollowingRoad = arRouteVisualMode == ArRouteVisualMode.RoadFollowingLong;
                         var previousRouteProgress = _routeProgressTracker.Current;
                         activeRoute = replacementRoute;
+                        ClearRelativeChevronCue();
                         MldGuidanceBridge.SetRouteOwner(replacementRoute, destinationVersion);
 
                         _routeProgressTracker.SetRoute(
@@ -6717,18 +6329,23 @@ namespace RescuAR.App.Views.Camera
             }
             finally
             {
-                if (!hazardAware && !backgroundRefresh &&
+                if (CanApplyRouteRequest(destinationVersion, cancellationToken) &&
+                    ReferenceEquals(activeRoute, routeBeforeReroute) &&
+                    !hazardAware && !backgroundRefresh &&
                     lastRerouteResult is not ("Complete" or "Cancelled" or
                         "DestinationChanged"))
                 {
                     lock (routeProgressFusionSync)
                     {
-                        _offRouteReroutePolicy.MarkRerouteFailed(
-                            NavigationClock.UtcNow,
-                            awaitingConfirmation: lastRerouteResult ==
-                                "AwaitingRouteConfirmation");
-                        _routeBacktrackingPolicy.MarkRerouteFailed(NavigationClock.UtcNow,
-                            awaitingConfirmation: lastRerouteResult == "AwaitingRouteConfirmation");
+                        if (CanApplyRouteRequest(destinationVersion, cancellationToken) &&
+                            ReferenceEquals(activeRoute, routeBeforeReroute))
+                        {
+                            var now = NavigationClock.UtcNow;
+                            bool awaitingConfirmation = lastRerouteResult == "AwaitingRouteConfirmation";
+                            _offRouteReroutePolicy.MarkRerouteFailed(now, awaitingConfirmation);
+                            _routeBacktrackingPolicy.MarkRerouteFailed(now, awaitingConfirmation);
+                            PublishRerouteResultNotice(routeBeforeReroute, destinationVersion, lastRerouteResult);
+                        }
                     }
                 }
 
@@ -6756,8 +6373,11 @@ namespace RescuAR.App.Views.Camera
                 long rerouteEnded = Environment.TickCount64;
                 if (requestMs < 0 && requestStarted >= 0) requestMs = rerouteEnded - requestStarted;
                 if (validationMs < 0 && validationStarted >= 0) validationMs = rerouteEnded - validationStarted;
+                long queueMs = providerStarted >= 0 ? providerStarted - requestStarted : -1;
+                long providerAndAccessMs = queueMs >= 0 ? requestMs - queueMs : -1;
                 Log.Info(RerouteLogTag, $"NAV_REROUTE_TIMING trip={destinationVersion}; previous={routeBeforeReroute.Algorithm}; " +
-                    $"result={lastRerouteResult}; requestMs={requestMs}; roadAccessMs={accessMs}; " +
+                    $"result={lastRerouteResult}; queueMs={queueMs}; providerAndAccessMs={providerAndAccessMs}; " +
+                    $"requestMs={requestMs}; roadAccessMs={accessMs}; " +
                     $"validationMs={validationMs}; totalMs={rerouteEnded - rerouteStarted}.");
             }
 #else
@@ -7343,18 +6963,30 @@ namespace RescuAR.App.Views.Camera
             lastLoggedSafeZoneConfirmationCount =
                 decision.ConfirmationCount;
 
-            if (!ArrivalGuidancePolicy.ShouldComplete(decision, userReported, CanOfferUserArrival()))
+            lock (routeProgressFusionSync)
             {
-                return;
+                if (arrivalGeneration != Interlocked.Read(ref arrivalSessionGeneration) ||
+                    NavigationDestinationBridge.Current != selectedDestination || safeZoneConfirmed) return;
+                if (userReported)
+                {
+                    if (!ArrivalGuidancePolicy.ShouldComplete(decision, true, CanOfferUserArrival())) return;
+                    arrivalCompletion = ArrivalCompletion.UserReported;
+                }
+                else
+                {
+                    if (!TryTakeAutomaticArrival(selectedDestination, decision.ObservedAt, out decision)) return;
+                    arrivalCompletion = ArrivalCompletion.VerifiedEntrance;
+                }
+
+                safeZoneConfirmed = true;
             }
 
-            LogReplayUserArrival(decision, eligible: true);
-            safeZoneConfirmed =
-                true;
+            if (userReported) LogReplayUserArrival(decision, eligible: true);
+            else LogAutomaticArrivalState("completion", selectedDestination.Version, AutomaticArrivalPolicy.Status.Ready,
+                decision.RemainingRouteMeters, decision.AccuracyMeters);
             CancelArrivalAnnouncement();
             MldGuidanceBridge.MarkArrived(activeDestinationVersion);
             offlineRouteHandoff.Reset();
-            arrivalWasUserReported = userReported;
 
             CancelRouteRequest("arrival confirmed");
             pendingInitialRoute = null;
@@ -7364,7 +6996,7 @@ namespace RescuAR.App.Views.Camera
                 RefreshCameraModuleDynamicUi);
 
             StopRouteProgress(
-                userReported ? "arrival reported by user" : "destination vicinity confirmed");
+                userReported ? "arrival reported by user" : "verified entrance reached");
 
             ARRouteBridge.Clear();
             _verifiedRouteWindowHoldPolicy.Reset();
@@ -7381,8 +7013,8 @@ namespace RescuAR.App.Views.Camera
 #if ANDROID
             Log.Info(
                 SafeZoneLogTag,
-                (userReported ? "USER ARRIVAL CONFIRMED: " : "DESTINATION VICINITY CONFIRMED: ") +
-                $"source={(userReported ? "USER_REPORTED" : "GPS_VICINITY")}, " +
+                (userReported ? "USER ARRIVAL CONFIRMED: " : "AUTOMATIC ARRIVAL CONFIRMED: ") +
+                $"source={CompletionSource(arrivalCompletion)}, " +
                 $"destination='{DiagnosticPrivacyPolicy.FormatRouteLabel(activeDestinationName)}', " +
                 $"distanceToDestination={decision.DistanceToDestinationMeters:F1} m, " +
                 $"safeZoneRadius={decision.ArrivalRadiusMeters:F1} m, " +
@@ -7415,7 +7047,7 @@ namespace RescuAR.App.Views.Camera
                     SetTurnGuidanceVisible(false);
                     safeZoneDestinationLabel.Text =
                         destinationName;
-                    safeZoneTitleLabel.Text = "Arrival Confirmed by You";
+                    safeZoneTitleLabel.Text = userReported ? "Arrival Confirmed by You" : "Arrived at your destination";
 
                     RouteProgressTracker.ProgressSnapshot safeZoneProgress =
                         _routeProgressTracker.Current;
@@ -7442,10 +7074,14 @@ namespace RescuAR.App.Views.Camera
                         $"{elapsedMinutes} minutes";
 
                     safeZoneDetailsLabel.Text =
-                        "You reported that you are at this destination. GPS has not verified your arrival. Follow on-site instructions and local advisories.";
+                        userReported
+                            ? "You reported that you are at this destination. GPS has not verified your arrival. Follow on-site instructions and local advisories."
+                            : "Guidance ended at the verified pedestrian entrance. Check in with staff and follow local advisories.";
 
                     safeZoneConfirmationOverlay.IsVisible =
                         true;
+                    if (!userReported)
+                        _ = AnnounceAutomaticArrivalAsync(destinationName, selectedDestination.Version, arrivalGeneration);
                 });
         }
 
@@ -7454,7 +7090,7 @@ namespace RescuAR.App.Views.Camera
         {
             ResetArrivalEvidence();
             Interlocked.Increment(ref arrivalSessionGeneration);
-            arrivalWasUserReported = false;
+            arrivalCompletion = ArrivalCompletion.None;
             arrivalNoticeCategory = "HIDDEN";
             bool hadArrivalState =
                 safeZoneConfirmed ||
@@ -7504,7 +7140,7 @@ namespace RescuAR.App.Views.Camera
 
                     safeZoneDestinationLabel.Text =
                         "Evacuation Center";
-                    safeZoneTitleLabel.Text = "Arrival Confirmed by You";
+                    safeZoneTitleLabel.Text = "Arrived at your destination";
 
                     safeZoneDetailsLabel.Text =
                         "Follow posted signs to the entrance and check local advisories.";
@@ -8035,6 +7671,7 @@ namespace RescuAR.App.Views.Camera
 
             emergencyAdvisoryVisible =
                 true;
+            ClearRelativeChevronCue(requireFreshFix: true);
 
             bool isHighSeverity =
                 IsHighSeverityAdvisory(
@@ -10900,160 +10537,6 @@ namespace RescuAR.App.Views.Camera
             catch { }
         }
 
-        private void InitializeOrRefresh2DCameraMap()
-        {
-            try
-            {
-                if (CameraMapControl == null) return;
-                long redrawStarted = Environment.TickCount64;
-                var destination = NavigationDestinationBridge.Current;
-
-                if (CameraMapControl.Map == null)
-                {
-                    var map = new Mapsui.Map
-                    {
-                        CRS = "EPSG:3857"
-                    };
-                    map.Widgets.Clear();
-                    CameraMapControl.Map = map;
-                }
-
-                var currentMap = CameraMapControl.Map;
-                if (currentMap == null) return;
-                currentMap.Widgets.Clear();
-
-                // The basemap is page-owned; route redraws retain its offline layers and viewport.
-                RefreshCameraBasemap();
-
-                // 2. Remove existing dynamic route, roads & marker layers
-                var existingRoads = currentMap.Layers.FirstOrDefault(l => l.Name == "Camera2DRoadsLayer");
-                if (existingRoads != null) currentMap.Layers.Remove(existingRoads);
-
-                var existingRoute = currentMap.Layers.FirstOrDefault(l => l.Name == "Camera2DRouteLayer");
-                if (existingRoute != null) currentMap.Layers.Remove(existingRoute);
-
-                var existingMarkers = currentMap.Layers.FirstOrDefault(l => l.Name == "Camera2DMarkersLayer");
-                if (existingMarkers != null) currentMap.Layers.Remove(existingMarkers);
-
-                var routeFeatures = new System.Collections.Generic.List<Mapsui.Nts.GeometryFeature>();
-                var markerFeatures = new System.Collections.Generic.List<Mapsui.Nts.GeometryFeature>();
-
-                double centerLon = 121.1029;
-                double centerLat = 14.6507;
-
-                // Directory pins refresh independently of the accepted route and viewport.
-                RefreshCameraShelterPins();
-
-                var route = GetCameraMapRoute();
-                // Plot the accepted route at full resolution.
-                if (route is { Points.Count: >= 2 })
-                {
-                    var coordinates = new NetTopologySuite.Geometries.Coordinate[route.Points.Count];
-                    var extent = new NetTopologySuite.Geometries.Envelope();
-                    for (int index = 0; index < coordinates.Length; index++)
-                    {
-                        var coordinate = route.Points[index].Coordinate;
-                        var (x, y) = Mapsui.Projections.SphericalMercator.FromLonLat(coordinate.Longitude, coordinate.Latitude);
-                        coordinates[index] = new NetTopologySuite.Geometries.Coordinate(x, y);
-                        extent.ExpandToInclude(x, y);
-                    }
-
-                    var lineString = new NetTopologySuite.Geometries.LineString(coordinates);
-
-                    // Outer dark blue casing line for clear Google Maps contrast
-                    var casingFeature = new Mapsui.Nts.GeometryFeature(lineString);
-                    casingFeature.Styles.Add(new Mapsui.Styles.VectorStyle
-                    {
-                        Line = new Mapsui.Styles.Pen
-                        {
-                            Color = new Mapsui.Styles.Color(21, 87, 176, 255), // Dark blue casing #1557B0
-                            Width = 9
-                        }
-                    });
-                    routeFeatures.Add(casingFeature);
-
-                    // Inner vibrant Google blue route line
-                    var routeFeature = new Mapsui.Nts.GeometryFeature(lineString);
-                    routeFeature.Styles.Add(new Mapsui.Styles.VectorStyle
-                    {
-                        Line = new Mapsui.Styles.Pen
-                        {
-                            Color = new Mapsui.Styles.Color(26, 115, 232, 255), // Google Maps Blue #1A73E8
-                            Width = 6
-                        }
-                    });
-                    routeFeatures.Add(routeFeature);
-
-                    // Destination Pin (Target Evacuation Center: vibrant Google Red marker with white border)
-                    var target = destination.Coordinate;
-                    var (targetX, targetY) = Mapsui.Projections.SphericalMercator.FromLonLat(target.Longitude, target.Latitude);
-                    var endCoord = new NetTopologySuite.Geometries.Coordinate(targetX, targetY);
-                    var destFeature = new Mapsui.Nts.GeometryFeature(new NetTopologySuite.Geometries.Point(endCoord));
-                    destFeature.Styles.Add(new Mapsui.Styles.SymbolStyle
-                    {
-                        SymbolType = Mapsui.Styles.SymbolType.Ellipse,
-                        SymbolScale = 1.4,
-                        Fill = new Mapsui.Styles.Brush(new Mapsui.Styles.Color(234, 67, 53)), // Google Red #EA4335
-                        Outline = new Mapsui.Styles.Pen(Mapsui.Styles.Color.White, 2.5)
-                    });
-                    markerFeatures.Add(destFeature);
-
-                    // Auto-frame route bounding box so the complete journey is visible on screen
-                    double midX = (extent.MinX + extent.MaxX) / 2.0;
-                    double midY = (extent.MinY + extent.MaxY) / 2.0;
-                    double span = Math.Max(extent.Width, extent.Height);
-
-                    double resolution = Math.Clamp(span / 180.0, 1.2, 50.0);
-                    if (cameraMapViewport.ShouldFrameRoute(destination.Version, route))
-                        currentMap.Navigator.CenterOnAndZoomTo(new MPoint(midX, midY), resolution);
-                }
-                if (routeFeatures.Count > 0)
-                {
-                    var routeLayer = new Mapsui.Layers.MemoryLayer
-                    {
-                        Name = "Camera2DRouteLayer",
-                        Features = routeFeatures
-                    };
-                    currentMap.Layers.Add(routeLayer);
-                }
-
-                if (markerFeatures.Count > 0)
-                {
-                    var markersLayer = new Mapsui.Layers.MemoryLayer
-                    {
-                        Name = "Camera2DMarkersLayer",
-                        Features = markerFeatures
-                    };
-                    currentMap.Layers.Add(markersLayer);
-                }
-
-                if (!cameraMapHasInitialFrame && route is null)
-                {
-                    var planningOrigin = Get2DMapPlanningOriginCoordinate();
-                    // This default is a browsing viewport only, never a user fix.
-                    if (planningOrigin is { } originCoord) { centerLon = originCoord.Longitude; centerLat = originCoord.Latitude; }
-                    var (cx, cy) = Mapsui.Projections.SphericalMercator.FromLonLat(centerLon, centerLat);
-                    currentMap.Navigator.CenterOnAndZoomTo(new MPoint(cx, cy), 14);
-                }
-                cameraMapHasInitialFrame = true;
-                RefreshCameraMapLocationPin();
-                currentMap.Refresh();
-                CameraMapControl.Refresh();
-#if ANDROID
-                if (route is not null && (cameraMapRenderedTrip != destination.Version ||
-                    !string.Equals(cameraMapRenderedGeometry, route.GeometryFingerprint, StringComparison.Ordinal)))
-                    Log.Info(RerouteLogTag, $"NAV_MAP_ROUTE_RENDER trip={destination.Version}; algorithm={route.Algorithm}; " +
-                        $"points={route.Points.Count}; applyMs={Environment.TickCount64 - redrawStarted}.");
-#endif
-                cameraMapRenderedTrip = destination.Version;
-                cameraMapRenderedGeometry = route?.GeometryFingerprint;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"InitializeOrRefresh2DCameraMap error: {ex.Message}");
-            }
-        }
-
         #region Voice Guidance & Route Directions Fallback
 
         private string? FindNearestStreetName(GeoCoordinate coord, double maxDistMeters = 60.0)
@@ -11224,6 +10707,7 @@ namespace RescuAR.App.Views.Camera
             if (_isVoiceMuted)
             {
                 CancelArrivalAnnouncement();
+                automaticArrivalSpeechCancellation?.Cancel();
                 try
                 {
                     _ttsCancellation?.Cancel();

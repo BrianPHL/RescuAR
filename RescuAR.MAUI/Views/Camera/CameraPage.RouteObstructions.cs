@@ -12,7 +12,8 @@ public partial class CameraPage
         var route = ARRouteBridge.Current;
         bool routeWindow = route.IsAvailable && route.DestinationVersion == trip &&
             route.NavigationState.VisualKind == RouteVisualKind.RouteWindow;
-        routeObstructionPanel.IsVisible = showControls && (routeWindow || obstruction.BlocksGuidance);
+        bool relativeCue = ARUserRelativeChevronBridge.IsAvailable(trip);
+        routeObstructionPanel.IsVisible = showControls && (routeWindow || relativeCue || obstruction.BlocksGuidance);
         if (!routeObstructionPanel.IsVisible) return;
 
         string message = obstruction.Status switch
@@ -21,6 +22,7 @@ public partial class CameraPage
             ARRouteObstructionStatus.ManualBlocked => "AR paused. Check the path before resuming.",
             ARRouteObstructionStatus.ThermalPause => "AR paused while the device cools. Use the 2D Map.",
             ARRouteObstructionStatus.Unavailable => "Obstacle checks unavailable.",
+            ARRouteObstructionStatus.Inactive when relativeCue => "Obstacle checks unavailable for this cue.",
             _ => string.Empty
         };
         routeObstructionLabel.Text = message;
@@ -39,6 +41,7 @@ public partial class CameraPage
         var obstruction = ARCameraSpatialController.GetRouteObstruction(destination.Version);
         if (obstruction.Status == ARRouteObstructionStatus.DepthBlocked) return;
         ARCameraSpatialController.SetManualRouteObstruction(destination.Version, !obstruction.ManualHold);
-        RefreshTurnGuidancePanelForCurrentState();
+        if (!obstruction.ManualHold) ClearRelativeChevronCue(requireFreshFix: true);
+        RefreshArTrackingStatusBanner();
     }
 }

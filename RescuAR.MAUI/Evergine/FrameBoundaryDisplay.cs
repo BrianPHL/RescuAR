@@ -3,6 +3,9 @@ using Evergine.Common.Input.Keyboard;
 using Evergine.Common.Input.Mouse;
 using Evergine.Common.Input.Pointer;
 using Evergine.Framework.Graphics;
+#if ANDROID && RESCUAR_DIAGNOSTICS
+using RescuAR.MAUI.Platforms.Android;
+#endif
 
 namespace RescuAR.MAUI.Evergine;
 
@@ -36,7 +39,13 @@ internal sealed class FrameBoundaryDisplay : Display
         if (!sizeChanged && !infoChanged) return false;
 
         // Do not expose the new size or enqueue a rebuild if GPU quiescence fails.
+#if ANDROID && RESCUAR_DIAGNOSTICS
+        using (AndroidArTrace.Begin("RescuAR.AR.ResizeGpuIdle"))
+#endif
         quiesceGraphics();
+#if ANDROID && RESCUAR_DIAGNOSTICS
+        using var trace = AndroidArTrace.Begin("RescuAR.AR.ResizeSwapChain");
+#endif
         snapshot.Publish(width, height, info, sizeChanged, infoChanged);
         base.Prepare();
         return true;

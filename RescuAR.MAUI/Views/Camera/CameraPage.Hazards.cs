@@ -179,6 +179,7 @@ public partial class CameraPage
             hazardSafePrefixEnd = safePrefixEnd;
             if (routeHazardBlocksGuidance)
             {
+                ClearRelativeChevronCue(requireFreshFix: true);
                 ClearRoadApproachCue();
                 SetTurnGuidanceVisible(false);
                 CancelCameraInstructionSpeech();

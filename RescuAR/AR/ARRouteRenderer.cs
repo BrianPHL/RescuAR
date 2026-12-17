@@ -99,7 +99,7 @@ public static partial class ARRouteRenderer
         var slots = new ChevronDrawSlot[ARRouteChevronLayout.Capacity];
         for (int i = 0; i < slots.Length; i++)
             slots[i] = new(new ARChevronVisual(root, $"ARRouteChevron_{i}", style));
-        var model = CreateCharacter(root, sourceMaterial, out var modelTransform);
+        var model = CreateCharacter(root, "ARRoutePointingGuide", sourceMaterial, out var modelTransform);
 
         lock (sync)
         {
@@ -381,10 +381,11 @@ public static partial class ARRouteRenderer
             bounds, rootPosition.Y, frame.Pose.PositionY, enabled > 0 && character?.IsEnabled == true);
     }
 
-    private static Entity CreateCharacter(Entity root, Material source, out Transform3D transform)
+    internal static Entity CreateCharacter(Entity root, string name, Material source, out Transform3D transform,
+        bool compact = false)
     {
         transform = new();
-        var model = new Entity { Name = "ARRoutePointingGuide", IsEnabled = false };
+        var model = new Entity { Name = name, IsEnabled = false };
         model.AddComponent(transform);
         root.AddChild(model);
 
@@ -394,13 +395,17 @@ public static partial class ARRouteRenderer
         model.AddChild(ARChevronVisual.CreatePart("Helmet", accent, new(0, 0.73f, 0), new(0.19f, 0.13f, 0.19f), round: true));
         model.AddChild(ARChevronVisual.CreatePart("Head", uniform, new(0, 0.65f, 0.01f), new(0.14f, 0.15f, 0.14f), round: true));
         model.AddChild(ARChevronVisual.CreatePart("Vest", vest, new(0, 0.46f, 0), new(0.24f, 0.27f, 0.13f), round: true));
-        model.AddChild(ARChevronVisual.CreatePart("ReflectiveStripe", accent, new(0, 0.47f, 0), new(0.235f, 0.032f, 0.131f)));
         model.AddChild(ARChevronVisual.CreatePart("LeftLeg", uniform, new(-0.065f, 0.17f, 0), new(0.083f, 0.34f, 0.10f)));
         model.AddChild(ARChevronVisual.CreatePart("RightLeg", uniform, new(0.065f, 0.17f, 0), new(0.083f, 0.34f, 0.10f)));
-        model.AddChild(ARChevronVisual.CreatePart("RestingArm", vest, new(0.14f, 0.45f, 0), new(0.07f, 0.21f, 0.07f),
-            new(0, 0, 0.16f)));
-        model.AddChild(ARChevronVisual.CreatePart("PointingArm", vest, new(-0.14f, 0.555f, 0.15f), new(0.075f, 0.075f, 0.28f)));
-        model.AddChild(ARChevronVisual.CreatePart("PointingHand", accent, new(-0.14f, 0.555f, 0.304f), new(0.064f, 0.055f, 0.073f), round: true));
+        model.AddChild(ARChevronVisual.CreatePart("PointingArm", compact ? accent : vest,
+            new(-0.14f, 0.555f, 0.15f), new(0.075f, 0.075f, 0.28f)));
+        if (!compact)
+        {
+            model.AddChild(ARChevronVisual.CreatePart("ReflectiveStripe", accent, new(0, 0.47f, 0), new(0.235f, 0.032f, 0.131f)));
+            model.AddChild(ARChevronVisual.CreatePart("RestingArm", vest, new(0.14f, 0.45f, 0), new(0.07f, 0.21f, 0.07f),
+                new(0, 0, 0.16f)));
+            model.AddChild(ARChevronVisual.CreatePart("PointingHand", accent, new(-0.14f, 0.555f, 0.304f), new(0.064f, 0.055f, 0.073f), round: true));
+        }
         return model;
     }
 

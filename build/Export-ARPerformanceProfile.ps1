@@ -13,7 +13,7 @@ $metrics = @('firstCameraFrame', 'firstRouteOverlay', 'presentInterval', 'camera
 $thermalOrder = @('None', 'Light', 'Moderate', 'Severe', 'Critical', 'Emergency', 'Shutdown')
 $logPrefix = '^(?<time>(?:\d{4}-)?\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+)\s+(?<pid>\d+)\s+\d+\s+[VDIWEF]\s+'
 $pattern = $logPrefix + 'RescuAR-ARProfile\s*:\s+AR_PROFILE_V1(?:\s+(?<payload>.*))?$'
-$androidStallPattern = $logPrefix + '(?:Choreographer\s*:\s+Skipped (?<frames>\d{1,9}) frames!|OpenGLRenderer\s*:\s+Davey! duration=(?<duration>\d{1,9})ms)'
+$androidStallPattern = $logPrefix + '(?:Choreographer\s*:\s+Skipped (?<frames>\d{1,9}) frames!|(?:OpenGLRenderer|HWUI)\s*:\s+Davey! duration=(?<duration>\d{1,9})ms)'
 
 function Test-Integer($Value, [long]$Minimum = 0) {
     return ($Value -is [int] -or $Value -is [long]) -and $Value -ge $Minimum

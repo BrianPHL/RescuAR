@@ -93,7 +93,8 @@ public static class CameraNavigationLauncher
 
         return await OpenAsync(
             name,
-            coordinate);
+            coordinate,
+            center.Id);
     }
 
     /// <summary>
@@ -128,7 +129,8 @@ public static class CameraNavigationLauncher
     public static async Task<bool> OpenAsync(
         string name,
         double latitude,
-        double longitude)
+        double longitude,
+        string? facilityId = null)
     {
         GeoCoordinate coordinate =
             new(
@@ -137,7 +139,8 @@ public static class CameraNavigationLauncher
 
         return await OpenAsync(
             name,
-            coordinate);
+            coordinate,
+            facilityId);
     }
 
     /// <summary>
@@ -145,7 +148,8 @@ public static class CameraNavigationLauncher
     /// </summary>
     public static async Task<bool> OpenAsync(
         string name,
-        GeoCoordinate coordinate)
+        GeoCoordinate coordinate,
+        string? facilityId = null)
     {
         string cleanName =
             name?.Trim() ??
@@ -178,7 +182,8 @@ public static class CameraNavigationLauncher
 
         NavigationDestinationBridge.Set(
             cleanName,
-            coordinate);
+            coordinate,
+            facilityId);
 
         return await OpenCameraAsync(
             cleanName);
@@ -225,7 +230,8 @@ public static class CameraNavigationLauncher
 
         NavigationDestinationBridge.Set(
             name,
-            coordinate);
+            coordinate,
+            center.Id);
 
 #if ANDROID
         Log.Debug(

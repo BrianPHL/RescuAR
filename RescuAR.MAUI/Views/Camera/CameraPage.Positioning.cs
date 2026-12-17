@@ -57,6 +57,7 @@ public partial class CameraPage
                 stability: true, progressMotion: true);
             verifiedPosition = null;
             acceptedGpsPosition = null;
+            ClearRelativeChevronCue();
             lastRegisteredPublication = null;
             lastRegistrationRejection = null;
             arPositionObservationHeld = false;
@@ -200,7 +201,7 @@ public partial class CameraPage
             // trust completes. Publication still requires all shared gates.
             if (GetAcquisitionMotion(reading, requireTrustedHeading: false) is not { } motion)
             {
-                walkingAlignment.Reset();
+                walkingAlignment.Miss(reading.ObservationTime);
                 _routeDisplayProgressPolicy.InterruptExpiredReferenceRecovery();
                 return;
             }

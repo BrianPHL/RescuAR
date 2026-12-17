@@ -160,7 +160,7 @@ public static class NavigationDecisionReplay
                             state.Position.Reset(); state.Stability.Reset();
                         }
                         double? aStarUnmappedDestinationGapMeters = route.Provenance.RequestedCoordinates is { Count: >= 2 } requested
-                            ? AStarDestinationAccessPolicy.GetUnmappedGapMeters(route, requested[^1]) : null;
+                            ? DestinationAccessPolicy.GetUnmappedGapMeters(route, requested[^1]) : null;
                         Add(new { geometry = id, route.Algorithm, route.TotalDistanceMeters, points = route.Points.Count,
                             aStarUnmappedDestinationGapMeters });
                         break;
@@ -275,10 +275,15 @@ public static class NavigationDecisionReplay
                         {
                             double filtered = state.ProgressMotion.Filter(route, reading.Coordinate,
                                 reading.AccuracyMeters, reading.ObservationTimeUtc, before.CommittedProgressMeters,
-                                fusion.TargetProgressMeters, null, out bool stationary);
-                            if (stationary) fusion = fusion with { TargetProgressMeters = filtered,
-                                Action = GpsPdrFusionPolicy.GpsFusionAction.HoldStationary };
+                                fusion.TargetProgressMeters, null, out bool stationary, match: matched);
+                            fusion = fusion with
+                            {
+                                TargetProgressMeters = filtered,
+                                Action = stationary ? GpsPdrFusionPolicy.GpsFusionAction.HoldStationary : fusion.Action
+                            };
                         }
+                        var motionReference = stability.Reliable && matched.IsAccepted && !matched.IsOffRoute
+                            ? state.ProgressMotion.LastReferenceDecision : RouteProgressMotionPolicy.ReferenceDecision.None;
                         var fused = matched;
                         if (matched.IsAccepted && !matched.IsOffRoute &&
                             Math.Abs(fusion.TargetProgressMeters - matched.CommittedProgressMeters) > .001)
@@ -293,7 +298,7 @@ public static class NavigationDecisionReplay
                             ? Math.Sqrt(Math.Pow(tracked.X - oldMotion.X, 2) + Math.Pow(tracked.Z - oldMotion.Z, 2)) : null;
                         state.PreviousReading = reading; state.PreviousMotion = motion;
                         bool aStarUnmappedAccessNotice = route.Provenance.RequestedCoordinates is { Count: >= 2 } requested &&
-                            AStarDestinationAccessPolicy.ShouldShow(route, requested[^1], fused.RemainingMeters,
+                            DestinationAccessPolicy.ShouldShow(route, requested[^1], fused.RemainingMeters,
                                 reading.Coordinate, reading.AccuracyMeters, reading.ObservationTimeUtc, now,
                                 observation.IsHeld || !stability.Reliable || state.Fusion.IsRouteIdentitySuspended);
                         // Deferred MLD evidence can arrive after route.geometry.
@@ -306,7 +311,8 @@ public static class NavigationDecisionReplay
                         Add(new { reading.Provider, reading.AccuracyMeters, reading.Latitude, reading.Longitude,
                             reading.ObservationTimeUtc, ageMilliseconds = (now - reading.ObservationTimeUtc).TotalMilliseconds,
                             gpsDisplacementMeters = gpsDisplacement, trackedDisplacementMeters = trackedDisplacement,
-                            observation, stability, matched, fusion, computedProgressMeters = fused.CommittedProgressMeters,
+                            observation, stability, matched, fusion, motionReference = motionReference.ToString(),
+                            computedProgressMeters = fused.CommittedProgressMeters,
                             recordedProgressMeters = recordedProgress, differs, aStarUnmappedAccessNotice,
                             walkingLineAvailableAtProgress });
                         break;

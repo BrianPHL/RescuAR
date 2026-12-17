@@ -1187,7 +1187,7 @@ public sealed class RouteProgressTracker
         return best.WithScore(corridorWinner.MatchScore, best.CourseAlignmentErrorDegrees).WithScoreGap(scoreGap);
     }
 
-    private static bool IsSameCorridorNeighbor(
+    internal static bool IsSameCorridorNeighbor(
         RouteResult route, int first, int second)
     {
         if (first == second) return true;
@@ -1439,7 +1439,7 @@ public sealed class RouteProgressTracker
             double.NaN);
     }
 
-    private static double CalculateInitialBearingDegrees(
+    internal static double CalculateInitialBearingDegrees(
         GeoCoordinate start,
         GeoCoordinate end)
     {

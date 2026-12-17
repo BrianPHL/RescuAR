@@ -37,8 +37,10 @@ internal static class ArrivalArrowChecks
 
         var guideCorner = new[] { P(0, 0, 0), P(0, -1.875f, 1.875), P(8, -1.875f, 9.875) };
         count = ARRouteChevronLayout.Fill(guideCorner, RouteVisualKind.RouteWindow, 0, marks);
-        check(count >= 2 && !ARRouteChevronLayout.TryGetGuidePose(guideCorner, marks[..count], out _),
-            "chevrons: the guide is held when its footprint would straddle a sharp bend");
+        check(count >= 3 && !ARRouteChevronLayout.TryGetGuidePose(guideCorner, marks[..2], out _) &&
+            ARRouteChevronLayout.TryGetGuidePose(guideCorner, marks[..count], out pose) &&
+            pose.Center.X > 0 && pose.Center.Z == -1.875f && pose.Direction.X > 0.99f,
+            "chevrons: the guide skips the sharp bend and points along the next safe gap");
 
         var shortAccess = new[] { P(0, 0, 0), P(0, -1.1f, 1.1) };
         count = ARRouteChevronLayout.Fill(shortAccess, RouteVisualKind.ApproachConnector, double.NaN, marks);

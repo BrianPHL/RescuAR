@@ -84,6 +84,7 @@ public partial class MyApplication
                 ARPerformanceProfile.RecordPresentation(profileRun, camera.Metadata, now);
 #endif
                 ARCameraPresentationPolicy.RecordPresented(camera.Metadata, now);
+                ARUserRelativeChevronRenderer.ReportCompletedDraw(drawGraphicsGeneration);
                 ARRouteRenderer.CompleteGuidanceDraw(guidance, camera.Metadata, now);
             }
         }

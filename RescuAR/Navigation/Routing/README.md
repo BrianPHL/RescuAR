@@ -96,11 +96,11 @@ segments. MLD can qualify segments when node annotations identify directed
 walking edges in an identical central bundle. The accepted route is available
 for geographic guidance while the app prepares the local evidence for AR. Once
 ready, that evidence applies to the same route and the usual placement checks
-can publish a window. Legacy bundles, responses without
-matching identity and ambiguous edges use the maneuver card and 2D Map. Sidewalk
-tags on a roadway centerline supply no path to pin the chevrons to. World cues
-stop before an unsupported span. Geographic progress and arrival eligibility
-remain independent of the floor display.
+can publish a window. The AR status and `NAV_QUALITY` distinguish mismatched
+datasets, missing or unusable source nodes, and routes without an eligible
+walking line. Legacy bundles, responses without matching identity and ambiguous
+edges use the maneuver card and 2D Map. Sidewalk tags on a roadway centerline
+supply no pavement geometry.
 
 GPS paired with an AR pose must support the registered placement on the walking
 line. Weak placement evidence holds the floor cues while geographic guidance
@@ -108,7 +108,24 @@ continues. Chevrons stay world-anchored and move through the window as the user
 advances. A lightweight character points along the same route where the
 qualified window has room for its footprint and a chevron. Under elevated
 workload or power saver the decorative glow becomes static.
-Near the end of an A* route with an unmapped gap to the selected destination,
+
+On a verified shared-road centerline, hovering chevrons follow the camera
+position and a small character points along the same accepted route. These
+direction-only chevrons shorten at bends, mapped-sidewalk boundaries and
+unverified segments. The character yields to pavement guidance during handoff.
+Verified sidewalks and crossings continue to use pavement placement. A* uses
+its classified edges. MLD uses directed source nodes matched to the same
+central dataset, including for centerline cues.
+
+A strong relative-cue fix can show guidance immediately. Moderate evidence
+and conflicting direction changes need two agreeing fixes. Up to 1.25 seconds
+of retention helps bridge a short quality dip in the same tracking frame.
+Off-route evidence, hazards, obstruction holds and invalid tracking suppress
+the cue. The mapped-sidewalk path still requires two precise fixes and a
+supported ground registration. It can bridge one weak fix within its existing
+evidence lifetime. Geographic progress and arrival remain independent of the
+two visual modes.
+Near the end of an A* or MLD route with an unmapped gap to the selected destination,
 Camera explains where mapped guidance ends and asks the user to verify marked
 pedestrian access. It does not extend the walking route across the gap. Add an
 entrance or walkway to the data only after its real location and access are verified.
@@ -173,7 +190,20 @@ guidance and 2D Map remain available. A compatible Depth frame can be reused by
 the renderers for up to 250 ms while its tracking epoch, world frame and zoom
 still match. Permanent surface detach
 stops draws and hands off Vulkan cleanup before a replacement graphics context
-can start. Temporary surface recreation retains the graphics context.
+can start. During an app-controlled switch to 2D, the map opens while the AR
+surface finishes its in-flight frame. The handler stops admitting new frames
+and the page hides the surface after the acknowledgement. Temporary surface
+recreation retains the graphics context and Android-driven detach still drains
+its active native work.
+
+Both engines use the same native location subscription. Navigation acquisition
+wakes on candidates and on the existing collection/request deadlines. Precise
+fixes clearly outside the full route can vote between scheduled assessments.
+This path still requires three distinct, spaced fixes spanning at least three
+seconds, a fresh geographic observation and a clear route-wide separation
+beyond the match corridor and reported uncertainty. Ambiguous deviations use
+the scheduled assessments. Near-destination holds, cooldowns and route
+replacement checks still apply.
 
 Online routing can continue if the offline graph fails. Arrival and mapped road
 access are held until the restriction graph is available; missing barrier data
@@ -186,8 +216,33 @@ on measured geographic evidence. The visual card first qualifies within 10 m and
 can remain through 13 m with fresh, eligible observations. Speech still requires
 close evidence within 10 m. If the close card exits while a fresh fix still
 qualifies for confirmation, the maneuver card asks the user to check the
-entrance. Rounded remaining route distance is for display. Guidance continues
-until an eligible explicit user arrival action.
+entrance. Rounded remaining route distance is for display.
+
+Automatic completion is shared by A* and MLD in Camera AR and 2D Map. The
+accepted route must finish at a reviewed pedestrian entrance with the correct
+directed approach. A series of precise measured fixes must show the approach
+and a short dwell at the entrance, with corroborating route progress and clear
+road and hazard access. Completion ends navigation and announces arrival once
+if voice is enabled. The manual confirmation remains reachable in both views
+when its measured-location requirements qualify.
+
+Ship reviewed entries in the packaged
+[verified entrance list](../../../RescuAR.MAUI/Resources/Raw/verified-arrival-entrances.json).
+Schema version `1` uses an `entrances` array.
+
+| Field | Reviewed input |
+| --- | --- |
+| `facilityId` | Stable ID from the evacuation center directory |
+| `datasetId` | Exact shared routing dataset ID used by the build and MLD |
+| `entrance` | Entrance `latitude` and `longitude` in WGS84 |
+| `approachStart` | Reviewed start of the direct pedestrian approach, 12–35 m from the entrance |
+| `clearHalfWidthMeters` | Clear distance on each side of the approach center, 3–8 m |
+| `verificationReference` | Reference to the site survey or access review |
+
+Record one entrance per facility and dataset. Check that the A* and MLD route
+geometry actually follows the reviewed approach and ends at the entrance. An
+empty list or an unmatched entry leaves the manual flow available. Facility pins
+and route endpoints alone are insufficient to add a reviewed entry.
 
 Camera currently owns this navigation state. Leaving Camera stops its progress
 loop. Shared background/map navigation is a separate change.

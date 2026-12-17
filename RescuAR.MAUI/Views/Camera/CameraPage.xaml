@@ -362,7 +362,7 @@
                 Stroke="#DFEAE7"
                 StrokeThickness="1"
                 StrokeShape="RoundRectangle 18">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalOptions="Center">
                     <!-- Route Stats & Destination Name -->
                     <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
                         <Label x:Name="mapRouteStatsLabel" Text="Calculating route…" TextColor="#17363D" FontSize="14.5" FontFamily="OpenSansSemibold" LineBreakMode="WordWrap" />
@@ -378,6 +378,20 @@
                         <Button Text="Stop" TextColor="#A32830" BackgroundColor="#FEECEE" BorderColor="#F7D4D8" BorderWidth="1" CornerRadius="12" HeightRequest="38" FontSize="12.5" FontFamily="OpenSansSemibold" Padding="10,0"
                                 Clicked="OnEndNavigationClicked" />
                     </HorizontalStackLayout>
+                    <Button
+                        x:Name="mapConfirmUserArrivalButton"
+                        Grid.Row="1"
+                        Grid.ColumnSpan="2"
+                        Text="I'm at the destination"
+                        IsVisible="False"
+                        Margin="0,8,0,0"
+                        MinimumHeightRequest="44"
+                        BackgroundColor="#087F89"
+                        TextColor="White"
+                        FontSize="12"
+                        FontAttributes="Bold"
+                        CornerRadius="12"
+                        Clicked="OnConfirmUserArrivalClicked" />
                 </Grid>
             </Border>
 
@@ -1027,7 +1041,7 @@
                 </Grid>
             </VerticalStackLayout>
 
-            <!-- Existing arrival action for AR and 2D routes. -->
+            <!-- Arrival action in AR and while the map has no active route summary. -->
             <Button
                 x:Name="confirmUserArrivalButton"
                 Text="I'm at the destination"

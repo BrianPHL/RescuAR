@@ -576,6 +576,7 @@ public static partial class ARCameraSpatialController
 
         ARRouteRenderer.TeardownGraphicsGeneration(
             graphicsGeneration);
+        ARUserRelativeChevronRenderer.TeardownGraphicsGeneration(graphicsGeneration);
         ARFloodDepthRenderer.TeardownGraphicsGeneration(
             graphicsGeneration);
     }
@@ -1100,15 +1101,17 @@ public static partial class ARCameraSpatialController
             floodDepthRoot.IsEnabled = false;
         }
 
+        bool worldCorrectionPending;
         bool routeAlignmentCorrectionPending;
 
         lock (sync)
         {
+            worldCorrectionPending = pendingWorldCorrectionRequest.IsPending;
             routeAlignmentCorrectionPending =
                 !placement.IsFor(frame) ||
                 !LocalArNavigationPolicy.IsGroundReferenceLocal(
                     frame.Pose.PositionX, frame.Pose.PositionZ, anchor.PositionX, anchor.PositionZ) ||
-                pendingWorldCorrectionRequest.IsPending ||
+                worldCorrectionPending ||
                 routeRecoveryRebasePending;
         }
 
@@ -1249,6 +1252,18 @@ public static partial class ARCameraSpatialController
                 frame);
         }
         ARRouteRenderer.PublishVisibility(route.IsEnabled, routeRootTransform.Position, frame);
+        // A relative direction has no ground placement to rebase. It still
+        // needs the live world frame and yields to the pavement route.
+        var relativeBlocker = trackingValid && headingTrusted && !worldCorrectionPending &&
+            !roadDiagnostic.Active && destination.IsAvailable && destination.Version == destinationVersion
+            ? ARUserRelativeChevronRenderer.DrawBlocker.None
+            : ARUserRelativeChevronRenderer.DrawBlocker.SpatialPolicy;
+        if (route.IsEnabled && !roadDiagnostic.Active)
+            relativeBlocker = ARUserRelativeChevronRenderer.DrawBlocker.Pavement;
+        if (obstruction.BlocksGuidance)
+            relativeBlocker = ARUserRelativeChevronRenderer.DrawBlocker.Obstruction;
+        ARUserRelativeChevronRenderer.ProcessDrawThreadWork(drawGraphicsGeneration, destinationVersion, frame,
+            relativeBlocker);
         var guidance = ARRouteRenderer.CaptureGuidanceDraw(
             route.IsEnabled && trackingValid && headingTrusted && !roadDiagnostic.Active,
             routeRootTransform.Position, mappedWindow, frame, cameraFrame, routeGuidanceVersion);

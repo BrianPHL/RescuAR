@@ -1,5 +1,7 @@
 using RescuAR.AR;
 using RescuAR.Diagnostics;
+using RescuAR.Navigation.Data;
+using RescuAR.Navigation.Models;
 using RescuAR.Navigation.Progress;
 using RescuAR.Navigation.Timing;
 using RescuAR.Navigation.State;
@@ -24,7 +26,7 @@ public partial class CameraPage
 
     private readonly NavigationRecoveryPolicy navigationRecovery = new();
     private (long Trip, bool Allowed, NavigationBlockers Blockers, NavigationBlockers Dominant,
-        long Epoch, long World)? lastNavigationQuality;
+        long Epoch, long World, RouteWalkingLineEvidenceStatus WalkingLineEvidence)? lastNavigationQuality;
     private long lastNavigationQualityAt;
 
     private ARGuidanceConfidencePolicy.GuidanceConfidenceSnapshot PresentNavigationQuality(
@@ -39,8 +41,10 @@ public partial class CameraPage
             return confidence;
         }
         long monoNow = Environment.TickCount64;
+        var route = activeRoute;
+        var walkingLineEvidence = route?.WalkingLineEvidenceStatus ?? RouteWalkingLineEvidenceStatus.NotApplicable;
         var blockers = NavigationBlockers.None;
-        if (activeRoute is null) blockers |= NavigationBlockers.Route;
+        if (route is null) blockers |= NavigationBlockers.Route;
         if (!ARCameraPresentationPolicy.HasRecentPresentation(ARRenderGenerationBridge.Current, monoNow))
             blockers |= NavigationBlockers.CameraPresentation;
         if (!frame.IsFresh || !frame.IsTracking || !frame.Pose.IsTracking) blockers |= NavigationBlockers.Tracking;
@@ -48,10 +52,10 @@ public partial class CameraPage
         if (!headingTrusted) blockers |= NavigationBlockers.Heading;
         if (!frame.Anchor.IsAvailable) blockers |= NavigationBlockers.Ground;
         if (positionObservationHeld || arPositionObservationHeld || _gpsPdrFusionPolicy.IsRouteIdentitySuspended) blockers |= NavigationBlockers.Position;
-        if (activeRoute?.HasPendingWalkingLineEvidence == true)
+        if (walkingLineEvidence == RouteWalkingLineEvidenceStatus.Pending)
             blockers |= NavigationBlockers.WalkingLinePending;
         else if (lastFloorWalkingLine is { Aligned: false } line &&
-            ReferenceEquals(line.Route, activeRoute) && line.Trip == activeDestinationVersion)
+            ReferenceEquals(line.Route, route) && line.Trip == activeDestinationVersion)
             blockers |= line.Mapped ? NavigationBlockers.Registration : NavigationBlockers.WalkingLine;
         else if (!window.IsAvailable || _routeDisplayProgressPolicy.RegistrationSupportedAt is null)
             blockers |= NavigationBlockers.Registration;
@@ -59,7 +63,8 @@ public partial class CameraPage
         var heading = _headingAlignmentService.LastResult;
         var activeBlockers = confidence.AllowsRouteGeometry ? blockers & NavigationBlockers.CameraPresentation : blockers;
         var recovery = navigationRecovery.Evaluate(activeDestinationVersion, activeBlockers, monoNow,
-            headingNeedsMovementEvidence: heading is { RequiresMovementValidation: true });
+            headingNeedsMovementEvidence: heading is { RequiresMovementValidation: true },
+            walkingLineEvidence: walkingLineEvidence);
         if (!confidence.AllowsRouteGeometry && !routeHazardBlocksGuidance && !lowLightFallbackActive &&
             (recovery.RecommendMap ||
              (activeBlockers & (NavigationBlockers.Registration | NavigationBlockers.WalkingLinePending)) != 0))
@@ -70,7 +75,7 @@ public partial class CameraPage
                 DisplayMessage = "Approximate route — follow the street and marked walking access" };
 
         var signature = (activeDestinationVersion, confidence.AllowsRouteGeometry, activeBlockers,
-            recovery.DominantBlocker, frame.TrackingEpoch, frame.WorldFrame);
+            recovery.DominantBlocker, frame.TrackingEpoch, frame.WorldFrame, walkingLineEvidence);
         if (signature != lastNavigationQuality || monoNow - lastNavigationQualityAt >= 5000)
         {
             lastNavigationQuality = signature;
@@ -81,7 +86,7 @@ public partial class CameraPage
                 ARCameraPoseBridge.TryGetObservationFrame(acquired, monoNow, out _, out skew);
             var rendered = ARRouteRenderer.Visibility;
             AndroidLog.Info("RescuAR-NavigationQuality",
-                $"NAV_QUALITY trip={activeDestinationVersion}; algorithm='{activeRoute?.Algorithm ?? "none"}'; " +
+                $"NAV_QUALITY trip={activeDestinationVersion}; algorithm='{route?.Algorithm ?? "none"}'; " +
                 $"allowed={confidence.AllowsRouteGeometry}; blockers={activeBlockers}; recoverySec={recovery.Seconds:F1}; " +
                 $"firstBlocker={recovery.FirstBlocker}; dominantBlocker={recovery.DominantBlocker}; dominantSec={recovery.DominantSeconds:F1}; " +
                 $"gpsProvider={reading?.Provider ?? "none"}; gpsAccuracy={reading?.AccuracyMeters:F2}; " +
@@ -94,7 +99,9 @@ public partial class CameraPage
                 $"epoch={frame.TrackingEpoch}; world={frame.WorldFrame}; ground={frame.Anchor.ReferenceGeneration}; " +
                 $"renderRoot={rendered.RootEnabled}; enabledChevrons={rendered.EnabledMarks}; guideEnabled={rendered.GuideEnabled}; " +
                 $"inFront={rendered.InFrontMarks}; " +
-                $"viewport={rendered.ViewportMidpoints}; routeVersion={window.Version}.");
+                $"viewport={rendered.ViewportMidpoints}; routeVersion={window.Version}; " +
+                $"walkingLineEvidence={walkingLineEvidence}; appDataset={NavigationDataBootstrap.DatasetId}; " +
+                $"routeDataVersion={route?.Provenance.DataVersion ?? "unreported"}.");
         }
         return confidence;
     }

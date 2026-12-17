@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.Tasks;
 
 namespace RescuAR.Diagnostics;
 
@@ -11,12 +12,18 @@ namespace RescuAR.Diagnostics;
 /// Production call sites are removed by Conditional, independently of consent UI.</summary>
 public static class NavigationReplayCapture
 {
+    private const int MaximumPendingRecords = 256;
     private static readonly object sync = new();
     private static readonly string captureId = Guid.NewGuid().ToString("N");
+    private static readonly Queue<PendingRecord> pending = new();
+    private static bool writerRunning;
     private static long sequence;
     private static long writtenRecords;
     private static long droppedRecords;
+    private static long lastHandledSequence;
     public static bool IsEnabled => DiagnosticPrivacyPolicy.IsDiagnosticBuild;
+
+    private readonly record struct PendingRecord(long Sequence, Action<long> Write);
 
     [Conditional("RESCUAR_DIAGNOSTICS")]
     public static void Record<T>(string kind, T data, long? monotonicMilliseconds = null)
@@ -24,34 +31,79 @@ public static class NavigationReplayCapture
         if (!IsEnabled) return;
         lock (sync)
         {
+            var utc = DateTimeOffset.UtcNow;
+            long monotonic = monotonicMilliseconds ?? Environment.TickCount64;
             if (sequence == 0)
-                Write("capture_start", new { exactCoordinates = true, coordinateSystem = "WGS84",
-                    clock = "Environment.TickCount64", retentionDays = DiagnosticPrivacyPolicy.MaximumRetentionDays },
-                    Environment.TickCount64);
-            Write(kind, data, monotonicMilliseconds ?? Environment.TickCount64);
+                Enqueue(seq => Write(seq, "capture_start", utc, monotonic,
+                    new { exactCoordinates = true, coordinateSystem = "WGS84",
+                    clock = "Environment.TickCount64", retentionDays = DiagnosticPrivacyPolicy.MaximumRetentionDays }));
+            Enqueue(seq => Write(seq, kind, utc, monotonic, data));
             if (sequence % 100 == 0)
-                Write("capture_checkpoint", new { writtenRecords, droppedRecords, throughSequence = sequence },
-                    Environment.TickCount64);
+                Enqueue(seq => Write(seq, "capture_checkpoint", utc, monotonic,
+                    new { writtenRecords, droppedRecords, throughSequence = seq - 1 }));
+            if (writerRunning) return;
+            writerRunning = true;
+            _ = Task.Run(Drain);
         }
     }
 
-    private static void Write<T>(string kind, T data, long monotonicMilliseconds)
+    private static void Enqueue(Action<long> write)
     {
-        long next = ++sequence;
+        var next = ++sequence;
+        // The writer emits explicit drop receipts for skipped sequence numbers.
+        if (pending.Count < MaximumPendingRecords) pending.Enqueue(new(next, write));
+    }
+
+    private static void Drain()
+    {
+        while (true)
+        {
+            PendingRecord? record = null;
+            long through;
+            lock (sync)
+            {
+                if (pending.TryDequeue(out var next)) record = next;
+                through = record?.Sequence ?? sequence;
+                if (through == lastHandledSequence)
+                {
+                    writerRunning = false;
+                    return;
+                }
+            }
+
+            // Timestamps were captured at admission. Encoding, hashing and the
+            // log sink run here, outside all producer and navigation locks.
+            long lastDropped = record.HasValue ? through - 1 : through;
+            while (lastHandledSequence < lastDropped)
+                NoteDrop(++lastHandledSequence, "QueueFull");
+            if (record is { } entry)
+            {
+                entry.Write(entry.Sequence);
+                lastHandledSequence = entry.Sequence;
+            }
+        }
+    }
+
+    private static void Write<T>(long next, string kind, DateTimeOffset utc, long monotonicMilliseconds, T data)
+    {
         try
         {
-            foreach (string line in NavigationReplayCodec.Encode(captureId, next, kind,
-                DateTimeOffset.UtcNow, monotonicMilliseconds, data))
+            foreach (string line in NavigationReplayCodec.Encode(captureId, next, kind, utc, monotonicMilliseconds, data))
                 AndroidLog.Info("RescuAR-Replay", line);
             writtenRecords++;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            droppedRecords++;
             // Explicitly preserve sequence/record failure evidence. Diagnostic
             // serialization must never interrupt location acquisition/navigation.
-            AndroidLog.Warn("RescuAR-Replay", $"NAV_REPLAY_DROP {captureId} {next} {exception.GetType().Name}");
+            NoteDrop(next, exception.GetType().Name);
         }
+    }
+
+    private static void NoteDrop(long sequence, string reason)
+    {
+        droppedRecords++;
+        AndroidLog.Warn("RescuAR-Replay", $"NAV_REPLAY_DROP {captureId} {sequence} {reason}");
     }
 }
 

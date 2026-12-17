@@ -52,8 +52,9 @@ package must explicitly use `RescuArDiagnosticBuild=false` and be checked with
   precision/destination ownership and mapped-barrier checks. Current policy allows
   up to 30 seconds between qualifying observations; this does not relax each
   observation's freshness requirement. Held or conflicting geographic readings
-  cannot vote. Vicinity does not end guidance; only eligible explicit user arrival
-  does. Pin overlap alone is not entry evidence.
+  cannot vote. Vicinity leaves guidance active. Trip completion requires an
+  eligible user confirmation or a measured approach and dwell at a reviewed
+  entrance. Pin overlap alone is insufficient for verified entry.
 - When a fresh held or conflicting fix arrives, the arrival action must become
   unavailable. If the confirmation dialog is already open, accepting it must
   leave the route active. A later qualified fix can enable a new confirmation.
@@ -61,7 +62,8 @@ package must explicitly use `RescuArDiagnosticBuild=false` and be checked with
   selected destination and verified mapped access. The rounded remaining route
   distance is a separate display value. Expect one spoken cue per trip with
   voice enabled, shared across AR and 2D. The card still appears with voice muted.
-  Guidance continues until the user confirms at the entrance.
+  A trip with a reviewed entrance can complete automatically after the measured
+  arrival checks pass. Other trips use the manual confirmation.
 - Live tracked visual continuity is bounded by time, distance and frame/route
   ownership; it does not create geographic progress or arrival evidence.
 - A* and MLD floor guidance stop where mapped walking geometry ends. On
@@ -149,10 +151,15 @@ a matching screen recording and logs for each trial.
    outcome in the logs. At the entrance, walk beyond 13 m with an eligible
    confirmation fix and check that the card explains how to confirm at the entrance.
    Check that approximate 0 m with poor GPS or across a mapped barrier does not
-   announce arrival. Keep guiding or confirm at the entrance and check that only
-   confirmation completes the trip. For an A* route with an unmapped final gap,
+   announce arrival. Where the trip has no reviewed entrance, check that **Keep
+   guiding** retains the route and that manual confirmation is reachable above
+   or within the navigation footer in AR and 2D. For an A* or MLD route with an unmapped final gap,
    inspect the endpoint and real entrance separately. Expect explicit walking
-   access guidance at the mapped endpoint and no invented path to the pin.
+   access guidance at the mapped endpoint. For a reviewed entrance, approach
+   via the verified walkway and pause at the entrance. Expect one automatic
+   completion and a distinct `VERIFIED_ENTRANCE` log. Repeat with the alternate
+   engine and switch to 2D before arrival. An opposite-side pass must keep
+   guidance active.
 6. Retest camera entry/exit, ground and flood features with baseline Depth policy.
    Record any separate Depth/occlusion experiment as a different configuration.
 7. Start online MLD, then disable **all** internet transports while staying on the
@@ -237,17 +244,29 @@ screen recording and private field capture. Choose a safe route with a mapped
 footway or separate sidewalk, a corner, and a stretch of ordinary road or an
 unverified entrance. Include a marked crossing if one can be observed safely.
 
+For the Marikina positive check, the packaged central bundle and the production
+MLD response both qualified a 116.7 m corner on the north side of Shoe Avenue
+near Marikina City Hall in Sta. Elena. The tested public pins were
+`14.633756,121.098660` and `14.634167,121.099386`. Check that the selected
+evacuation route actually includes the two mapped footways before assessing AR.
+The A* graph and the directed MLD matcher supplied a continuous walking line
+for the public fixture. Physical placement and access still need the phone
+walk. [First footway](https://www.openstreetmap.org/way/1123598401) ·
+[Second footway](https://www.openstreetmap.org/way/1123598402)
+
 1. Start on the mapped path. Once tracking and alignment qualify, expect a
    trail of glowing cyan chevrons on the mapped path and a character pointing
    along it where there is room. Measure the lateral placement against known
    sidewalk edges. Check a parallel sidewalk and a building corner for sideways
-   jumps and misleading placement. A sidewalk tag on a roadway alone should
-   leave the geographic card and 2D Map available.
-2. Approach the end of mapped walking geometry. Expect the chevrons to stop at
-   the boundary and the world guidance to drop out on the unsupported span. Verify the
-   geographic instructions continue, the app does not ask you to find cyan,
-   and 2D Map still shows the complete route. Resume on a later mapped footway
-   and expect cyan to return after normal qualification.
+   jumps and misleading placement.
+2. Approach the end of mapped walking geometry. Expect the ground chevrons
+   and character to stop at the boundary. On a verified centerline-only road,
+   expect hovering chevrons and a small pointing character labeled **Direction
+   only**. Move laterally along a safely accessible sidewalk and pan the phone.
+   Both cues should follow the camera while pointing along the route. Verify the trail
+   shortens before the next bend. If the next span is unknown, expect the
+   geographic instructions and complete 2D Map route. On the next mapped
+   footway, expect the ground cue to return after alignment qualifies.
 3. From a safe stationary point, pan left and right across the path and turn
    the phone back toward it. Expect the chevrons to stay fixed in the world and
    a locator only when the drawable route is off-screen. Walk slowly forward.
@@ -255,13 +274,17 @@ unverified entrance. Include a marked crossing if one can be observed safely.
    advances. At the corner, check that the trail and character turn with the
    path and that the maneuver card agrees.
 4. Switch AR → 2D → AR and briefly interrupt tracking. Expect geographic
-   guidance while cyan is withheld. When the overlay returns, check for old
-   chevrons, contradictory prompts, and skipped turns. Repeat with both providers.
+   guidance until the view has a current tracked frame. Check that a single
+   weak GPS fix can retain a qualified cue briefly, that a conflicting turn
+   confirms its new direction, and that the cue clears on a confirmed
+   deviation, hazard or explicit obstruction hold. When it returns, check for
+   old chevrons or contradictory prompts. Repeat with both providers.
    For an MLD trip with geographic guidance only, capture the app and server
    routing data identities and the reason walking-line evidence was unavailable.
-5. At the destination, check that proximity leaves the route active and that
-   **Keep guiding** does the same. Confirm only at the entrance. Expect the
-   completion screen to identify the result as user-confirmed.
+5. At the destination, check that proximity leaves the route active until the
+   verified-entrance policy or manual confirmation completes it. The completion
+   screen should distinguish the two sources. Record the centerline character
+   state in `NAV_RELATIVE_CHEVRONS` with `guideEnabled` and `drawCompleted`.
 
 Record clip times for the first useful chevron, boundary exit and re-entry,
 corner, and any cue or overlay mismatch. Collect the log bundle immediately
@@ -321,8 +344,12 @@ adb -s DEVICE_SERIAL pull $remote "artifacts/field-traces/$trial.perfetto-trace"
 Collect the matching field logs. Align the trace counter
 `RescuAR.AR.ProfileMonotonicMs` with `slowTiming.monotonicMs`, then compare
 app UI and AR sections, thread scheduling, camera conversion and the Android
-frame timeline around the stall. The trace can help isolate the cause on a new
-device run. Older captures lack these scheduler events.
+frame timeline around the stall. Compare `PresentationSuspendRequested` and
+`PresentationSuspendAcknowledged` during the 2D switch, and check GPU-idle,
+swapchain, GPS fusion lock, and map viewport slices if a stall recurs. Repeat
+with screen recording disabled and compare long frames and heat over comparable
+walks. Use `NAV_REROUTE_ADMISSION`, the provider result and the first presented
+cue or map render to measure confirmation time and time to visible guidance.
 
 ## Acceptance boundary
 

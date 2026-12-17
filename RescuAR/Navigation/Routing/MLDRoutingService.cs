@@ -728,9 +728,8 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
                     pair[0].TryGetDouble(out double lon) && pair[1].TryGetDouble(out double lat) &&
                     new GeoCoordinate(lat, lon) is { IsValid: true } coordinate) snapped.Add(coordinate);
         string embeddedDataset = NavigationDataBootstrap.DatasetId;
-        bool canPrepareWalkingLine = NavigationDataBootstrap.HasCentralDataset && version is { Length: 72 } &&
-            version.StartsWith("central-", StringComparison.Ordinal) &&
-            (embeddedDataset == "uninitialized" || version == embeddedDataset);
+        var evidenceState = GetWalkingLineVersionStatus(version, NavigationDataBootstrap.HasCentralDataset, embeddedDataset);
+        bool canPrepareWalkingLine = evidenceState == RouteWalkingLineEvidenceStatus.Pending;
         provenance = provenance with
         {
             SnappedWaypoints = snapped.ToArray(),
@@ -784,7 +783,7 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
             RouteResult? route =
                 ParseRouteElement(
                     routeElement,
-                    algorithmName, provenance, canPrepareWalkingLine ? version : null);
+                    algorithmName, provenance, version, evidenceState);
 
             if (route is not null)
             {
@@ -820,9 +819,21 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
         string.Equals(code, "NoRoute", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(code, "NoSegment", StringComparison.OrdinalIgnoreCase);
 
+    internal static RouteWalkingLineEvidenceStatus GetWalkingLineVersionStatus(
+        string? version, bool hasCentralDataset, string embeddedDataset)
+    {
+        if (!hasCentralDataset) return RouteWalkingLineEvidenceStatus.LocalBundleUnavailable;
+        if (string.IsNullOrWhiteSpace(version)) return RouteWalkingLineEvidenceStatus.ServerVersionMissing;
+        if (version.Length != 72 || !version.StartsWith("central-", StringComparison.Ordinal) ||
+            embeddedDataset != "uninitialized" && version != embeddedDataset)
+            return RouteWalkingLineEvidenceStatus.DatasetMismatch;
+        return RouteWalkingLineEvidenceStatus.Pending;
+    }
+
     private static RouteResult? ParseRouteElement(
         JsonElement route,
-        string algorithmName, RouteProvenance provenance, string? walkingLineVersion)
+        string algorithmName, RouteProvenance provenance, string? walkingLineVersion,
+        RouteWalkingLineEvidenceStatus evidenceState)
     {
         if (route.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("OSRM route must be an object.");
@@ -852,7 +863,7 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
 
         List<RoutePoint> points =
             new();
-        List<GeoCoordinate>? rawCoordinates = walkingLineVersion is not null ? new() : null;
+        List<GeoCoordinate>? rawCoordinates = evidenceState == RouteWalkingLineEvidenceStatus.Pending ? new() : null;
 
         GeoCoordinate? previous =
             null;
@@ -919,11 +930,14 @@ public sealed class MLDRoutingService : IHazardAwareRoutingService
             Math.Abs(apiDistanceMeters - totalDistanceMeters) > 5.0)
             AndroidLog.Warn(LogTag, $"OSRM distance differs from geometry: api={apiDistanceMeters:F1} m, geometry={totalDistanceMeters:F1} m.");
 
+        var deferred = rawCoordinates is not null && walkingLineVersion is not null
+            ? MldWalkingLineEvidence.DeferMatch(walkingLineVersion, route, rawCoordinates, points.Count, walkingLineEvidence)
+            : null;
         return new RouteResult(points.AsReadOnly(), totalDistanceMeters, algorithmName, provenance)
         {
-            DeferredWalkingLineEvidence = rawCoordinates is not null && walkingLineVersion is not null
-                ? MldWalkingLineEvidence.DeferMatch(walkingLineVersion, route, rawCoordinates, points.Count, walkingLineEvidence)
-                : null
+            DeferredWalkingLineEvidence = deferred,
+            InitialWalkingLineEvidenceStatus = evidenceState == RouteWalkingLineEvidenceStatus.Pending && deferred is null
+                ? RouteWalkingLineEvidenceStatus.InvalidNodeAnnotations : evidenceState
         };
     }
 

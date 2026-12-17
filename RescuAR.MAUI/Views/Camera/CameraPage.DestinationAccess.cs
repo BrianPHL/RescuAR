@@ -8,7 +8,7 @@ namespace RescuAR.App.Views.Camera;
 
 public partial class CameraPage
 {
-    private bool TryShowAStarDestinationAccess(RouteResult? route)
+    private bool TryShowDestinationAccess(RouteResult? route)
     {
         lock (routeProgressFusionSync)
         {
@@ -20,7 +20,7 @@ public partial class CameraPage
                 _activeRouteUsesCustom2DOrigin || routeHazardBlocksGuidance || emergencyAdvisoryVisible ||
                 dynamicRerouteInProgress || safeZoneConfirmed || !progress.HasRoute || !progress.HasProgress ||
                 latestRouteStartupReading is not { } reading ||
-                !AStarDestinationAccessPolicy.ShouldShow(route, destination.Coordinate, progress.RemainingMeters,
+                !DestinationAccessPolicy.ShouldShow(route, destination.Coordinate, progress.RemainingMeters,
                     reading.Coordinate, reading.AccuracyMeters, reading.ObservationTime, NavigationClock.UtcNow,
                     positionObservationHeld || _gpsPdrFusionPolicy.IsRouteIdentitySuspended))
                 return false;
@@ -29,7 +29,7 @@ public partial class CameraPage
         ARRoadApproachBridge.Clear("final approach is not mapped");
         locatorConfirmation.Reset();
         routeLocatorPanel.IsVisible = false;
-        arrivalNoticeCategory = "ASTAR_DESTINATION_ACCESS_UNMAPPED";
+        arrivalNoticeCategory = "DESTINATION_ACCESS_UNMAPPED";
         if (!string.IsNullOrEmpty(_lastSpokenInstruction)) CancelCameraInstructionSpeech();
         SetTurnGuidanceStyle(correctiveGuidance: false);
         turnDirectionIconLabel.Source = "lucide_map_teal.png";

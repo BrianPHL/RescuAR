@@ -32,9 +32,16 @@ public static class ARRouteChevronLayout
             return TryBuildMark(points, markCenter + separation, GuideHalfLengthMeters, out pose) ||
                 TryBuildMark(points, markCenter - separation, GuideHalfLengthMeters, out pose);
         }
-        // Keep the figure within the mapped line, in the gap ahead of the first mark.
-        double center = marks[0].Center.DistanceFromWindowStartMeters + SpacingMeters * 0.5;
-        return TryBuildMark(points, center, GuideHalfLengthMeters, out pose);
+        // The first gap can straddle a bend. Use the earliest gap that can
+        // hold the figure on a straight section of the qualified window.
+        for (int i = 1; i < marks.Length; i++)
+        {
+            double start = marks[i - 1].Center.DistanceFromWindowStartMeters;
+            double end = marks[i].Center.DistanceFromWindowStartMeters;
+            if (TryBuildMark(points, (start + end) * 0.5, GuideHalfLengthMeters, out pose))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>Place marks on a fixed route-distance grid, inside the visible forward window.</summary>

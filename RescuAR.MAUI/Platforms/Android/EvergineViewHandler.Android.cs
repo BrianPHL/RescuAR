@@ -38,6 +38,10 @@ namespace RescuAR.MAUI.Evergine
         private bool applicationOwnsGraphicsContext;
         private Task? graphicsRetirement;
         private readonly object graphicsDrawSync = new();
+        private readonly object presentationSync = new();
+        private volatile bool presentationRequested = true;
+        private bool presentationWorkActive;
+        private TaskCompletionSource? presentationIdle;
         private long graphicsGeneration;
         private int graphicsOwnerThreadId;
         private int surfaceRecreationPending;
@@ -49,7 +53,7 @@ namespace RescuAR.MAUI.Evergine
             true;
 
         public bool IsRenderingEnabled =>
-            renderingEnabled;
+            presentationRequested && renderingEnabled;
 
         public bool IsSurfaceResizeFailed =>
             surfaceResizeFailed;
@@ -144,7 +148,15 @@ namespace RescuAR.MAUI.Evergine
                     {
                         if (!handlerConnected || !ReferenceEquals(androidSurface, currentSurface)) return;
                         graphicsOwnerThreadId = Environment.CurrentManagedThreadId;
-                        TryInitializeGraphics(rescuarApplication, currentSurface);
+                        if (!TryBeginPresentationWork()) return;
+                        try
+                        {
+                            TryInitializeGraphics(rescuarApplication, currentSurface);
+                        }
+                        finally
+                        {
+                            EndPresentationWork();
+                        }
                     }
                 },
                 () => DrawOnSurfaceOwner(rescuarApplication, currentSurface, clockTimer));
@@ -185,27 +197,36 @@ namespace RescuAR.MAUI.Evergine
             AndroidSurface surface,
             System.Diagnostics.Stopwatch clockTimer)
         {
-            bool idle = false;
-            lock (graphicsDrawSync)
+            if (!handlerConnected || !presentationRequested)
             {
-                // Evergine creates a new worker per SurfaceCreated. Reject
-                // callbacks from the old loop even if it overlaps recreation.
-                if (!handlerConnected || !ReferenceEquals(androidSurface, surface) ||
-                    Environment.CurrentManagedThreadId != graphicsOwnerThreadId ||
-                    !TryInitializeGraphics(application, surface))
+                Thread.Sleep(16);
+                return;
+            }
+
+            bool idle = true;
+            try
+            {
+#if RESCUAR_DIAGNOSTICS
+                using var frameBoundary = AndroidArTrace.Begin("RescuAR.AR.GraphicsFrameBoundary");
+#endif
+                lock (graphicsDrawSync)
                 {
-                    idle = true;
-                }
-                else
-                {
-                    ProcessPendingSurfaceResize();
-                    if (!renderingEnabled ||
-                        Volatile.Read(ref surfaceRecreationPending) != 0)
+#if RESCUAR_DIAGNOSTICS
+                    using var drawLock = AndroidArTrace.Begin("RescuAR.AR.GraphicsDrawLockHeld");
+#endif
+                    // Evergine can create a new worker while the old loop winds down.
+                    if (!handlerConnected || !ReferenceEquals(androidSurface, surface) ||
+                        Environment.CurrentManagedThreadId != graphicsOwnerThreadId ||
+                        !TryBeginPresentationWork()) return;
+
+                    try
                     {
-                        idle = true;
-                    }
-                    else
-                    {
+                        if (!TryInitializeGraphics(application, surface) || !presentationRequested) return;
+
+                        ProcessPendingSurfaceResize();
+                        if (!presentationRequested || !renderingEnabled ||
+                            Volatile.Read(ref surfaceRecreationPending) != 0) return;
+
                         TimeSpan gameTime = TimeSpan.FromMilliseconds(
                             Math.Min(clockTimer.Elapsed.TotalMilliseconds, 100.0));
                         clockTimer.Restart();
@@ -219,6 +240,8 @@ namespace RescuAR.MAUI.Evergine
                             using (AndroidArTrace.Begin("RescuAR.AR.EngineUpdate"))
 #endif
                             application.UpdateFrame(gameTime);
+                            if (!presentationRequested || !renderingEnabled) return;
+
 #if RESCUAR_DIAGNOSTICS
                             using (AndroidArTrace.Begin("RescuAR.AR.EngineDrawAndPresent"))
 #endif
@@ -244,12 +267,68 @@ namespace RescuAR.MAUI.Evergine
                         }
 #endif
                     }
+                    finally
+                    {
+                        EndPresentationWork();
+                    }
                 }
             }
-            // A paused engine loop otherwise spins continuously and prevents
-            // the ARCore/lifecycle workers from getting timely CPU time.
-            if (idle) Thread.Sleep(16);
+            finally
+            {
+                // A paused engine loop otherwise spins and delays lifecycle work.
+                if (idle) Thread.Sleep(16);
+            }
         }
+
+        /// <summary>Stops new frames and completes when the current surface work returns.</summary>
+        public Task SuspendPresentationAtFrameBoundaryAsync()
+        {
+#if RESCUAR_DIAGNOSTICS
+            using var trace = AndroidArTrace.Begin("RescuAR.AR.PresentationSuspendRequested");
+#endif
+            lock (presentationSync)
+            {
+                presentationRequested = false;
+                if (!presentationWorkActive) return Task.CompletedTask;
+
+                presentationIdle ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                return presentationIdle.Task;
+            }
+        }
+
+        public void ResumePresentation()
+        {
+            lock (presentationSync) presentationRequested = true;
+        }
+
+        private bool TryBeginPresentationWork()
+        {
+            lock (presentationSync)
+            {
+                if (!presentationRequested) return false;
+
+                presentationWorkActive = true;
+                return true;
+            }
+        }
+
+        private void EndPresentationWork()
+        {
+            TaskCompletionSource? completed;
+            lock (presentationSync)
+            {
+                presentationWorkActive = false;
+                completed = presentationIdle;
+                presentationIdle = null;
+            }
+
+            if (completed is null) return;
+#if RESCUAR_DIAGNOSTICS
+            using var trace = AndroidArTrace.Begin("RescuAR.AR.PresentationSuspendAcknowledged");
+#endif
+            completed.TrySetResult();
+        }
+
         protected override AndroidSurfaceView CreatePlatformView()
         {
             windowsSystem =
@@ -312,6 +391,9 @@ namespace RescuAR.MAUI.Evergine
 
         protected override void DisconnectHandler(AndroidSurfaceView platformView)
         {
+#if RESCUAR_DIAGNOSTICS
+            using var trace = AndroidArTrace.Begin("RescuAR.AR.AndroidHandlerDisconnect");
+#endif
             try { _ = RetireGraphicsHost(); }
             finally { base.DisconnectHandler(platformView); }
         }
@@ -322,8 +404,14 @@ namespace RescuAR.MAUI.Evergine
             handlerConnected = false;
             // Drain any host draw callback before detaching Android's surface.
             // Vulkan queue completion happens on a worker outside this lock.
+#if RESCUAR_DIAGNOSTICS
+            using var boundary = AndroidArTrace.Begin("RescuAR.AR.GraphicsRetirementBoundary");
+#endif
             lock (graphicsDrawSync)
             {
+#if RESCUAR_DIAGNOSTICS
+                using var drawLock = AndroidArTrace.Begin("RescuAR.AR.GraphicsRetirementLockHeld");
+#endif
                 if (graphicsRetirement is not null) return graphicsRetirement;
 
                 AndroidSurface? surface = androidSurface;
@@ -379,8 +467,14 @@ namespace RescuAR.MAUI.Evergine
         private void AndroidSurface_OnClosing(object? sender, EventArgs e)
         {
             renderingEnabled = false;
+#if RESCUAR_DIAGNOSTICS
+            using var boundary = AndroidArTrace.Begin("RescuAR.AR.NativeSurfaceClosing");
+#endif
             lock (graphicsDrawSync)
             {
+#if RESCUAR_DIAGNOSTICS
+                using var drawLock = AndroidArTrace.Begin("RescuAR.AR.NativeSurfaceClosingLockHeld");
+#endif
                 if (!handlerConnected ||
                     Interlocked.Exchange(ref surfaceRecreationPending, 1) != 0)
                     return;
@@ -420,6 +514,9 @@ namespace RescuAR.MAUI.Evergine
         {
             // The pinned Evergine backend raises this on the newly created
             // graphics worker before that worker starts its RenderLoop.
+#if RESCUAR_DIAGNOSTICS
+            using var boundary = AndroidArTrace.Begin("RescuAR.AR.NativeSurfaceRebind");
+#endif
             lock (graphicsDrawSync)
             {
                 if (!handlerConnected || androidSurface is not { } surface)
@@ -500,6 +597,9 @@ namespace RescuAR.MAUI.Evergine
 
             try
             {
+#if RESCUAR_DIAGNOSTICS
+                using var trace = AndroidArTrace.Begin("RescuAR.AR.ApplySurfaceResize");
+#endif
                 // Let the engine replace its swapchain AND publish the matching
                 // Display framebuffer once, before UpdateFrame prepares cameras.
                 // Native callbacks only update the next frame's snapshot.

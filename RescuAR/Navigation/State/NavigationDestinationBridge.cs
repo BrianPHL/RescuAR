@@ -64,7 +64,8 @@ public static class NavigationDestinationBridge
 
     public static void Set(
         string name,
-        GeoCoordinate coordinate)
+        GeoCoordinate coordinate,
+        string? facilityId = null)
     {
         double safeZoneRadiusMeters =
             SafeZoneFacilityCatalog.GetArrivalRadiusMeters(
@@ -73,26 +74,30 @@ public static class NavigationDestinationBridge
         Set(
             name,
             coordinate,
-            safeZoneRadiusMeters);
+            safeZoneRadiusMeters,
+            facilityId);
     }
 
     public static void Set(
         string name,
         GeoCoordinate coordinate,
-        double safeZoneRadiusMeters) =>
-        Publish(name, coordinate, safeZoneRadiusMeters, expectedEmptyVersion: null);
+        double safeZoneRadiusMeters,
+        string? facilityId = null) =>
+        Publish(name, coordinate, safeZoneRadiusMeters, expectedEmptyVersion: null, facilityId);
 
     public static bool TrySetIfUnselected(
         long expectedVersion,
         string name,
-        GeoCoordinate coordinate) =>
-        Publish(name, coordinate, SafeZoneFacilityCatalog.GetArrivalRadiusMeters(name), expectedVersion);
+        GeoCoordinate coordinate,
+        string? facilityId = null) =>
+        Publish(name, coordinate, SafeZoneFacilityCatalog.GetArrivalRadiusMeters(name), expectedVersion, facilityId);
 
     private static bool Publish(
         string name,
         GeoCoordinate coordinate,
         double safeZoneRadiusMeters,
-        long? expectedEmptyVersion)
+        long? expectedEmptyVersion,
+        string? facilityId)
     {
         if (!coordinate.IsValid)
         {
@@ -121,7 +126,7 @@ public static class NavigationDestinationBridge
                 return false;
 
             next = new DestinationSnapshot(true, name ?? string.Empty, coordinate,
-                effectiveSafeZoneRadiusMeters, ++version);
+                effectiveSafeZoneRadiusMeters, ++version) { FacilityId = facilityId };
             current =
                 next;
         }
@@ -162,6 +167,8 @@ public static class NavigationDestinationBridge
         double SafeZoneRadiusMeters,
         long Version = 0)
     {
+        public string? FacilityId { get; init; }
+
         public static DestinationSnapshot Unavailable =>
             new(
                 false,

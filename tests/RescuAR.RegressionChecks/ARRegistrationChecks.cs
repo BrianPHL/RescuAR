@@ -84,6 +84,23 @@ internal static class ARRegistrationChecks
         gate.Observe(owner, at.AddSeconds(4), fix, agreement);
         check(!gate.IsSupported(owner, at.AddSeconds(4)),
             $"{provider}: leaving the walking line clears prior qualification and requires two fresh fixes");
+        gate.Observe(owner, at.AddSeconds(5), fix, agreement);
+        gate.Miss(at.AddSeconds(6));
+        check(gate.IsSupported(owner, at.AddSeconds(7)) && !gate.IsSupported(owner, at.AddSeconds(7.3)),
+            $"{provider}: a single weak sidewalk fix has a brief grace without renewing the evidence time");
+        gate.Observe(owner, at.AddSeconds(8), fix, agreement);
+        check(!gate.IsSupported(owner, at.AddSeconds(8)),
+            $"{provider}: a strong fix after a prolonged hold starts confirmation again");
+        gate.Observe(owner, at.AddSeconds(9), fix, agreement);
+        gate.Observe(owner, at.AddSeconds(10), fix with { AccuracyMeters = 8 }, agreement);
+        gate.Observe(owner, at.AddSeconds(11), fix with { AccuracyMeters = 8 }, agreement);
+        check(!gate.IsSupported(owner, at.AddSeconds(11)),
+            $"{provider}: repeated weak sidewalk fixes cannot maintain ground placement");
+        gate.Observe(owner, at.AddSeconds(12), fix, agreement);
+        gate.Observe(owner, at.AddSeconds(13), fix, agreement);
+        gate.Miss(at.AddSeconds(18.8));
+        check(!gate.IsSupported(owner, at.AddSeconds(19.1)),
+            $"{provider}: a weak fix cannot extend the six-second sidewalk evidence ceiling");
         check(RouteWalkingAlignmentPolicy.LimitWindow(20, 10, 1) is > 7 and < 8 &&
             RouteWalkingAlignmentPolicy.LimitWindow(20, 15, 0) == 0 &&
             RouteWalkingAlignmentPolicy.LimitWindow(20, 2, 3) == 0,

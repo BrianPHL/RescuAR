@@ -182,24 +182,12 @@ public sealed partial class ArCoreService
             PowerManager? powerManager =
                 context.GetSystemService(Context.PowerService) as PowerManager;
 
-            if (powerManager is null ||
-                global::Android.OS.Build.VERSION.SdkInt <
-                    global::Android.OS.BuildVersionCodes.Q)
+            if (powerManager is null || !OperatingSystem.IsAndroidVersionAtLeast(29))
             {
                 return ARPowerThermalPolicy.AndroidThermalSeverity.Unknown;
             }
 
-            object? rawStatus =
-                powerManager.GetType()
-                    .GetProperty("CurrentThermalStatus")?
-                    .GetValue(powerManager);
-
-            if (rawStatus is null)
-            {
-                return ARPowerThermalPolicy.AndroidThermalSeverity.Unknown;
-            }
-
-            int status = Convert.ToInt32(rawStatus);
+            int status = (int)powerManager.CurrentThermalStatus;
 
             return Enum.IsDefined(
                     typeof(ARPowerThermalPolicy.AndroidThermalSeverity),

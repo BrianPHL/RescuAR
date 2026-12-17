@@ -1195,7 +1195,8 @@ public partial class EvacuationCenterInfoViewModel : ObservableObject
             bool opened = await CameraNavigationLauncher.OpenAsync(
                 center.Name,
                 center.Latitude,
-                center.Longitude);
+                center.Longitude,
+                center.Id);
 
             if (!opened && Shell.Current is not null)
             {
@@ -1252,7 +1253,8 @@ public partial class EvacuationCenterInfoViewModel : ObservableObject
             {
                 RescuAR.Navigation.State.NavigationDestinationBridge.Set(
                     target.Name,
-                    new RescuAR.Navigation.Models.GeoCoordinate(target.Latitude, target.Longitude));
+                    new RescuAR.Navigation.Models.GeoCoordinate(target.Latitude, target.Longitude),
+                    target.Id);
                 RescuAR.MAUI.Services.Navigation.CameraNavigationLauncher.Prefer2DMapGuidance = true;
             }
 

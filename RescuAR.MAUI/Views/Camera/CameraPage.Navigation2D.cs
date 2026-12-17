@@ -413,6 +413,9 @@ public partial class CameraPage
     {
         if (!pageIsVisible || cameraMapWindowStopped) return;
         if (Dispatcher.IsDispatchRequired) { Dispatcher.Dispatch(RefreshCameraMapNavigation); return; }
+#if ANDROID && RESCUAR_DIAGNOSTICS
+        using var trace = RescuAR.MAUI.Platforms.Android.AndroidArTrace.Begin("RescuAR.Navigation.RefreshMap");
+#endif
         var destination = NavigationDestinationBridge.Current;
         var route = GetCameraMapRoute();
         if (routeDirectionsSheet.IsVisible &&
@@ -479,8 +482,9 @@ public partial class CameraPage
             stats = $"{providerLabel} · {remaining:F0} m · ~{Math.Max(1, Math.Round(remaining / 80)):F0} min walk\n{GetRouteHazardCoverageDescription()}";
             if (GetCameraMapLocationMarker() is { } marker)
                 stats += $"\n{marker.Label}";
-            if (dynamicRerouteInProgress && routeHazardNotice is null)
-                stats += "\nRecalculating route…";
+            if (routeHazardNotice is null &&
+                (dynamicRerouteInProgress ? "Recalculating route…" : GetRerouteNotice(route, destination.Version)) is { } rerouteStatus)
+                stats += $"\n{rerouteStatus}";
         }
         SetLabelText(mapRouteStatsLabel, stats);
 
@@ -517,7 +521,7 @@ public partial class CameraPage
             return;
         }
 
-        if (TryShowAStarDestinationAccess(route)) return;
+        if (TryShowDestinationAccess(route)) return;
 
         var progress = _routeProgressTracker.Current;
         bool held = !HasCurrentGuidancePosition(progress, NavigationClock.UtcNow);
@@ -556,28 +560,55 @@ public partial class CameraPage
         ResetVoiceGuidanceTracker();
     }
 
-    private string _lastCameraMapLocationPinSignature = string.Empty;
+    private (double Latitude, double Longitude, double Accuracy, bool Current, Custom2DOrigin? Origin)
+        lastCameraMapLocationPin;
+    private static readonly (double X, double Y)[] accuracyCircleUnitOffsets = Enumerable.Range(0, 32)
+        .Select(index => index * (2 * Math.PI / 32))
+        .Select(angle => (Math.Cos(angle), Math.Sin(angle))).ToArray();
+    private static readonly (Mapsui.Styles.VectorStyle Area, Mapsui.Styles.SymbolStyle Pin) currentGpsStyles =
+        CreateGpsStyles(new Mapsui.Styles.Color(26, 115, 232));
+    private static readonly (Mapsui.Styles.VectorStyle Area, Mapsui.Styles.SymbolStyle Pin) agedGpsStyles =
+        CreateGpsStyles(new Mapsui.Styles.Color(110, 110, 110));
 
-    private void RefreshCameraMapLocationPin()
+    private static (Mapsui.Styles.VectorStyle Area, Mapsui.Styles.SymbolStyle Pin) CreateGpsStyles(
+        Mapsui.Styles.Color color) => (new Mapsui.Styles.VectorStyle
+        {
+            Fill = new Mapsui.Styles.Brush(new Mapsui.Styles.Color(color.R, color.G, color.B, 30)),
+            Outline = new Mapsui.Styles.Pen(color, 1)
+        }, new Mapsui.Styles.SymbolStyle
+        {
+            SymbolType = Mapsui.Styles.SymbolType.Ellipse,
+            SymbolScale = 1.0,
+            Fill = new Mapsui.Styles.Brush(color),
+            Outline = new Mapsui.Styles.Pen(Mapsui.Styles.Color.White, 2)
+        });
+
+    private void RefreshCameraMapLocationPin(bool refreshGraphics = true)
     {
+#if ANDROID && RESCUAR_DIAGNOSTICS
+        using var trace = RescuAR.MAUI.Platforms.Android.AndroidArTrace.Begin("RescuAR.Navigation.RefreshMapLocationPin");
+#endif
         if (CameraMapControl?.Map is not { } map) return;
         var marker = GetCameraMapLocationMarker();
         var customOrigin = _custom2DMapOrigin;
 
-        string signature = marker is { } m
-            ? $"{Math.Round(m.Reading.Coordinate.Latitude, 5)},{Math.Round(m.Reading.Coordinate.Longitude, 5)},{Math.Round(m.Reading.AccuracyMeters ?? 0, 0)},{m.IsCurrent}"
-            : "none";
-        if (customOrigin is { } co)
-            signature += $"|custom:{co.Name}:{Math.Round(co.Coordinate.Latitude, 5)},{Math.Round(co.Coordinate.Longitude, 5)}";
+        var signature = marker is { } m
+            ? (Math.Round(m.Reading.Coordinate.Latitude, 5), Math.Round(m.Reading.Coordinate.Longitude, 5),
+                Math.Round(m.Reading.AccuracyMeters ?? 0), m.IsCurrent, customOrigin)
+            : (0d, 0d, -1d, false, customOrigin);
 
         var layer = map.Layers.OfType<Mapsui.Layers.MemoryLayer>()
             .FirstOrDefault(item => item.Name == "Camera2DUserLocation");
-        bool layerNeedsOrderFix = layer is null || map.Layers.LastOrDefault() != layer;
-        if (!layerNeedsOrderFix && string.Equals(signature, _lastCameraMapLocationPinSignature, StringComparison.Ordinal))
+        bool pinChanged = layer is null || signature != lastCameraMapLocationPin;
+        if (!pinChanged && map.Layers.LastOrDefault() == layer) return;
+
+        if (layer is not null && !pinChanged)
         {
+            map.Layers.Remove(layer);
+            map.Layers.Add(layer);
+            if (refreshGraphics) map.RefreshGraphics();
             return;
         }
-        _lastCameraMapLocationPinSignature = signature;
 
         if (layer is null)
         {
@@ -589,28 +620,28 @@ public partial class CameraPage
         {
             var reading = activeMarker.Reading;
             var (x, y) = Mapsui.Projections.SphericalMercator.FromLonLat(reading.Coordinate.Longitude, reading.Coordinate.Latitude);
-            var color = activeMarker.IsCurrent ? new Mapsui.Styles.Color(26, 115, 232) : new Mapsui.Styles.Color(110, 110, 110);
+            var styles = activeMarker.IsCurrent ? currentGpsStyles : agedGpsStyles;
             // Web Mercator distances scale with latitude. Draw the reported
             // accuracy around the measured coordinate, never a road-snapped pin.
             double radius = reading.AccuracyMeters!.Value / Math.Cos(reading.Coordinate.Latitude * Math.PI / 180);
             if (radius > 0)
             {
-                var uncertainty = new Mapsui.Nts.GeometryFeature(new NetTopologySuite.Geometries.Point(x, y).Buffer(radius));
-                uncertainty.Styles.Add(new Mapsui.Styles.VectorStyle
+                // Use the regular 32-segment circle used by the point buffer.
+                // This avoids a topology operation every time the fix moves.
+                var ring = new NetTopologySuite.Geometries.Coordinate[accuracyCircleUnitOffsets.Length + 1];
+                for (int index = 0; index < accuracyCircleUnitOffsets.Length; index++)
                 {
-                    Fill = new Mapsui.Styles.Brush(new Mapsui.Styles.Color(color.R, color.G, color.B, 30)),
-                    Outline = new Mapsui.Styles.Pen(color, 1)
-                });
+                    var offset = accuracyCircleUnitOffsets[index];
+                    ring[index] = new(x + radius * offset.X, y + radius * offset.Y);
+                }
+                ring[^1] = new(ring[0]);
+                var uncertainty = new Mapsui.Nts.GeometryFeature(new NetTopologySuite.Geometries.Polygon(
+                    new NetTopologySuite.Geometries.LinearRing(ring)));
+                uncertainty.Styles.Add(styles.Area);
                 features.Add(uncertainty);
             }
             var feature = new Mapsui.Nts.GeometryFeature(new NetTopologySuite.Geometries.Point(x, y));
-            feature.Styles.Add(new Mapsui.Styles.SymbolStyle
-            {
-                SymbolType = Mapsui.Styles.SymbolType.Ellipse,
-                SymbolScale = 1.0,
-                Fill = new Mapsui.Styles.Brush(color),
-                Outline = new Mapsui.Styles.Pen(Mapsui.Styles.Color.White, 2)
-            });
+            feature.Styles.Add(styles.Pin);
             features.Add(feature);
         }
         if (customOrigin is { } activeCustomOrigin && CameraMapPresentationPolicy.CanProject(activeCustomOrigin.Coordinate))
@@ -638,6 +669,7 @@ public partial class CameraPage
             features.Add(startFeature);
         }
         layer.Features = features;
+        lastCameraMapLocationPin = signature;
         // A route redraw appends layers; keep the user's marker above them.
         if (map.Layers.LastOrDefault() != layer)
         {
@@ -645,7 +677,7 @@ public partial class CameraPage
             map.Layers.Add(layer);
         }
         layer.DataHasChanged();
-        map.RefreshGraphics();
+        if (refreshGraphics) map.RefreshGraphics();
     }
 
     private static RoadGraph? cached2DGraphRef;

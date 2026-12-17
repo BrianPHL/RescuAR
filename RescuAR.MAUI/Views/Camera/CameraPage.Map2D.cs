@@ -14,6 +14,7 @@ public partial class CameraPage
     private bool cameraDirectoryRefreshing;
     private OfflineBasemapController? cameraBasemap;
     private Mapsui.Map? observedCameraBasemap;
+    private Mapsui.Map? pendingCameraBasemapCheck;
     private IDispatcherTimer? cameraBasemapDeadline;
     private string cameraBasemapSourceStatus = string.Empty;
     private long cameraBasemapOpenedAt;
@@ -35,9 +36,9 @@ public partial class CameraPage
             cameraBasemapSourceStatus = message;
             RefreshCameraBasemapStatus();
         }));
-        observedCameraBasemap = map;
         cameraBasemapOpenedAt = Environment.TickCount64;
-        cameraBasemapHasContent = false;
+        Volatile.Write(ref cameraBasemapHasContent, false);
+        Volatile.Write(ref observedCameraBasemap, map);
         map.DataChanged += CameraBasemapDataChanged;
         map.Navigator.FetchRequested += CameraBasemapDataChanged;
         if (cameraBasemapDeadline is null)
@@ -54,37 +55,44 @@ public partial class CameraPage
 
     private void CameraBasemapDataChanged(object? sender, EventArgs args)
     {
-        var observed = observedCameraBasemap;
-        if (observed is not null && !cameraBasemapHasContent)
-            Dispatcher.Dispatch(() =>
+        var observed = Volatile.Read(ref observedCameraBasemap);
+        if (observed is null || Volatile.Read(ref cameraBasemapHasContent) ||
+            Interlocked.CompareExchange(ref pendingCameraBasemapCheck, observed, null) is not null) return;
+
+        if (!Dispatcher.Dispatch(() =>
             {
+                Interlocked.CompareExchange(ref pendingCameraBasemapCheck, null, observed);
                 if (ReferenceEquals(observed, observedCameraBasemap) && !cameraBasemapHasContent)
                     RefreshCameraBasemapStatus();
-            });
+            })) Interlocked.CompareExchange(ref pendingCameraBasemapCheck, null, observed);
     }
 
     private void OnCameraBasemapDeadline(object? sender, EventArgs args) => RefreshCameraBasemapStatus();
 
     private void RefreshCameraBasemapStatus()
     {
+#if ANDROID && RESCUAR_DIAGNOSTICS
+        using var trace = RescuAR.MAUI.Platforms.Android.AndroidArTrace.Begin("RescuAR.Navigation.CheckBasemapViewport");
+#endif
         if (observedCameraBasemap is not { } map || cameraMapStatusLabel is null) return;
         if (!cameraBasemapHasContent && cameraBasemap?.HasViewportFeatures(map) == true)
         {
-            cameraBasemapHasContent = true;
+            Volatile.Write(ref cameraBasemapHasContent, true);
             cameraBasemapDeadline?.Stop();
         }
         string status = Environment.TickCount64 - cameraBasemapOpenedAt < 8_000
             ? "Loading map details…"
             : "Map details unavailable.";
-        cameraMapStatusLabel.Text = cameraBasemapHasContent ? cameraBasemapSourceStatus : status;
-        mapRouteBasemapStatusLabel.Text = cameraBasemapHasContent ? string.Empty : status;
+        SetLabelText(cameraMapStatusLabel, cameraBasemapHasContent ? cameraBasemapSourceStatus : status);
+        SetLabelText(mapRouteBasemapStatusLabel, cameraBasemapHasContent ? string.Empty : status);
         mapRouteBasemapStatusLabel.IsVisible = !cameraBasemapHasContent;
     }
 
     private void DeactivateCameraBasemap()
     {
         if (observedCameraBasemap is not { } map) return;
-        observedCameraBasemap = null;
+        Volatile.Write(ref observedCameraBasemap, null);
+        Interlocked.CompareExchange(ref pendingCameraBasemapCheck, null, map);
         map.DataChanged -= CameraBasemapDataChanged;
         map.Navigator.FetchRequested -= CameraBasemapDataChanged;
         cameraBasemapSourceStatus = string.Empty;
@@ -257,6 +265,7 @@ public partial class CameraPage
     private void CameraMapWindowStopped(object? sender, EventArgs args)
     {
         cameraMapWindowStopped = true;
+        ClearRelativeChevronCue(requireFreshFix: true);
         Interlocked.Increment(ref arrivalSessionGeneration);
         RefreshForegroundLocationOwnership();
         StopCameraMapDisplay();

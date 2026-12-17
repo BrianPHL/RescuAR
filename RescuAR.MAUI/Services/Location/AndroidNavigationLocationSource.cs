@@ -26,6 +26,7 @@ internal sealed class AndroidNavigationLocationSource : Java.Lang.Object, ILocat
     private int foregroundOwners, activeRequests;
     private long gpsSamples, networkSamples, fusedSamples, rejectedSamples;
     private LocationReading? gps, network, fused;
+    private TaskCompletionSource? navigationCandidatesChanged;
 
     public AndroidNavigationLocationSource() => Platform.ActivityStateChanged += OnActivityStateChanged;
 
@@ -121,11 +122,13 @@ internal sealed class AndroidNavigationLocationSource : Java.Lang.Object, ILocat
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var now = NavigationClock.UtcNow;
+                Task changed;
                 lock (sync)
                 {
                     if (suspended) return null;
                     Start();
                     best = AStarLocationAcquisitionPolicy.Select(gps, network, best, now, newerThan, fused);
+                    changed = (navigationCandidatesChanged ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
                 }
                 var elapsed = TimeSpan.FromMilliseconds(Environment.TickCount64 - started);
                 if (AStarLocationAcquisitionPolicy.CanComplete(best, now, newerThan, elapsed) ||
@@ -138,7 +141,13 @@ internal sealed class AndroidNavigationLocationSource : Java.Lang.Object, ILocat
                         "acquisitionTimePreserved=True; coordinatesFiltered=False.");
                     return best;
                 }
-                await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+                // Wake for an actual native callback, or for the unchanged
+                // collection and request deadlines. Accuracy ranking stays here.
+                var deadline = AStarLocationAcquisitionPolicy.IsEligible(best, now, newerThan) &&
+                    elapsed < AStarLocationAcquisitionPolicy.CollectionWindow
+                    ? AStarLocationAcquisitionPolicy.CollectionWindow : AStarLocationAcquisitionPolicy.MaximumWait;
+                try { await changed.WaitAsync(deadline - elapsed, cancellationToken).ConfigureAwait(false); }
+                catch (TimeoutException) { }
             }
         }
         finally
@@ -202,6 +211,7 @@ internal sealed class AndroidNavigationLocationSource : Java.Lang.Object, ILocat
         manager?.RemoveUpdates(this);
         listening = false;
         gps = network = fused = null;
+        SignalNavigationCandidateChange();
         NavigationReplayCapture.Record("location.source", new { action = "stopped", lifecycleSuspend = force,
             foregroundOwners, activeRequests, candidatesCleared = true });
         AndroidLog.Info("RescuAR-GPS", $"NAV_LOCATION_SOURCE stopped; lifecycleSuspend={force}; owners={foregroundOwners}; requests={activeRequests}.");
@@ -272,7 +282,16 @@ internal sealed class AndroidNavigationLocationSource : Java.Lang.Object, ILocat
             { fused = reading; accepted = true; }
             RecordRawLocation(location, receivedAt, acquiredAt, accepted,
                 accepted ? "CANDIDATE_STORED" : "DUPLICATE_OR_UNSUPPORTED_PROVIDER");
+            if (accepted) SignalNavigationCandidateChange();
         }
+    }
+
+    // Called under sync. Run continuations off Android's provider callback.
+    private void SignalNavigationCandidateChange()
+    {
+        var changed = navigationCandidatesChanged;
+        navigationCandidatesChanged = null;
+        changed?.TrySetResult();
     }
 
     [System.Diagnostics.Conditional("RESCUAR_DIAGNOSTICS")]
@@ -302,12 +321,17 @@ internal sealed class AndroidNavigationLocationSource : Java.Lang.Object, ILocat
             if (provider == LocationManager.GpsProvider) gps = null;
             if (provider == LocationManager.NetworkProvider) network = null;
             if (provider == "fused") fused = null;
+            SignalNavigationCandidateChange();
         }
     }
     public void OnProviderEnabled(string provider)
     {
         NavigationReplayCapture.Record("location.provider", new { provider, enabled = true });
-        lock (sync) providersDirty = true;
+        lock (sync)
+        {
+            providersDirty = true;
+            SignalNavigationCandidateChange();
+        }
     }
     public void OnStatusChanged(string? provider, Availability status, Bundle? extras) { }
 }

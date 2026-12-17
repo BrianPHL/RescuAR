@@ -125,6 +125,76 @@ internal static class ArrivalGuidanceChecks
 
         CheckAutomaticAnnouncement(check, at);
         CheckArrivalCueRetention(check, at);
+        CheckVerifiedEntranceArrival(check, at);
+    }
+
+    private static void CheckVerifiedEntranceArrival(Action<bool, string> check, DateTimeOffset at)
+    {
+        const string sharedDataset = "test-dataset";
+        GeoCoordinate Point(double east, double north = 0) => new(C(north).Longitude, C(east).Longitude);
+        var entrance = new VerifiedArrivalEntrance("test-facility", sharedDataset, Point(100), Point(80), 5);
+        RouteResult Route(string provider, double end = 100, double north = 0, string dataset = sharedDataset) =>
+            new([new RoutePoint(Point(60, north), 0), new RoutePoint(Point(end, north), end - 60)],
+                end - 60, provider, new RouteProvenance(provider, dataset));
+        var aStar = Route("ASTAR");
+        var mld = Route("MLD");
+        check(entrance.IsValid && entrance.MatchesRoute(aStar) && entrance.MatchesRoute(mld) &&
+            !entrance.MatchesRoute(Route("MLD", end: 78)) &&
+            !entrance.MatchesRoute(Route("ASTAR", north: 6)) &&
+            !entrance.MatchesRoute(Route("MLD", dataset: "another-bundle")) &&
+            !entrance.MatchesRoute(new RouteResult([new RoutePoint(Point(130), 0), new RoutePoint(Point(100), 30)],
+                30, "MLD", new RouteProvenance("MLD", sharedDataset))),
+            "automatic arrival: both engines must reach the vetted approach from the right direction on the same dataset");
+
+        var policy = new AutomaticArrivalPolicy();
+        AutomaticArrivalPolicy.Status Observe(RouteResult route, double behindEntrance, int seconds,
+            double? remaining = null, double accuracy = 2, double lateral = 0, bool blocked = false,
+            string provider = "gps", long trip = 1, int? evaluatedAt = null, bool hasEntrance = true,
+            bool matched = true) =>
+            policy.Observe(trip, route, hasEntrance ? entrance : null,
+                new(Point(100 - behindEntrance, lateral), accuracy, provider, at.AddSeconds(seconds)),
+                at.AddSeconds(evaluatedAt ?? seconds), remaining ?? behindEntrance, matched, blocked);
+
+        foreach (var route in new[] { aStar, mld })
+        {
+            policy.Reset();
+            check(Observe(route, 13, 0) == AutomaticArrivalPolicy.Status.AwaitingApproach &&
+                Observe(route, 5, 3) == AutomaticArrivalPolicy.Status.Confirming &&
+                Observe(route, 5, 3, evaluatedAt: 5) != AutomaticArrivalPolicy.Status.Ready &&
+                Observe(route, 3, 5) == AutomaticArrivalPolicy.Status.Confirming &&
+                Observe(route, 2, 6) == AutomaticArrivalPolicy.Status.Ready,
+                $"automatic arrival ({route.Algorithm}): an independent measured approach and three close fixes over three seconds qualify");
+        }
+
+        policy.Reset();
+        check(Observe(aStar, 13, 0, hasEntrance: false) == AutomaticArrivalPolicy.Status.NoVerifiedEntrance &&
+            Observe(Route("MLD", end: 78), 2, 1, remaining: 0) == AutomaticArrivalPolicy.Status.NoVerifiedEntrance,
+            "automatic arrival: a facility pin or zero remaining on a disconnected route cannot complete guidance");
+        policy.Reset();
+        Observe(aStar, 13, 0);
+        check(Observe(aStar, 5, 3, remaining: 10) == AutomaticArrivalPolicy.Status.AwaitingApproach &&
+            Observe(aStar, 3, 4, lateral: 4) == AutomaticArrivalPolicy.Status.AwaitingApproach &&
+            Observe(aStar, 2, 6) == AutomaticArrivalPolicy.Status.AwaitingApproach,
+            "automatic arrival: remaining route and the measured uncertainty within the reviewed corridor gate proximity");
+        policy.Reset();
+        Observe(aStar, 13, 0);
+        Observe(aStar, 5, 3);
+        check(Observe(aStar, 3, 5, blocked: true) == AutomaticArrivalPolicy.Status.AwaitingApproach &&
+            Observe(aStar, 2, 6) == AutomaticArrivalPolicy.Status.AwaitingApproach,
+            "automatic arrival: a hazard, road barrier or geographic hold revokes qualifying approach evidence");
+        policy.Reset();
+        Observe(aStar, 13, 0);
+        Observe(aStar, 5, 3);
+        check(Observe(aStar, 3, 5, provider: "network") == AutomaticArrivalPolicy.Status.AwaitingApproach &&
+            Observe(aStar, 2, 6, evaluatedAt: 12) == AutomaticArrivalPolicy.Status.AwaitingApproach &&
+            Observe(aStar, 2, 13, matched: false) == AutomaticArrivalPolicy.Status.AwaitingApproach,
+            "automatic arrival: network, stale and unqualified route observations cannot supply arrival evidence");
+        policy.Reset();
+        Observe(aStar, 13, 0);
+        Observe(aStar, 5, 3);
+        check(Observe(mld, 3, 5) == AutomaticArrivalPolicy.Status.AwaitingApproach &&
+            Observe(mld, 2, 6, trip: 2) == AutomaticArrivalPolicy.Status.AwaitingApproach,
+            "automatic arrival: engine replacement and trip changes discard the old approach and dwell");
     }
 
     private static void CheckAutomaticAnnouncement(Action<bool, string> check, DateTimeOffset at)

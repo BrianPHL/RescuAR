@@ -2,8 +2,11 @@ using RescuAR.Navigation.Timing;
 using RescuAR.Diagnostics;
 using RescuAR.AR;
 using RescuAR.MAUI.Services.Location;
+using RescuAR.Navigation.Data;
 using RescuAR.Navigation.Guidance;
 using RescuAR.Navigation.Hazards;
+using RescuAR.Navigation.Models;
+using RescuAR.Navigation.Progress;
 using RescuAR.Navigation.State;
 #if ANDROID
 using RescuAR.MAUI.Platforms.Android.Services;
@@ -15,13 +18,20 @@ public partial class CameraPage
 {
     private long arrivalSessionGeneration;
     private bool userArrivalPromptOpen;
-    private bool arrivalWasUserReported;
+    private ArrivalCompletion arrivalCompletion;
     private long observedDestinationVersion = -1;
     private long activeDestinationVersion;
     private string arrivalNoticeCategory = "HIDDEN";
     private readonly ArrivalGuidancePolicy arrivalGuidance = new();
+    private readonly AutomaticArrivalPolicy automaticArrival = new();
+    private static readonly Lazy<Task<VerifiedArrivalEntranceCatalog>> verifiedEntranceCatalog =
+        new(() => Task.Run(LoadVerifiedEntranceCatalogAsync));
+    private AutomaticArrivalCandidate? automaticArrivalCandidate;
+    private AutomaticArrivalPolicy.Status automaticArrivalStatus;
+    private ArrivalAccessReading? lastArrivalAccessReading;
     private volatile ArrivalCard arrivalCardAtLastObservation;
     private CancellationTokenSource? arrivalSpeechCancellation;
+    private CancellationTokenSource? automaticArrivalSpeechCancellation;
     private long? failedArrivalSpeechTrip;
     private const string ArrivalCueTitle = "You appear to be at your destination";
     private const string EntranceReminderTitle = "Check the destination entrance";
@@ -29,10 +39,36 @@ public partial class CameraPage
     private ArrivalCard visibleArrivalCard;
 
     private enum ArrivalCard { None, CloseCue, EntranceReminder }
+    private enum ArrivalCompletion { None, UserReported, VerifiedEntrance }
 
-    private string ArrivalStatusSource => safeZoneConfirmed ? "USER_REPORTED" :
+    private sealed record AutomaticArrivalCandidate(long Session, RouteResult Route, VerifiedArrivalEntrance Entrance,
+        LocationReading Reading, SafeZoneConfirmationService.SafeZoneDecision Decision);
+    private readonly record struct ArrivalAccessReading(long Trip, ArrivalGuidancePolicy.Observation Reading, bool Blocked);
+
+    private string ArrivalStatusSource => safeZoneConfirmed ? CompletionSource(arrivalCompletion) :
         lastSafeZoneDecision.IsConfirmed && !lastSafeZoneDecision.IsObservationHeld
             ? "GPS_VICINITY_GUIDANCE_ACTIVE" : "UNCONFIRMED";
+
+    private static string CompletionSource(ArrivalCompletion completion) => completion switch
+    {
+        ArrivalCompletion.UserReported => "USER_REPORTED",
+        ArrivalCompletion.VerifiedEntrance => "VERIFIED_ENTRANCE",
+        _ => "UNCONFIRMED"
+    };
+
+    private static async Task<VerifiedArrivalEntranceCatalog> LoadVerifiedEntranceCatalogAsync()
+    {
+        try
+        {
+            using var stream = await FileSystem.OpenAppPackageFileAsync("verified-arrival-entrances.json").ConfigureAwait(false);
+            return VerifiedArrivalEntranceCatalog.Read(stream);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            AndroidLog.Warn(SafeZoneLogTag, "Verified entrance catalog unavailable. Manual arrival remains available.");
+            return VerifiedArrivalEntranceCatalog.Empty;
+        }
+    }
 
     private SafeZoneConfirmationService.SafeZoneDecision EvaluateArrivalReading(LocationReading reading,
         RescuAR.Navigation.Models.GeoCoordinate destination, double radius, double remaining,
@@ -44,14 +80,114 @@ public partial class CameraPage
             if (!selectedDestination.IsAvailable || selectedDestination.Version != trip)
                 return SafeZoneConfirmationService.SafeZoneDecision.Unavailable;
             var evaluatedAt = NavigationClock.UtcNow;
-            var decision = arrivalGuidance.Evaluate(_safeZoneConfirmationService,
-                new(reading.Coordinate, reading.AccuracyMeters, reading.Provider, reading.ObservationTime),
+            var observation = new ArrivalGuidancePolicy.Observation(reading.Coordinate, reading.AccuracyMeters,
+                reading.Provider, reading.ObservationTime);
+            var decision = arrivalGuidance.Evaluate(_safeZoneConfirmationService, observation,
                 destination, radius, remaining, evaluatedAt, trip, majorRoadBarrier, geographicHeld);
+            if (destination == selectedDestination.Coordinate &&
+                arrivalGuidance.GetConfirmationObservation(trip, destination) == observation)
+                lastArrivalAccessReading = new(trip, observation, majorRoadBarrier);
             arrivalCardAtLastObservation = ReadArrivalCardEvidence(selectedDestination, evaluatedAt);
             LogReplayArrivalObservation(reading, destination, radius, remaining, majorRoadBarrier,
                 trip, geographicHeld, decision, evaluatedAt);
             return decision;
         }
+    }
+
+    // Called by the GPS progress worker while it owns routeProgressFusionSync.
+    private void EvaluateAutomaticArrival(RouteResult route, LocationReading reading, RoadGraph? arrivalGraph,
+        long trip, RouteProgressTracker.RouteProgressUpdate match, double committedRemainingMeters,
+        bool geographicHeld, bool rerouteRequested)
+    {
+        automaticArrivalCandidate = null;
+        var destination = NavigationDestinationBridge.Current;
+        if (destination.Version != trip || string.IsNullOrWhiteSpace(destination.FacilityId)) return;
+        var catalog = verifiedEntranceCatalog.Value;
+        if (!catalog.IsCompletedSuccessfully) return;
+        var entrance = catalog.Result.Find(destination.FacilityId, route.Provenance.DatasetId);
+        var observation = new ArrivalGuidancePolicy.Observation(reading.Coordinate, reading.AccuracyMeters,
+            reading.Provider, reading.ObservationTime);
+        var now = NavigationClock.UtcNow;
+        bool geographicallyQualified = !geographicHeld && arrivalGuidance.LastEvidence.IsAccepted &&
+            arrivalGuidance.GetConfirmationObservation(trip, destination.Coordinate) == observation;
+        bool usableMatch = match.IsAccepted && !match.IsOffRoute && match.MatchConfidence >= RouteMatchConfidence.Medium &&
+            !_gpsPdrFusionPolicy.IsRouteIdentitySuspended;
+        bool hold = entrance is null || arrivalGraph is null || route.Provenance.DatasetId != NavigationDataBootstrap.DatasetId ||
+            !geographicallyQualified || rerouteRequested || !usableMatch ||
+            reading.Coordinate.DistanceTo(entrance.Entrance) > entrance.ApproachLengthMeters + 6 ||
+            !CanUseArrivalCue(destination) || !IsVerifiedEntranceAccessClear(arrivalGraph, reading, entrance);
+
+        var status = automaticArrival.Observe(trip, route, entrance, observation, now,
+            committedRemainingMeters, usableMatch, hold);
+        if (automaticArrivalStatus != status)
+        {
+            automaticArrivalStatus = status;
+            LogAutomaticArrivalState("state", trip, status, committedRemainingMeters, reading.AccuracyMeters);
+        }
+        if (status != AutomaticArrivalPolicy.Status.Ready || entrance is null) return;
+        automaticArrivalCandidate = new AutomaticArrivalCandidate(Interlocked.Read(ref arrivalSessionGeneration),
+            route, entrance, reading, new SafeZoneConfirmationService.SafeZoneDecision(
+                IsAvailable: true, IsCandidate: false, IsConfirmed: true,
+                ConfirmationCount: 0, RequiredConfirmationCount: 0,
+                DistanceToDestinationMeters: reading.Coordinate.DistanceTo(entrance.Entrance),
+                ArrivalRadiusMeters: AutomaticArrivalPolicy.EntranceRadiusMeters,
+                RemainingRouteMeters: committedRemainingMeters,
+                MaximumRemainingRouteMeters: AutomaticArrivalPolicy.MaximumRemainingRouteMeters,
+                AccuracyMeters: reading.AccuracyMeters, ObservedAt: reading.ObservationTime,
+                Reason: "Measured approach and dwell at a verified pedestrian entrance.", DestinationVersion: trip));
+    }
+
+    // The arrival handler calls this on the UI thread. No location or routing request is started here.
+    private bool TryTakeAutomaticArrival(NavigationDestinationBridge.DestinationSnapshot destination,
+        DateTimeOffset observedAt, out SafeZoneConfirmationService.SafeZoneDecision decision)
+    {
+        lock (routeProgressFusionSync)
+        {
+            decision = default;
+            if (automaticArrivalCandidate is not { } candidate || candidate.Decision.DestinationVersion != destination.Version ||
+                candidate.Reading.ObservationTime != observedAt) return false;
+            automaticArrivalCandidate = null;
+            var now = NavigationClock.UtcNow;
+            var age = now - candidate.Reading.ObservationTime;
+            if (candidate.Session != Interlocked.Read(ref arrivalSessionGeneration) ||
+                !ReferenceEquals(candidate.Route, activeRoute) || latestRouteStartupReading != candidate.Reading ||
+                !CanUseArrivalCue(destination) || age < TimeSpan.Zero || age > UserArrivalConfirmationPolicy.MaximumFixAge ||
+                arrivalRoadGraph is not { } graph || !IsVerifiedEntranceAccessClear(graph, candidate.Reading, candidate.Entrance))
+            {
+                automaticArrival.Reset();
+                LogAutomaticArrivalState("cancelled", destination.Version, automaticArrivalStatus,
+                    candidate.Decision.RemainingRouteMeters, candidate.Reading.AccuracyMeters);
+                automaticArrivalStatus = AutomaticArrivalPolicy.Status.AwaitingApproach;
+                return false;
+            }
+            decision = candidate.Decision;
+            return true;
+        }
+    }
+
+    private bool IsVerifiedEntranceAccessClear(RoadGraph graph, LocationReading reading, VerifiedArrivalEntrance entrance)
+    {
+        if (graph.AccessCrossesMajorRoad(reading.Coordinate, entrance.Entrance) ||
+            graph.AccessCrossesMajorRoad(entrance.ApproachStart, entrance.Entrance)) return false;
+        foreach (var hazard in _hazardReroutingService.GetRouteHazards())
+        {
+            if (RouteHazardGeometry.DistancePointToSegmentMeters(hazard.Coordinate, reading.Coordinate,
+                    entrance.Entrance).DistanceMeters <= hazard.RadiusMeters + reading.AccuracyMeters.GetValueOrDefault() ||
+                RouteHazardGeometry.DistancePointToSegmentMeters(hazard.Coordinate, entrance.ApproachStart,
+                    entrance.Entrance).DistanceMeters <= hazard.RadiusMeters + entrance.ClearHalfWidthMeters) return false;
+        }
+        return true;
+    }
+
+    private static void LogAutomaticArrivalState(string phase, long trip,
+        AutomaticArrivalPolicy.Status status, double remainingMeters, double? accuracyMeters)
+    {
+        AndroidLog.Info(SafeZoneLogTag, $"NAV_ARRIVAL_AUTO phase={phase}; trip={trip}; status={status}; " +
+            $"remaining={remainingMeters:F1}m; accuracy={accuracyMeters:F1}m.");
+#if RESCUAR_DIAGNOSTICS
+        NavigationReplayCapture.Record($"arrival.auto.{phase}", new { trip, status = status.ToString(), remainingMeters,
+            accuracyMeters, evaluatedAtUtc = NavigationClock.UtcNow });
+#endif
     }
 
     private ArrivalGuidancePolicy.Observation? GetQualifiedArrivalReading(
@@ -66,8 +202,13 @@ public partial class CameraPage
         lock (routeProgressFusionSync)
         {
             arrivalGuidance.Reset();
+            automaticArrival.Reset();
+            automaticArrivalCandidate = null;
+            automaticArrivalStatus = AutomaticArrivalPolicy.Status.NoVerifiedEntrance;
+            lastArrivalAccessReading = null;
             arrivalCardAtLastObservation = ArrivalCard.None;
         }
+        automaticArrivalSpeechCancellation?.Cancel();
     }
 
     private bool HasArrivalNoticePriority()
@@ -221,6 +362,38 @@ public partial class CameraPage
 
     private void CancelArrivalAnnouncement() => arrivalSpeechCancellation?.Cancel();
 
+    private async Task AnnounceAutomaticArrivalAsync(string destinationName, long trip, long session)
+    {
+        if (_isVoiceMuted) return;
+        using var cancellation = new CancellationTokenSource();
+        automaticArrivalSpeechCancellation = cancellation;
+        try
+        {
+            string text = $"Arrived at {destinationName}";
+#if ANDROID
+            await AndroidCameraSpeech.SpeakAsync(text, Guid.NewGuid().ToString("N"), cancellation.Token,
+                stillEligible: () => MainThread.InvokeOnMainThreadAsync(() =>
+                    !cancellation.IsCancellationRequested && !_isVoiceMuted && pageIsVisible &&
+                    arrivalCompletion == ArrivalCompletion.VerifiedEntrance &&
+                    NavigationDestinationBridge.Current.Version == trip &&
+                    Interlocked.Read(ref arrivalSessionGeneration) == session));
+#else
+            await TextToSpeech.Default.SpeakAsync(text, cancelToken: cancellation.Token);
+#endif
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception exception)
+        {
+            AndroidLog.Warn(SafeZoneLogTag, "Arrival announcement could not be completed: " +
+                DiagnosticPrivacyPolicy.FormatException(exception));
+        }
+        finally
+        {
+            if (ReferenceEquals(automaticArrivalSpeechCancellation, cancellation))
+                automaticArrivalSpeechCancellation = null;
+        }
+    }
+
     private bool TryGetUserArrivalReading(NavigationDestinationBridge.DestinationSnapshot destination,
         out ArrivalGuidancePolicy.Observation reading)
     {
@@ -228,14 +401,17 @@ public partial class CameraPage
         if (!pageIsVisible || cameraMapWindowStopped || safeZoneConfirmed || emergencyAdvisoryVisible ||
             currentCameraModuleView == CameraModuleViewMode.FloodDepth ||
             !destination.IsAvailable || activeDestinationVersion != destination.Version ||
-            activeDestinationCoordinate != destination.Coordinate ||
-            GetQualifiedArrivalReading(destination) is not { } observation) return false;
+            activeDestinationCoordinate != destination.Coordinate) return false;
 
-        reading = observation;
+        lock (routeProgressFusionSync)
+        {
+            if (lastArrivalAccessReading is not { } access || access.Trip != destination.Version || access.Blocked ||
+                arrivalGuidance.GetConfirmationObservation(destination.Version, destination.Coordinate) != access.Reading)
+                return false;
+            reading = access.Reading;
+        }
         return UserArrivalConfirmationPolicy.CanOffer(reading.Coordinate, destination.Coordinate,
-            reading.AccuracyMeters, reading.ObservedAt, NavigationClock.UtcNow,
-            majorRoadBarrier: arrivalRoadGraph is null || arrivalRoadGraph.AccessCrossesMajorRoad(
-                reading.Coordinate, destination.Coordinate));
+            reading.AccuracyMeters, reading.ObservedAt, NavigationClock.UtcNow);
     }
 
     private async void OnConfirmUserArrivalClicked(object? sender, EventArgs e)
@@ -252,6 +428,7 @@ public partial class CameraPage
             userArrivalPromptOpen = true;
         }
         confirmUserArrivalButton.IsEnabled = false;
+        mapConfirmUserArrivalButton.IsEnabled = false;
         CancelArrivalAnnouncement();
         try
         {
@@ -292,6 +469,7 @@ public partial class CameraPage
         {
             userArrivalPromptOpen = false;
             confirmUserArrivalButton.IsEnabled = true;
+            mapConfirmUserArrivalButton.IsEnabled = true;
             RefreshCameraModuleDynamicUi();
         }
     }

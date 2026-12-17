@@ -5,13 +5,13 @@ using RescuAR.Navigation.Progress;
 namespace RescuAR.Navigation.Guidance;
 
 /// <summary>Describes an unmapped final approach without treating the route end as arrival.</summary>
-public static class AStarDestinationAccessPolicy
+public static class DestinationAccessPolicy
 {
     private const double MaximumRemainingRouteMeters = 6;
 
     public static double? GetUnmappedGapMeters(RouteResult route, GeoCoordinate destination)
     {
-        if (!AStarRouteDisplayPolicy.AppliesTo(route) || !destination.IsValid ||
+        if ((!AStarRouteDisplayPolicy.AppliesTo(route) && route.Provenance.Provider != "MLD") || !destination.IsValid ||
             route.Points.Count < 2 || !route.Points[^1].Coordinate.IsValid) return null;
 
         double gap = route.Points[^1].Coordinate.DistanceTo(destination);

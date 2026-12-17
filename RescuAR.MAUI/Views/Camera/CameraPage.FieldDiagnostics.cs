@@ -38,6 +38,7 @@ public partial class CameraPage
         }
         Observe(safeZoneConfirmationOverlay, "IsVisible");
         Observe(confirmUserArrivalButton, "IsVisible");
+        Observe(mapConfirmUserArrivalButton, "IsVisible");
         Observe(turnGuidancePanel, "IsVisible");
         Observe(routeLocatorPanel, "IsVisible");
         Observe(routeLocatorLabel, "Text");
@@ -54,7 +55,7 @@ public partial class CameraPage
         string key = $"trip={activeDestinationVersion}; pageActive={pageIsVisible}; mode={currentCameraModuleView}; " +
             $"arrivalOverlay={safeZoneConfirmationOverlay.IsVisible}; " +
             $"arrivalSource={ArrivalStatusSource}; " +
-            $"arrivalSamples={lastSafeZoneDecision.ConfirmationCount}; userArrivalButton={confirmUserArrivalButton.IsVisible}; " +
+            $"arrivalSamples={lastSafeZoneDecision.ConfirmationCount}; userArrivalButton={confirmUserArrivalButton.IsVisible || mapConfirmUserArrivalButton.IsVisible}; " +
             $"turnCard={turnGuidancePanel.IsVisible}; statusBanner={cameraModeStatusBanner.IsVisible}; " +
             $"nearPanel={routeLocatorPanel.IsVisible}; nearCategory={arrivalNoticeCategory}; " +
             $"nearSample={noticeReading?.ObservationTime.ToUnixTimeMilliseconds()}; " +

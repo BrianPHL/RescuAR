@@ -29,23 +29,27 @@ public sealed class OffRouteReroutePolicy
 
     private static readonly TimeSpan ConfirmationWindow = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan MinimumObservationSpacing = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan MinimumClearDepartureDuration = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan MaximumClearDepartureGap = TimeSpan.FromSeconds(5);
+    private const double MaximumClearDepartureAccuracyMeters = 12;
 
     private int consecutiveOffRouteSamples;
 
     private DateTimeOffset? nextRerouteAllowedUtc;
     private DateTimeOffset? lastObservationUtc;
     private DateTimeOffset? lastCountedObservationUtc;
+    private DateTimeOffset? firstClearDepartureUtc;
+    private DateTimeOffset? lastClearDepartureUtc;
+    private int clearDepartureSamples;
     private int failedAttempts;
 
     public void Reset()
     {
-        consecutiveOffRouteSamples =
-            0;
+        ResetConfirmation();
 
         nextRerouteAllowedUtc =
             null;
         lastObservationUtc = null;
-        lastCountedObservationUtc = null;
         failedAttempts = 0;
     }
 
@@ -54,6 +58,13 @@ public sealed class OffRouteReroutePolicy
         consecutiveOffRouteSamples =
             0;
         lastCountedObservationUtc = null;
+        ClearDepartureEvidence();
+    }
+
+    private void ClearDepartureEvidence()
+    {
+        clearDepartureSamples = 0;
+        firstClearDepartureUtc = lastClearDepartureUtc = null;
     }
 
     public void MarkRerouteCompleted(
@@ -79,7 +90,14 @@ public sealed class OffRouteReroutePolicy
     public OffRouteDecision Evaluate(
         RouteProgressTracker.RouteProgressUpdate update,
         DateTimeOffset timestampUtc,
-        bool destinationProximityUncertain = false)
+        bool destinationProximityUncertain = false) =>
+        EvaluateReliableFix(update, timestampUtc, scheduledAssessment: true,
+            allowEarlyAssessment: false, destinationProximityUncertain)!.Value;
+
+    /// <summary>Reuses the existing match from each independently qualified geographic fix.</summary>
+    public OffRouteDecision? EvaluateReliableFix(RouteProgressTracker.RouteProgressUpdate update,
+        DateTimeOffset timestampUtc, bool scheduledAssessment, bool allowEarlyAssessment,
+        bool destinationProximityUncertain)
     {
         if (destinationProximityUncertain)
         {
@@ -88,6 +106,17 @@ public sealed class OffRouteReroutePolicy
                 update.CrossTrackErrorMeters, update.AccuracyMeters, update.MatchConfidence,
                 "near destination; holding reroute while GPS position settles");
         }
+        bool clearsRouteCorridor = update.IsOffRoute && double.IsFinite(update.NearestRouteDistanceMeters) &&
+            double.IsFinite(update.CorridorRadiusMeters) && update.CorridorRadiusMeters > 0 &&
+            update.AccuracyMeters is >= 0 and <= MaximumClearDepartureAccuracyMeters &&
+            update.NearestRouteDistanceMeters > update.CorridorRadiusMeters + Math.Max(12, 2 * update.AccuracyMeters.Value);
+        bool clearDeparture = allowEarlyAssessment && clearsRouteCorridor;
+        bool acceptedOnRoute = update.IsAccepted && !update.IsOffRoute &&
+            update.MatchConfidence >= RouteMatchConfidence.Medium;
+        if (!clearDeparture && (!lastObservationUtc.HasValue || timestampUtc > lastObservationUtc.Value))
+            ClearDepartureEvidence();
+        if (!scheduledAssessment && !clearDeparture && !acceptedOnRoute) return null;
+
         return EvaluateCore(
             update.IsOffRoute && (!double.IsFinite(update.NearestRouteDistanceMeters) ||
                 update.NearestRouteDistanceMeters > update.CorridorRadiusMeters),
@@ -97,7 +126,8 @@ public sealed class OffRouteReroutePolicy
             timestampUtc,
             clearlyOutsideWholeRoute: double.IsFinite(update.NearestRouteDistanceMeters) &&
                 update.AccuracyMeters is double accuracy && double.IsFinite(accuracy) &&
-                update.NearestRouteDistanceMeters > update.CorridorRadiusMeters + accuracy + 5.0);
+                update.NearestRouteDistanceMeters > update.CorridorRadiusMeters + accuracy + 5.0,
+            countScheduledObservation: scheduledAssessment, clearDeparture: clearDeparture);
     }
 
 #if RESCUAR_DIAGNOSTICS
@@ -146,7 +176,9 @@ public sealed class OffRouteReroutePolicy
         double? accuracyMeters,
         RouteMatchConfidence matchConfidence,
         DateTimeOffset timestampUtc,
-        bool clearlyOutsideWholeRoute = false)
+        bool clearlyOutsideWholeRoute = false,
+        bool countScheduledObservation = true,
+        bool clearDeparture = false)
     {
         bool accuracyUsable =
             accuracyMeters.HasValue &&
@@ -165,9 +197,11 @@ public sealed class OffRouteReroutePolicy
                 RequiredConsecutiveOffRouteSamples, crossTrackErrorMeters,
                 accuracyMeters, matchConfidence, "duplicate or older GPS observation ignored");
         lastObservationUtc = timestampUtc;
-        if (lastCountedObservationUtc.HasValue &&
-            timestampUtc - lastCountedObservationUtc.Value > ConfirmationWindow)
-            ResetConfirmation();
+        if (lastCountedObservationUtc.HasValue && timestampUtc - lastCountedObservationUtc.Value > ConfirmationWindow)
+        {
+            consecutiveOffRouteSamples = 0;
+            lastCountedObservationUtc = null;
+        }
 
         if (!isOffRoute ||
             !accuracyUsable ||
@@ -213,21 +247,18 @@ public sealed class OffRouteReroutePolicy
                 $"reroute cooldown active for another {remainingSeconds:F0} s");
         }
 
-        if (lastCountedObservationUtc.HasValue &&
-            timestampUtc - lastCountedObservationUtc.Value < MinimumObservationSpacing)
-            return new(true, false, consecutiveOffRouteSamples,
-                RequiredConsecutiveOffRouteSamples, crossTrackErrorMeters,
-                accuracyMeters, matchConfidence, "waiting for an independent GPS observation");
+        bool newScheduledVote = countScheduledObservation && (!lastCountedObservationUtc.HasValue ||
+            timestampUtc - lastCountedObservationUtc.Value >= MinimumObservationSpacing);
+        if (newScheduledVote)
+        {
+            lastCountedObservationUtc = timestampUtc;
+            consecutiveOffRouteSamples++;
+        }
 
-        lastCountedObservationUtc = timestampUtc;
-        consecutiveOffRouteSamples++;
-
-        bool shouldReroute =
-            consecutiveOffRouteSamples >=
-                RequiredConsecutiveOffRouteSamples;
-
-        int confirmationCount =
-            consecutiveOffRouteSamples;
+        bool clearDepartureConfirmed = clearDeparture && CountClearDeparture(timestampUtc);
+        bool shouldReroute = clearDepartureConfirmed || consecutiveOffRouteSamples >= RequiredConsecutiveOffRouteSamples;
+        int confirmationCount = shouldReroute ? RequiredConsecutiveOffRouteSamples :
+            Math.Max(consecutiveOffRouteSamples, Math.Min(clearDepartureSamples, RequiredConsecutiveOffRouteSamples - 1));
 
         if (shouldReroute)
         {
@@ -240,10 +271,9 @@ public sealed class OffRouteReroutePolicy
             ResetConfirmation();
         }
 
-        string reason =
-            shouldReroute
-                ? "repeated trustworthy off-route GPS matches confirmed"
-                : "waiting for repeated off-route confirmation";
+        string reason = clearDepartureConfirmed ? "independent precise GPS fixes confirmed departure from the entire route" :
+            shouldReroute ? "repeated trustworthy off-route GPS matches confirmed" :
+            "waiting for repeated off-route confirmation";
 
         return new OffRouteDecision(
             true,
@@ -254,6 +284,22 @@ public sealed class OffRouteReroutePolicy
             accuracyMeters,
             matchConfidence,
             reason);
+    }
+
+    private bool CountClearDeparture(DateTimeOffset timestampUtc)
+    {
+        if (lastClearDepartureUtc is { } previous)
+        {
+            var gap = timestampUtc - previous;
+            if (gap < MinimumObservationSpacing) return false;
+            if (gap > MaximumClearDepartureGap) ClearDepartureEvidence();
+        }
+
+        firstClearDepartureUtc ??= timestampUtc;
+        lastClearDepartureUtc = timestampUtc;
+        clearDepartureSamples++;
+        return clearDepartureSamples >= RequiredConsecutiveOffRouteSamples &&
+            timestampUtc - firstClearDepartureUtc.Value >= MinimumClearDepartureDuration;
     }
 
     public readonly record struct OffRouteDecision(

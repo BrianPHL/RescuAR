@@ -54,7 +54,10 @@ if (args.Contains("--ar-chevron-guidance"))
     ARRoutePresentationChecks.Run(Check);
     PresentedRouteCueChecks.Run(Check);
     ARRouteObstructionChecks.Run(Check);
+    ARUserRelativeChevronChecks.Run(Check);
     ARRegistrationChecks.Run(Check);
+    RouteRelativeCueConfidenceChecks.Run(Check);
+    await RouteCenterlineCueChecks.RunAsync(Check);
     await MldGuidanceOwnershipChecks.RunAsync(Check);
     Console.WriteLine($"{passed} chevron guidance, obstruction, and placement checks passed.");
     return;
@@ -128,6 +131,7 @@ if (args.Contains("--offline-handoff"))
 if (args.Contains("--field-cadence"))
 {
     FieldCadenceRecoveryChecks.Run(Check);
+    RerouteCadenceChecks.Run(Check);
     LocationAcquisitionChecks.Run(Check);
     await AStarLocationAcquisitionChecks.RunAsync(Check);
     NavigationStabilityChecks.Run(Check);
@@ -390,6 +394,7 @@ await MldHeadingRecoveryChecks.RunAsync(Check);
 await MldGuidanceOwnershipChecks.RunAsync(Check);
 ARMultiDeviceRecoveryChecks.Run(Check);
 NavigationStabilityChecks.Run(Check);
+RerouteCadenceChecks.Run(Check);
 await ARHeadingRecoveryChecks.RunAsync(Check);
 await ARRecoveryContinuityChecks.RunAsync(Check);
 ARPlacementHazardChecks.Run(Check);

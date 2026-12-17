@@ -53,11 +53,63 @@ internal static class NavigationPipelineChecks
                 30.816, 27.816, new(.141f, -.082f, 0, 1, 1, 1), out bool backwardHeld);
             check(backwardHeld && capturedBackward == 30.816,
                 $"{algorithm}: captured 3m backward correction with 16.3cm camera movement is held");
+            CheckGpsReferenceRecovery(route, at, check);
             ARRouteBridge.Clear();
             var guidance = new PedestrianTurnGuidanceService().Evaluate(route, 10, 0);
             check(guidance.IsAvailable && Math.Abs(guidance.RemainingRouteMeters - 240) < .1,
                 $"{algorithm}: geographic text remains available without an AR window");
         }
+    }
 
+    private static void CheckGpsReferenceRecovery(RouteResult route, DateTimeOffset at, Action<bool, string> check)
+    {
+        var policy = new RouteProgressMotionPolicy();
+        var algorithm = route.Algorithm;
+        double Observe(double east, double accuracy, int seconds, double previous, double target,
+            double crossTrack = 1, RouteMatchConfidence confidence = RouteMatchConfidence.High)
+        {
+            var coordinate = C(east);
+            var matched = new RouteProgressTracker.RouteProgressUpdate(true, false, false, 0, east,
+                east, route.TotalDistanceMeters - east, crossTrack, accuracy, coordinate, coordinate,
+                string.Empty, 15, confidence, double.NaN);
+            return policy.Filter(route, coordinate, accuracy, at.AddSeconds(seconds), previous, target,
+                motion: null, out _, match: matched);
+        }
+
+        Observe(0, 23.5, 0, 0, 0);
+        check(Observe(4, 2, 1, 0, 4) == 0 && Observe(4.1, 2, 2, 0, 4.1) == 0 &&
+            Observe(4.2, 2, 2, 0, 4.2) == 0 &&
+            Observe(4, 2, 3, 0, 4) == 0 &&
+            policy.LastReferenceDecision == RouteProgressMotionPolicy.ReferenceDecision.Refined,
+            $"{algorithm}: three distinct precise fixes replace a coarse reference without advancing distance");
+
+        check(Observe(4.5, 1, 4, 0, 4.5) == 0 && Observe(4.4, 1, 5, 0, 4.4) == 0 &&
+            Observe(14, 1, 8, 0, 14) == 0 && Observe(4.4, 1, 9, 0, 4.4) == 0 &&
+            Observe(9, 1, 11, 0, 9, crossTrack: 7) == 0 &&
+            Observe(9.5, 1, 12, 0, 9.5, confidence: RouteMatchConfidence.Medium) == 0,
+            $"{algorithm}: stationary jitter, a single GPS jump and an ambiguous parallel match stay held");
+
+        check(Observe(9, 1, 13, 0, 9) == 0 &&
+            Math.Abs(Observe(10, 1, 14, 0, 10) - 6) < 0.001 &&
+            policy.LastReferenceDecision == RouteProgressMotionPolicy.ReferenceDecision.MovementConfirmed,
+            $"{algorithm}: corroborated walking releases the hold without backfilling the old estimate");
+
+        policy.Reset();
+        Observe(12, 23.5, 0, 10, 10);
+        Observe(12, 2, 1, 10, 12);
+        Observe(12, 2, 2, 10, 12);
+        Observe(12, 2, 3, 10, 12);
+        check(Observe(8, 1, 5, 10, 14) == 10 &&
+            Observe(7, 1, 6, 10, 15) == 10 &&
+            Math.Abs(Observe(6, 1, 7, 10, 4) - 4) < 0.001,
+            $"{algorithm}: inferred reverse motion cannot credit forward progress and a qualified correction stays bounded");
+
+        policy.Reset();
+        Observe(0, 23.5, 0, 0, 0);
+        Observe(4, 2, 1, 0, 4);
+        Observe(4, 2, 2, 0, 4);
+        Observe(4, 2, 3, 0, 4);
+        check(Observe(30, 7, 40, 0, 6, confidence: RouteMatchConfidence.Medium) == 6,
+            $"{algorithm}: after a late accuracy drop, movement outside the original uncertainty still advances");
     }
 }
