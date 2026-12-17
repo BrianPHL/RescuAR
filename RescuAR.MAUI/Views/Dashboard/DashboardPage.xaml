@@ -134,6 +134,9 @@
                     </Grid>
                 </Border>
 
+                <!-- 3B. Area Flood Risk & Advisory Overview Card (Restored & Aligned to RescuAR Redesign Theme) -->
+                <dashboard:AreaStatusOverviewPage />
+
                 <!-- 4. Quick Actions Section (Figma 3x2 Grid + Preserved Dynamic Customization) -->
                 <VerticalStackLayout Spacing="10">
                     <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
