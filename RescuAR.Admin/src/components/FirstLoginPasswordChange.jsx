@@ -4,7 +4,9 @@ import BrandLogo from './BrandLogo';
 import { supabase } from '../supabaseClient';
 import './FirstLoginPasswordChange.css';
 
-const passwordHint = 'Use 12–128 characters with uppercase and lowercase letters, a number, and a symbol such as ! or @.';
+// Keep this minimum aligned with Supabase Auth and rbac-admin-provision.
+const minPasswordLength = 13;
+const passwordHint = `Use ${minPasswordLength}–128 characters with uppercase and lowercase letters, a number, and a symbol such as ! or @.`;
 
 function PasswordField({ id, name, label, visible, onToggle, busy, invalid }) {
   const temporary = name === 'temporaryPassword';
@@ -16,7 +18,7 @@ function PasswordField({ id, name, label, visible, onToggle, busy, invalid }) {
       <input id={id} name={name} type={visible ? 'text' : 'password'}
         autoComplete={temporary ? 'current-password' : 'new-password'}
         spellCheck={false} autoCapitalize="none" autoCorrect="off"
-        required minLength={temporary ? undefined : 12} maxLength={128}
+        required minLength={temporary ? undefined : minPasswordLength} maxLength={128}
         readOnly={busy} aria-invalid={invalid} aria-describedby="first-login-feedback"
         style={{ paddingRight: 48, minWidth: 0 }} />
       <button type="button" className="auth-password-toggle"
@@ -40,8 +42,8 @@ function checkForm(form) {
   if (!password) {
     return { field: 'newPassword', text: 'Enter a new password. ' + passwordHint };
   }
-  if (password.length < 12 || password.length > 128) {
-    return { field: 'newPassword', text: `Use 12–128 characters. You entered ${password.length}.` };
+  if (password.length < minPasswordLength || password.length > 128) {
+    return { field: 'newPassword', text: `Use ${minPasswordLength}–128 characters. You entered ${password.length}.` };
   }
 
   // Match the rules in rbac-admin-provision. Supabase verifies the temporary password.
