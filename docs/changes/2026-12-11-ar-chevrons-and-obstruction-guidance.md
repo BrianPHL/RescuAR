@@ -87,6 +87,13 @@ The [routing guide](../../RescuAR/Navigation/Routing/README.md),
 
 ## December 17 recurring field failures
 
+- The recorded MLD response reported a legacy dataset after a Git deployment
+  replaced the verified archive. Production deployment `485f7db7` restored
+  `central-97def01a…`. The Docker build rejects missing central inputs by default.
+  Railway watches the central PBF and manifest and checks the approved dataset
+  at startup. Six public route probes returned the approved identity and tagged
+  nodes. The [import guide](../../RescuAR/Navigation/Data/QC_IMPORT.md) covers
+  the release checks.
 - Added distinct MLD walking-evidence states and kept the existing world
   placement gates. The character can use a later verified gap when a corner
   makes the first gap too short. A* and live MLD qualified the same 116.7 m

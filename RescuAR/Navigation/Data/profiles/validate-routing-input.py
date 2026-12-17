@@ -1,8 +1,8 @@
 """Reject a central OSRM input that differs from its app bundle or policy."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
-import sys
 
 
 def sha256(path):
@@ -31,4 +31,10 @@ def validate(directory, policy):
 
 
 if __name__ == "__main__":
-    validate(Path(sys.argv[1]), Path(sys.argv[2]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("policy", type=Path)
+    parser.add_argument("--allow-legacy", action="store_true", help="Allow regional inputs for local research builds")
+    args = parser.parse_args()
+    if validate(args.directory, args.policy) is None and not args.allow_legacy:
+        parser.exit(1, "A verified central.osm.pbf and routing-manifest.json are required.\n")

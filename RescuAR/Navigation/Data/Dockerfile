@@ -1,6 +1,7 @@
 ARG OSRM_IMAGE=ghcr.io/project-osrm/osrm-backend:v5.27.1
 
 FROM debian:bookworm-slim AS merger
+ARG RESCUAR_ALLOW_LEGACY_ROUTING_INPUTS=false
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends osmium-tool python3 lua5.2 \
@@ -23,7 +24,9 @@ RUN python3 /policy/profiles/build-evacuation-policy.py /policy/evacuation-polic
 # Overlapping extracts can come from different dates. Merge their history,
 # then select the latest available version of each object for routing.
 RUN set -eu; \
-    python3 /policy/profiles/validate-routing-input.py /input /policy/evacuation-policy.json; \
+    set --; \
+    if [ "$RESCUAR_ALLOW_LEGACY_ROUTING_INPUTS" = true ]; then set -- --allow-legacy; fi; \
+    python3 /policy/profiles/validate-routing-input.py /input /policy/evacuation-policy.json "$@"; \
     if [ -f /input/central.osm.pbf ]; then \
         cp /input/central.osm.pbf /data/map.osm.pbf; \
         cp /input/routing-manifest.json /data/routing-manifest.json; \
@@ -72,6 +75,7 @@ FROM ${OSRM_IMAGE} AS runner
 WORKDIR /data
 COPY --from=builder /data/map.osrm* /data/
 COPY --from=builder /data/routing-manifest.json /data/routing-manifest.json
+COPY --from=builder /data/routing-version /data/routing-version
 
 EXPOSE 5000
 

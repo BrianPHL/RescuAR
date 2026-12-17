@@ -52,9 +52,29 @@ After reviewing coverage and facility reachability:
    perform the original field walks. Missing OSM passages require verified edits
    in the common source used by both engines.
 
-The old mixed-date normalization below remains a compatibility path. Its output
-selects the latest **available** objects; it cannot reconstruct absent later
-changes/deletions or establish a coherent snapshot.
+### Production MLD release
+
+The server build requires the verified central PBF and manifest by default.
+Stage them under `RescuAR/Navigation/Data/routing-inputs/` in the deployment
+archive alongside the current Dockerfile, policy and profiles. Use a clean
+archive root, excluding diagnostic captures and workstation files. The Railway
+service root stays at `/RescuAR/Navigation/Data`.
+
+Production watches the central PBF and manifest paths. Its start command checks
+the image's exact `/data/routing-version` against the approved Android dataset
+before starting OSRM. When releasing a new verified bundle, update that allowed
+identity as part of the same release. After deployment, query the exact app
+hostname with `overview=full&geometries=geojson&annotations=nodes`. Check the
+response `data_version`, node order and at least one positive directed walking
+match before handing off the matching APK. Use the same check after a Git
+deployment. [Railway archive deploy](https://docs.railway.com/cli/up)
+
+For local research on historical extracts, explicitly opt into the mixed-date
+compatibility path with Docker build argument
+`RESCUAR_ALLOW_LEGACY_ROUTING_INPUTS=true`. The result uses the legacy dataset
+identifier and cannot satisfy the production start check. Merging historical
+extracts selects the latest **available** objects and cannot reconstruct absent
+changes or establish a coherent snapshot.
 
 ## 1. Offline A* and map display
 
