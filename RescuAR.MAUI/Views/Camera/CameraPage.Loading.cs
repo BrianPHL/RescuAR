@@ -7,9 +7,14 @@ namespace RescuAR.App.Views.Camera;
 
 public partial class CameraPage
 {
+    private const int CameraRecoveryCoverZIndex = 20;
+    private const int CameraStartupCoverZIndex = 70;
     private readonly CameraStartupState cameraStartupState = new();
+    private CameraStartupPresentation? lastCameraStartupPresentation;
     private IDispatcherTimer? cameraStartupTimer;
     private long? cameraStartupWaitingSince;
+
+    private bool IsCameraRecoveryCovered => lastCameraStartupPresentation is { IsRecovery: true };
 
     private void RefreshCameraStartupPresentation()
     {
@@ -20,19 +25,29 @@ public partial class CameraPage
 
         var lifecycle = _arCoreService.LifecycleSnapshot;
         string? failure = CameraStartupPresentation.GetFailureMessage(lifecycle, cameraPipelineTerminalFailureVisible);
-        var texture = ARCameraTextureBridge.Current;
         var generation = ARRenderGenerationBridge.Current;
         var presentation = cameraStartupState.Update(active,
             lifecycle.State == ArCoreLifecycleState.Running && !_arCoreService.IsSessionPaused,
-            texture.Texture is not null && texture.Generation == generation,
+            ARCameraPresentationPolicy.HasRecentPresentation(generation, now),
             new CameraStartupRun(generation.SessionGeneration, generation.GraphicsGeneration),
-            TimeSpan.FromMilliseconds(cameraStartupWaitingSince.HasValue ? Math.Max(0, now - cameraStartupWaitingSince.Value) : 0), failure, now,
-            ARCameraPresentationPolicy.HasRecentPresentation(generation, now));
+            TimeSpan.FromMilliseconds(cameraStartupWaitingSince.HasValue ? Math.Max(0, now - cameraStartupWaitingSince.Value) : 0), failure, now);
 
-        cameraStartupOverlay.IsVisible = presentation.Visible;
-        cameraStartupSpinner.IsRunning = presentation.Busy;
-        cameraStartupTitle.Text = presentation.Title ?? string.Empty;
-        cameraStartupMessage.Text = presentation.Message ?? string.Empty;
+        bool recoveryChanged = IsCameraRecoveryCovered != presentation.IsRecovery;
+        if (active && !presentation.Visible && lastCameraStartupPresentation is not { Visible: false })
+            LogCameraStartupPresentation(generation, IsCameraRecoveryCovered);
+        if (lastCameraStartupPresentation != presentation)
+        {
+            lastCameraStartupPresentation = presentation;
+            // During recovery, cover the frozen compositor while leaving route
+            // instructions, hazards and map controls above the opaque surface.
+            cameraStartupOverlay.ZIndex = presentation.IsRecovery ? CameraRecoveryCoverZIndex : CameraStartupCoverZIndex;
+            cameraStartupOverlay.IsVisible = presentation.Visible;
+            cameraStartupSpinner.IsRunning = presentation.Busy;
+            cameraStartupTitle.Text = presentation.Title ?? string.Empty;
+            cameraStartupMessage.Text = presentation.Message ?? string.Empty;
+        }
+        if (recoveryChanged && active && currentCameraModuleView == CameraModuleViewMode.ArCamera)
+            RefreshArTrackingStatusBanner();
         if (!presentation.Visible) cameraStartupWaitingSince = null;
         if (!active)
         {
@@ -47,7 +62,8 @@ public partial class CameraPage
             cameraStartupTimer.IsRepeating = true;
             cameraStartupTimer.Tick += (_, _) => RefreshCameraStartupPresentation();
         }
-        cameraStartupTimer.Interval = TimeSpan.FromMilliseconds(presentation.Busy ? 200 : 1000);
+        TimeSpan interval = TimeSpan.FromMilliseconds(!presentation.Visible || presentation.Busy ? 250 : 1000);
+        if (cameraStartupTimer.Interval != interval) cameraStartupTimer.Interval = interval;
         if (!cameraStartupTimer.IsRunning) cameraStartupTimer.Start();
     }
 }

@@ -171,16 +171,19 @@ bias and absolute compass error still require physical field measurements.
 
 The Android draw loop skips presentation when the camera background is absent,
 stale or from a different render generation. It never samples the single camera
-target during an unfinished conversion. Brief gaps retain the last presentation;
-sustained gaps show the existing camera overlay after two seconds of observed
-interruption, with a 2D Map fallback after 20 seconds. Recovery health uses
-completed camera draws, with a separate check for a stalled acquisition worker.
-An interrupted acquisition or sustained loss of presentation can trigger one
-serialized camera restart. Persistent or fatal failures expose the existing 2D
-fallback. Recovery diagnostics retain the first and longest running blockers.
-Route changes do not restart ARCore. After tracking
-recovery or a world-frame change, the camera remains visible while route and
-ground overlays wait for a pose from the new tracking epoch and world frame.
+target during an unfinished conversion. Camera health requires a distinct
+completed frame and measures freshness from the original acquisition time.
+When that receipt expires or Android starts recovery, the opaque overlay masks
+the frozen image while geographic directions and the 2D Map remain available.
+A prolonged interruption prompts the user to switch to the 2D Map. The separate
+worker watchdog and presentation checks use the same serialized camera restart.
+Recovery and normal pauses retire queued frames before resuming, including when
+the graphics generation stays the same. A new completed camera frame clears the
+cover. Floor and direction-only cues still need their own post-recovery pose
+and route evidence. Direction-only and ordinary obstacle status use completed
+cue presentation. A manual obstruction hold leaves **Resume AR** available.
+Route changes do not restart ARCore. After tracking recovery or a world-frame
+change, spatial overlays wait for a pose from the new tracking frame.
 
 Depth uses the native image timestamp and projection from the matching camera
 pose. The route obstruction check looks for raised geometry within the mapped

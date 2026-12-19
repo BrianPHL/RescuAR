@@ -472,9 +472,7 @@ public sealed partial class ArCoreService
                 ArCoreLifecycleTarget.Paused, "ARCore pause requested");
         }
 
-        ARRenderGenerationBridge.Suspend(
-            Interlocked.Read(ref currentSessionGeneration),
-            Interlocked.Read(ref graphicsGeneration));
+        SuspendCameraFramePresentation();
 
         ARCameraTextureBridge.SuspendProcessing(TimeSpan.Zero);
         InvalidatePublishedPausedState(
@@ -868,9 +866,7 @@ public sealed partial class ArCoreService
                     "The camera draw-thread processor did not become idle during pause.");
             }
 
-            ARRenderGenerationBridge.Suspend(
-                Interlocked.Read(ref currentSessionGeneration),
-                Interlocked.Read(ref graphicsGeneration));
+            SuspendCameraFramePresentation();
 
             CancellationTokenSource? cancellation = frameLoopCancellation;
             Task? runningLoop = frameLoopTask;
@@ -1374,6 +1370,16 @@ public sealed partial class ArCoreService
                 $"Serialized ARCore gate wait exceeded {timeout.TotalMilliseconds:0} ms.");
             return false;
         }
+    }
+
+    private void SuspendCameraFramePresentation()
+    {
+        long sessionGeneration = Interlocked.Read(ref currentSessionGeneration);
+        long graphics = Interlocked.Read(ref graphicsGeneration);
+        var generation = ARRenderGenerationBridge.Current;
+        if (generation.SessionGeneration == sessionGeneration && generation.GraphicsGeneration == graphics)
+            ARCameraPresentationPolicy.BeginRecovery(generation, Environment.TickCount64);
+        ARRenderGenerationBridge.Suspend(sessionGeneration, graphics);
     }
 
     private void InvalidatePublishedFrameState()

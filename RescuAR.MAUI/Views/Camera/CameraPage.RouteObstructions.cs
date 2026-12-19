@@ -1,19 +1,14 @@
 using RescuAR.AR;
-using RescuAR.Navigation.Projection;
 using RescuAR.Navigation.State;
 
 namespace RescuAR.App.Views.Camera;
 
 public partial class CameraPage
 {
-    private void RefreshRouteObstructionControl(long trip, bool showControls)
+    private void RefreshRouteObstructionControl(long trip, bool groundCueVisible, bool relativeCueVisible)
     {
         var obstruction = ARCameraSpatialController.GetRouteObstruction(trip);
-        var route = ARRouteBridge.Current;
-        bool routeWindow = route.IsAvailable && route.DestinationVersion == trip &&
-            route.NavigationState.VisualKind == RouteVisualKind.RouteWindow;
-        bool relativeCue = ARUserRelativeChevronBridge.IsAvailable(trip);
-        routeObstructionPanel.IsVisible = showControls && (routeWindow || relativeCue || obstruction.BlocksGuidance);
+        routeObstructionPanel.IsVisible = groundCueVisible || relativeCueVisible || obstruction.BlocksGuidance;
         if (!routeObstructionPanel.IsVisible) return;
 
         string message = obstruction.Status switch
@@ -22,12 +17,13 @@ public partial class CameraPage
             ARRouteObstructionStatus.ManualBlocked => "AR paused. Check the path before resuming.",
             ARRouteObstructionStatus.ThermalPause => "AR paused while the device cools. Use the 2D Map.",
             ARRouteObstructionStatus.Unavailable => "Obstacle checks unavailable.",
-            ARRouteObstructionStatus.Inactive when relativeCue => "Obstacle checks unavailable for this cue.",
+            ARRouteObstructionStatus.Inactive when relativeCueVisible => "Obstacle checks unavailable for this cue.",
             _ => string.Empty
         };
         routeObstructionLabel.Text = message;
         routeObstructionLabel.IsVisible = !string.IsNullOrEmpty(message);
-        routeObstructionButton.IsVisible = obstruction.Status != ARRouteObstructionStatus.DepthBlocked;
+        routeObstructionButton.IsVisible = obstruction.Status != ARRouteObstructionStatus.DepthBlocked &&
+            (obstruction.ManualHold || groundCueVisible || relativeCueVisible);
         routeObstructionButton.Text = obstruction.ManualHold ? "Resume AR" : "Path blocked";
     }
 

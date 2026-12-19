@@ -279,3 +279,56 @@ The baseline for the shape edit was `dev` at `3cb8f8f`.
   Follow the [routing bundle procedure](../../RescuAR/Navigation/Data/QC_IMPORT.md)
   to match the app identity to the MLD response `data_version` for the field
   gate. The recording and host checks leave physical rendering on both providers open.
+
+## December 19 camera recovery implementation
+
+This implements the recovery and presentation work identified in the audit,
+plus diagnostics and the independently observed arrival card issue. The exact
+cause and field frequency of the stalls in the submitted clip are still open.
+
+- Recovery immediately stops accepting camera and scene frames before the
+  serialized Android pause/restart drains or resumes native work. Unexpected
+  acquisition worker exits go through the same bounded recovery. Pausing or
+  restarting fences already queued camera and pose work even if Android
+  reuses the same graphics generation. An in-flight native present can still
+  finish but cannot report a valid recovery receipt.
+- A completed draw of a distinct camera image qualifies health only while the
+  source acquisition is fresh. Repeated and out-of-order camera images cannot
+  refresh it. The existing opaque camera cover stays above the stale surface
+  and below geographic guidance and controls during recovery. Receipt expiry
+  or a lifecycle interruption opens the cover. A fresh completion closes it.
+  The 2D Map and active navigation route remain available.
+- Both providers require a camera and pose after the recovery fence before
+  returning ground cues. The direction-only renderer also requires a new
+  qualified cue source and a completed draw for its banner and obstacle row.
+  A held or stale camera can still show the existing geographic maneuver.
+  Active manual obstruction holds retain **Resume AR**.
+- Diagnostic builds add `ARCORE_CAMERA_FREEZE` with acquisition, conversion,
+  submit, completed frame and workload evidence, and `NAV_ROUTE_STARTUP` with
+  route and presentation milestones. Changes preserve the serialized native
+  ownership, existing watchdog thresholds and evidence gates.
+- A qualified final straight approach or arrival can use one compact entrance
+  card with the approximate route distance. Normal guidance still handles
+  turns and crossings. Manual confirmation and verified entrance rules remain
+  in force. Updated the [routing guide](../../RescuAR/Navigation/Routing/README.md)
+  and [device procedure](../field-testing/README.md#astar-walking-line-and-camera-guidance-checks).
+
+### Recovery verification
+
+- Release host checks passed for camera lifecycle (95), chevrons and placement
+  (299), route visibility (397) and field replay/arrival (419). New fixtures
+  exercise A* and MLD ground windows and hovering cues through recovery. They cover
+  a late draw or publisher, a repeated camera image and recovery within the same
+  render generation. The first hovering fixture supplied an invalid synthetic
+  projection. The corrected projection and retest passed.
+- Android Release diagnostic build passed with the existing nullable assignment
+  warning in `SafetyCircleService.cs`. The local ARM64 signed APK was built from
+  the working tree with regional routing resources. Its SHA-256 is
+  `3bdc8571d3751004ae855c76b38d44ae28b5757ac904e6265179ac459fd14510`.
+- The documentation verifier reports 25 existing broken archived targets and
+  no issues in the changed guides or record. Whitespace checks passed.
+- Physical acceptance still needs a paired clip, diagnostic log and exact APK for
+  offline A* and online MLD with the verified app/server routing identity. Use
+  the original Cordis approach to compare freeze events and the mapped Marikina
+  fixture to check ground placement and centerline fallback. Real stall timing,
+  obstruction detection and bearing/viewport adjustments depend on this capture.

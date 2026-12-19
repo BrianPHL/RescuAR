@@ -279,12 +279,21 @@ walk. [First footway](https://www.openstreetmap.org/way/1123598401) ·
    confirms its new direction, and that the cue clears on a confirmed
    deviation, hazard or explicit obstruction hold. When it returns, check for
    old chevrons or contradictory prompts. Repeat with both providers.
+   If the camera stalls, verify that the recovery cover hides the frozen frame,
+   chevrons and character promptly while preserving the instruction and 2D Map
+   action. A new completed camera frame clears the cover, then qualified
+   tracking and route evidence restore the cue. Test both mapped ground and
+   direction-only cues. During a manual obstruction hold, verify **Resume AR**
+   stays available even while arrows are hidden.
    For an MLD trip with geographic guidance only, capture the app and server
    routing data identities and the reason walking-line evidence was unavailable.
 5. At the destination, check that proximity leaves the route active until the
    verified-entrance policy or manual confirmation completes it. The completion
    screen should distinguish the two sources. Record the centerline character
    state in `NAV_RELATIVE_CHEVRONS` with `guideEnabled` and `drawCompleted`.
+   In a qualified final straight approach with manual confirmation available,
+   expect a single entrance card with approximate route distance. Check a last
+   turn or mapped crossing separately to ensure its instruction stays visible.
 
 Record clip times for the first useful chevron, boundary exit and re-entry,
 corner, and any cue or overlay mismatch. Collect the log bundle immediately
@@ -320,6 +329,13 @@ Depth availability, frame cadence, workload mode, battery temperature and
 placement/obstruction outcomes together. During naturally occurring warm or
 power-saving operation, confirm that decorative animation can stop while the
 placement confidence requirements remain in force.
+
+On diagnostic builds, align `ARCORE_CAMERA_FREEZE` with the clip and trace. Its
+native frame IDs and monotonic ages mark the most recent acquisition, conversion
+start, submission, completion and completed presentation. A value of `-1` means
+that stage had no matching sample. Correlate `NAV_ROUTE_STARTUP` milestones for
+intent, eligible location, provider result, route apply, first camera, maneuver
+and cue. Compare camera and route timing before changing timeouts.
 
 Use the individual slow samples and Android skipped-frame/render-stall events
 in the performance report to compare logcat times and process IDs. Slow samples

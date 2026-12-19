@@ -254,10 +254,30 @@ public partial class CameraPage
         }
     }
 
-    private ArrivalCard ReadArrivalCardEvidence(NavigationDestinationBridge.DestinationSnapshot destination, DateTimeOffset now) =>
-        arrivalGuidance.HasArrivalCue(destination.Version, destination.Coordinate, now) ? ArrivalCard.CloseCue :
-        arrivalGuidance.HasEntranceReminder(destination.Version, destination.Coordinate, now)
-            ? ArrivalCard.EntranceReminder : ArrivalCard.None;
+    private ArrivalCard ReadArrivalCardEvidence(NavigationDestinationBridge.DestinationSnapshot destination, DateTimeOffset now)
+    {
+        if (arrivalGuidance.HasArrivalCue(destination.Version, destination.Coordinate, now))
+            return ArrivalCard.CloseCue;
+        return arrivalGuidance.HasEntranceReminder(destination.Version, destination.Coordinate, now) ||
+            HasActionableFinalApproach(destination, now) ? ArrivalCard.EntranceReminder : ArrivalCard.None;
+    }
+
+    private bool HasActionableFinalApproach(NavigationDestinationBridge.DestinationSnapshot destination, DateTimeOffset now)
+    {
+        var progress = _routeProgressTracker.Current;
+        if (activeRoute is not { } route || !progress.HasRoute || !progress.HasProgress ||
+            !HasCurrentGuidancePosition(progress, now) || !double.IsFinite(progress.RemainingMeters) ||
+            progress.RemainingMeters < 0 || progress.RemainingMeters > UserArrivalConfirmationPolicy.MaximumDistanceMeters ||
+            DestinationAccessPolicy.GetUnmappedGapMeters(route, destination.Coordinate) is not null ||
+            ARCameraSpatialController.GetRouteObstruction(destination.Version).BlocksGuidance ||
+            !TryGetUserArrivalReading(destination, out _)) return false;
+
+        // A qualified manual action can share the maneuver card when the only
+        // remaining instruction is the final approach. Keep real turns visible.
+        var guidance = _turnGuidanceService.Evaluate(route, progress.CommittedProgressMeters, progress.SegmentIndex);
+        return guidance.IsAvailable && guidance.Instruction is
+            PedestrianTurnGuidanceService.TurnInstruction.Continue or PedestrianTurnGuidanceService.TurnInstruction.Arrive;
+    }
 
     private bool TryShowArrivalCue(ArrivalCard card)
     {
@@ -274,9 +294,14 @@ public partial class CameraPage
             SetTurnGuidanceStyle(correctiveGuidance: false);
         }
 
-        turnDirectionIconLabel.Source = card == ArrivalCard.CloseCue ? "lucide_circle_check_big_teal.png" : "lucide_map_teal.png";
-        turnInstructionLabel.Text = card == ArrivalCard.CloseCue ? ArrivalCueTitle : EntranceReminderTitle;
-        turnDistanceLabel.Text = ArrivalCueDetail;
+        SetGuidanceImage(turnDirectionIconLabel, card == ArrivalCard.CloseCue ? "lucide_circle_check_big_teal.png" : "lucide_map_teal.png");
+        SetLabelText(turnInstructionLabel, card == ArrivalCard.CloseCue ? ArrivalCueTitle : EntranceReminderTitle);
+        var progress = _routeProgressTracker.Current;
+        SetLabelText(turnDistanceLabel, progress.HasRoute && progress.HasProgress &&
+            HasCurrentGuidancePosition(progress, NavigationClock.UtcNow) &&
+            progress.RemainingMeters is >= 0.5 and <= UserArrivalConfirmationPolicy.MaximumDistanceMeters
+            ? $"~{progress.RemainingMeters:0} m on route · {ArrivalCueDetail}"
+            : ArrivalCueDetail);
         SetTurnGuidanceVisible(true);
         if (card == ArrivalCard.CloseCue && !_isVoiceMuted && !userArrivalPromptOpen)
             _ = AnnounceArrivalAsync();

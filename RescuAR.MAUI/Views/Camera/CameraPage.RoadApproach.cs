@@ -218,12 +218,10 @@ public partial class CameraPage
         }
         routeLocatorIcon.IsVisible = false;
         arrivalNoticeCategory = decision.IsConfirmed ? "VICINITY_OBSERVED_GUIDANCE_ACTIVE" : "NEAR_UNCONFIRMED";
-        string detail = decision.Reason?.StartsWith("A mapped major road", StringComparison.Ordinal) == true
-                ? "Check the mapped road crossing before entering."
-                : CanOfferUserArrival()
-                    ? "Guidance remains active. Confirm below only when you are physically at the entrance."
-                    : "Guidance remains active. Follow the mapped route and look for the entrance.";
-        routeLocatorLabel.Text = $"GPS suggests you're near {destination.Name}.\n{detail}";
+        string notice = decision.Reason?.StartsWith("A mapped major road", StringComparison.Ordinal) == true
+            ? "Check the mapped road crossing before entering."
+            : $"GPS estimates you’re near {destination.Name}.";
+        SetLabelText(routeLocatorLabel, notice);
         routeLocatorPanel.IsVisible = true;
         LogNavigationUiState();
         return true;

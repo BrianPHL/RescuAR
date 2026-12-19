@@ -1,4 +1,6 @@
+using System.Numerics;
 using System.Text.Json;
+using RescuAR.AR;
 using RescuAR.Navigation.Data;
 using RescuAR.Navigation.Models;
 using RescuAR.Navigation.Progress;
@@ -73,6 +75,8 @@ internal static class RouteCenterlineCueChecks
             RouteWalkingLinePolicy.GetWalkableWindowMeters(mld, 2, 5) == 0 &&
             RouteCenterlineCuePolicy.TryGetCue(mld, 2, out var mldCue) && mldCue == straight,
             "centerline MLD: verified directed street metadata yields the same cue as A* without enabling the floor");
+        CheckCameraRecovery(aStar, new(671, 672, 673), check);
+        CheckCameraRecovery(mld, new(681, 682, 683), check);
 
         var unverified = MakeMld("legacy-regional-unverified", annotations.RootElement, mldPoints, index);
         await unverified.WaitForWalkingLineEvidenceAsync();
@@ -86,6 +90,72 @@ internal static class RouteCenterlineCueChecks
         check(wrong.WalkingLineEvidenceStatus == RouteWalkingLineEvidenceStatus.DirectedMatchUnavailable &&
             !RouteCenterlineCuePolicy.TryGetCue(wrong, 2, out _),
             "centerline MLD: reversed or unmatched source nodes supply no street cue");
+    }
+
+    private static void CheckCameraRecovery(RouteResult route, ARRenderGenerationToken generation, Action<bool, string> check)
+    {
+        var previousGeneration = ARRenderGenerationBridge.Current;
+        bool previousAccepting = ARRenderGenerationBridge.IsAcceptingFrames;
+        try
+        {
+            ARRenderGenerationBridge.Activate(generation);
+            ARCameraPoseBridge.Clear();
+            ARTrackingStateBridge.Clear();
+            check(RouteCenterlineCuePolicy.TryGetCue(route, 2, out var pathCue),
+                $"{route.Algorithm}: recovery fixture uses an eligible centerline cue");
+            long now = Environment.TickCount64;
+            const long trip = 1050;
+            var before = new ARFrameMetadata(generation, 1_000_000_000, new(generation.GeometryGeneration, 0, 1080, 1920))
+                { AcquiredAtMonotonicMilliseconds = now - 20 };
+            var after = before with { FrameTimestamp = 1_050_000_000, AcquiredAtMonotonicMilliseconds = now - 5 };
+
+            ARCameraPoseBridge.SpatialSnapshot Frame(ARFrameMetadata metadata)
+            {
+                ARTrackingStateBridge.PublishObservation(generation.SessionGeneration, "TRACKING", "NONE",
+                    metadata.FrameTimestamp, true);
+                ARCameraPoseBridge.PublishFrame(true, "NONE", 0, 1, 0, 0, 0, 0, 1,
+                    [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -.2f, 0], .1f, 100,
+                    default, 0, 0, 0, metadata);
+                return ARCameraPoseBridge.CurrentFrame;
+            }
+            float radians = (float)(pathCue.BearingDegrees * Math.PI / 180);
+            var worldDirection = new Vector2(MathF.Sin(radians), MathF.Cos(radians));
+            void Publish(ARCameraPoseBridge.SpatialSnapshot frame) =>
+                ARUserRelativeChevronBridge.Publish(trip, frame, worldDirection, now + 700, pathCue.AvailableMeters);
+
+            var oldFrame = Frame(before);
+            Publish(oldFrame);
+            check(ARUserRelativeChevronBridge.TryGetForDraw(trip, oldFrame, now, out var oldCue) &&
+                !ARCameraPresentationPolicy.HasPresentedRelativeCue(trip) &&
+                ARCameraPresentationPolicy.RecordPresented(before, now - 15, oldCue) &&
+                ARCameraPresentationPolicy.HasPresentedRelativeCue(trip),
+                $"{route.Algorithm}: the centerline status follows a completed hovering-chevron draw, not publication");
+            ARCameraPresentationPolicy.BeginRecovery(generation, now - 10);
+            check(!ARUserRelativeChevronBridge.TryGetForDraw(trip, oldFrame, now, out _),
+                $"{route.Algorithm}: recovery rejects retained direction cues paired to old camera pixels");
+            var freshFrame = Frame(after);
+            check(!ARUserRelativeChevronBridge.TryGetForDraw(trip, freshFrame, now, out _) &&
+                !ARCameraPresentationPolicy.HasPresentedRelativeCue(trip),
+                $"{route.Algorithm}: a first recovered pose cannot inherit a pre-recovery direction lease or its status");
+            Publish(oldFrame);
+            check(!ARUserRelativeChevronBridge.TryGetForDraw(trip, freshFrame, now, out _),
+                $"{route.Algorithm}: a late pre-recovery publication cannot revive a cue on a new camera frame");
+            Publish(freshFrame);
+            check(ARUserRelativeChevronBridge.TryGetForDraw(trip, freshFrame, now, out var current) &&
+                Vector2.DistanceSquared(current.Direction, worldDirection) < 0.0001f &&
+                !ARCameraPresentationPolicy.HasPresentedRelativeCue(trip) &&
+                ARCameraPresentationPolicy.RecordPresented(after, now, current) &&
+                ARCameraPresentationPolicy.HasPresentedRelativeCue(trip),
+                $"{route.Algorithm}: a newly qualified hovering cue draws with its route bearing and restores direction-only status");
+        }
+        finally
+        {
+            ARUserRelativeChevronBridge.Clear();
+            ARCameraPoseBridge.Clear();
+            ARTrackingStateBridge.Clear();
+            if (previousAccepting) ARRenderGenerationBridge.Activate(previousGeneration);
+            else ARRenderGenerationBridge.Invalidate();
+        }
     }
 
     private static RouteResult MakeMld(string version, JsonElement annotations, RoutePoint[] points,

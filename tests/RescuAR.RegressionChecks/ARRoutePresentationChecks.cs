@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Reflection;
 using RescuAR.AR;
+using RescuAR.Navigation.Models;
 using RescuAR.Navigation.Projection;
 using RescuAR.Navigation.State;
 
@@ -105,6 +106,104 @@ internal static class ARRoutePresentationChecks
         finally
         {
             completeDraw.Invoke(null, [default(ARRouteRenderer.PresentedGuidanceSnapshot), camera, Environment.TickCount64]);
+            ARRouteBridge.Clear();
+            ARCameraPoseBridge.Clear();
+            ARTrackingStateBridge.Clear();
+            if (previousDestination.IsAvailable)
+                NavigationDestinationBridge.Set(previousDestination.Name, previousDestination.Coordinate,
+                    previousDestination.SafeZoneRadiusMeters);
+            else NavigationDestinationBridge.Clear();
+            if (previousAccepting) ARRenderGenerationBridge.Activate(previousGeneration);
+            else ARRenderGenerationBridge.Invalidate();
+        }
+
+        CheckCameraRecovery(check);
+    }
+
+    private static void CheckCameraRecovery(Action<bool, string> check)
+    {
+        var previousGeneration = ARRenderGenerationBridge.Current;
+        bool previousAccepting = ARRenderGenerationBridge.IsAcceptingFrames;
+        var previousDestination = NavigationDestinationBridge.Current;
+        ArHorizontalRoutePoint[] points = [new(0, -1, 0), new(0, -4, 3)];
+        try
+        {
+            foreach (var (algorithm, generation) in new[]
+            {
+                ("AStar", new ARRenderGenerationToken(651, 652, 653)),
+                ("MLD", new ARRenderGenerationToken(661, 662, 663))
+            })
+            {
+                ARRenderGenerationBridge.Activate(generation);
+                ARCameraSpatialController.SetRouteRenderingEnabled(true, "camera recovery fixture");
+                ARCameraSpatialController.SetRouteRecoveryRebasePending(false, "camera recovery fixture");
+                ARCameraPoseBridge.Clear();
+                ARTrackingStateBridge.Clear();
+                NavigationDestinationBridge.Set($"{algorithm} camera recovery", new(14.6, 121.0));
+                long trip = NavigationDestinationBridge.Current.Version;
+                var route = new RouteResult([
+                    new(new(14.6, 121.0), 0),
+                    new(new(14.6, 121.0001), 10) { IncomingSegment = new(1, "walkway", WalkingLineKind.MappedWalkway) }
+                ], 10, algorithm);
+                MldGuidanceBridge.SetRouteOwner(route, trip);
+
+                long now = Environment.TickCount64;
+                var before = new ARFrameMetadata(generation, 1_000_000_000, new(generation.GeometryGeneration, 0, 1080, 1920))
+                    { AcquiredAtMonotonicMilliseconds = now - 20 };
+                var after = before with { FrameTimestamp = 1_050_000_000, AcquiredAtMonotonicMilliseconds = now - 5 };
+
+                ARCameraPoseBridge.SpatialSnapshot PublishFrame(ARFrameMetadata cameraFrame)
+                {
+                    ARTrackingStateBridge.PublishObservation(generation.SessionGeneration, "TRACKING", "NONE",
+                        cameraFrame.FrameTimestamp, true);
+                    ARCameraPoseBridge.PublishFrame(true, "NONE", 0, 1, 0, 0, 0, 0, 1,
+                        [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -.2f, 0], .1f, 100,
+                        new(7, generation, 11, ARGroundLifecycleState.Verified, ARGroundTrust.Verified,
+                            now, "camera recovery fixture"), 0, 0, 0, cameraFrame);
+                    return ARCameraPoseBridge.CurrentFrame;
+                }
+
+                var frame = PublishFrame(before);
+                var placement = new ARRoutePlacement(generation, frame.Anchor.ReferenceGeneration, frame.Version,
+                    now, 0, 0, 0, 0, null, "camera recovery fixture", 0,
+                    TrackingEpoch: frame.TrackingEpoch, WorldFrame: frame.WorldFrame);
+                ARRouteBridge.Publish(points, algorithm, 10, RouteVisualKind.RouteWindow, 0, 0, placement,
+                    routeGeometryFingerprint: route.GeometryFingerprint, destinationVersion: trip);
+                var window = ARRouteBridge.Current;
+                MldGuidanceBridge.RebindPublishedWindow(route, trip, 1, window, frame, false, null);
+                MldGuidanceBridge.Publish(route, trip, 1, window, frame, true, "Follow the mapped walkway");
+
+                ARRouteRenderer.PresentedGuidanceSnapshot Drawn(ARCameraPoseBridge.SpatialSnapshot current) =>
+                    new(window.Version, current.Metadata, current.TrackingEpoch, current.WorldFrame,
+                        current.Anchor.ReferenceGeneration, 0, true, true,
+                        ARRouteRenderer.RouteLocatorDirection.None, 0, points, points.Length,
+                        ARCameraSpatialController.RouteGuidancePresentationVersion);
+
+                var oldDraw = Drawn(frame);
+                ARCameraPresentationPolicy.RecordPresented(before, now - 15);
+                ARRouteRenderer.CompleteGuidanceDraw(oldDraw, before, now - 15);
+                check(ARRouteRenderer.TryGetPresentedGuidance(window, frame, out _),
+                    $"{algorithm}: a tracked completed draw presents the qualified mapped chevron window");
+                ARCameraPresentationPolicy.BeginRecovery(generation, now - 10);
+                ARRouteRenderer.CompleteGuidanceDraw(oldDraw, before, now);
+                check(!ARRouteRenderer.TryGetPresentedGuidance(window, frame, out _) &&
+                    ARRouteBridge.Current.Version == window.Version && NavigationDestinationBridge.Current.Version == trip,
+                    $"{algorithm}: recovery and a late draw withhold stale chevrons while retaining route and trip ownership");
+
+                frame = PublishFrame(after);
+                check(!ARRouteRenderer.TryGetPresentedGuidance(window, frame, out _),
+                    $"{algorithm}: a newly acquired tracked pose alone cannot restore presented chevrons");
+                ARCameraPresentationPolicy.RecordPresented(after, now);
+                ARRouteRenderer.CompleteGuidanceDraw(Drawn(frame), after, now);
+                check(ARRouteRenderer.TryGetPresentedGuidance(window, frame, out var guidance) &&
+                    guidance.FrameTimestamp == after.FrameTimestamp,
+                    $"{algorithm}: a fresh completed tracked draw restores the same mapped chevron window");
+            }
+        }
+        finally
+        {
+            ARRouteRenderer.SuppressPresentedGuidance();
+            MldGuidanceBridge.SetRouteOwner(null, 0);
             ARRouteBridge.Clear();
             ARCameraPoseBridge.Clear();
             ARTrackingStateBridge.Clear();

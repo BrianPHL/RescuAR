@@ -1264,6 +1264,13 @@ namespace RescuAR.App.Views.Camera
         private void RefreshArTrackingStatusBannerCore()
         {
             trackingBannerUsesPresentedRoute = false;
+            if (IsCameraRecoveryCovered)
+            {
+                ClearRelativeChevronCue();
+                arTrackingStatusBanner.IsVisible = false;
+                ARCameraSpatialController.SetRouteRenderingEnabled(false, "camera presentation is recovering");
+                return;
+            }
             if (safeZoneConfirmed)
             {
                 ClearRelativeChevronCue();
@@ -1702,12 +1709,7 @@ namespace RescuAR.App.Views.Camera
                     State = ARGuidanceConfidencePolicy.GuidanceConfidenceState.Recovery };
             confidence = ResolveMldPresentation(confidence, route, placementFrame);
             confidence = PresentNavigationQuality(confidence, route, placementFrame, headingTrusted, gpsFresh);
-            if (RefreshRelativeChevronCue(placementFrame, headingTrusted, confidence.AllowsRouteGeometry))
-                confidence = confidence with
-                {
-                    State = ARGuidanceConfidencePolicy.GuidanceConfidenceState.Degraded,
-                    DisplayMessage = "Direction only — follow the walking path"
-                };
+            RefreshRelativeChevronCue(placementFrame, headingTrusted, confidence.AllowsRouteGeometry);
             bool confidenceChanged =
                 confidence.State !=
                     lastArGuidanceConfidence.State ||
@@ -1761,16 +1763,24 @@ namespace RescuAR.App.Views.Camera
             trackingBannerUsesPresentedRoute = true;
         }
 
-        private void PresentArTrackingStatusBanner(ARRouteRenderer.PresentedGuidanceSnapshot? presented)
+        private void PresentArTrackingStatusBanner(ARRouteRenderer.PresentedGuidanceSnapshot? presented,
+            bool relativeCueVisible = false)
         {
-            if (ARCameraSpatialController.GetRouteObstruction(NavigationDestinationBridge.Current.Version).BlocksGuidance)
+            if (IsCameraRecoveryCovered ||
+                ARCameraSpatialController.GetRouteObstruction(NavigationDestinationBridge.Current.Version).BlocksGuidance)
             {
                 arTrackingStatusBanner.IsVisible = false;
                 return;
             }
             if (!trackingBannerUsesPresentedRoute) return;
             var confidence = lastArGuidanceConfidence;
-            bool awaitingDraw = confidence.AllowsRouteGeometry && presented is null;
+            if (relativeCueVisible && presented is not { RouteVisible: true })
+                confidence = confidence with
+                {
+                    State = ARGuidanceConfidencePolicy.GuidanceConfidenceState.Degraded,
+                    DisplayMessage = "Direction only — follow the walking path"
+                };
+            bool awaitingDraw = !relativeCueVisible && confidence.AllowsRouteGeometry && presented is null;
 #if ANDROID
             if (presented is { RouteVisible: true } view &&
                 !routeStartupFirstVisibleLogged && routeStartupStartedAt.HasValue &&
@@ -1998,7 +2008,8 @@ namespace RescuAR.App.Views.Camera
                 return;
             }
 
-            if (ARCameraSpatialController.GetRouteObstruction(NavigationDestinationBridge.Current.Version).BlocksGuidance)
+            if (IsCameraRecoveryCovered ||
+                ARCameraSpatialController.GetRouteObstruction(NavigationDestinationBridge.Current.Version).BlocksGuidance)
             {
                 locatorConfirmation.Reset();
                 routeLocatorPanel.IsVisible = false;
@@ -2093,7 +2104,7 @@ namespace RescuAR.App.Views.Camera
                     pageIsVisible && !cameraMapWindowStopped && !emergencyAdvisoryVisible &&
                     !safeZoneConfirmed && !routeHazardBlocksGuidance && destination.IsAvailable &&
                     destination.Version == trip && acceptedRoute is not null && progress.HasRoute;
-                if (canShowTurn && !dynamicRerouteInProgress && !cameraPipelineTerminalFailureVisible &&
+                if (canShowTurn && !dynamicRerouteInProgress && !cameraPipelineTerminalFailureVisible && !IsCameraRecoveryCovered &&
                     lastArGuidanceConfidence.AllowsRouteGeometry && !arPositionObservationHeld &&
                     !ARCameraSpatialController.GetRouteObstruction(trip).BlocksGuidance)
                 {
@@ -2117,7 +2128,7 @@ namespace RescuAR.App.Views.Camera
             var arrivalCard = GetArrivalCard(NavigationDestinationBridge.Current, NavigationClock.UtcNow);
             if (TryShowArrivalCue(arrivalCard))
             {
-                routeObstructionPanel.IsVisible = false;
+                RefreshRouteObstructionControl(trip, false, false);
                 PresentArTrackingStatusBanner(presented is { } arrivalView &&
                     IsCurrentPresentedGuidance(acceptedRoute!, trip, arrivalView, confirmManeuver: false)
                     ? arrivalView : null);
@@ -2129,9 +2140,9 @@ namespace RescuAR.App.Views.Camera
             if (ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active)
                 canShowTurn = false;
 #endif
-            RefreshRouteObstructionControl(trip, canShowTurn && !dynamicRerouteInProgress);
             if (!canShowTurn || dynamicRerouteInProgress)
             {
+                routeObstructionPanel.IsVisible = false;
                 PresentArTrackingStatusBanner(null);
                 RefreshRouteLocatorCue(null);
                 ClearPresentedTurnGuidance();
@@ -2143,6 +2154,7 @@ namespace RescuAR.App.Views.Camera
 
             if (TryShowDestinationAccess(acceptedRoute))
             {
+                RefreshRouteObstructionControl(trip, false, false);
                 PresentArTrackingStatusBanner(null);
                 ClearPresentedTurnGuidance();
                 return;
@@ -2158,17 +2170,25 @@ namespace RescuAR.App.Views.Camera
             // both cues against the same presentation before updating the UI.
             if (presented is { } prior && !IsCurrentPresentedGuidance(acceptedRoute!, trip, prior, hasPresentedTurn))
                 presented = null;
-            PresentArTrackingStatusBanner(presented);
+            bool relativeCueVisible = !IsCameraRecoveryCovered && ARCameraPresentationPolicy.HasPresentedRelativeCue(trip);
+            RefreshRouteObstructionControl(trip, presented is { RouteVisible: true }, relativeCueVisible);
+            PresentArTrackingStatusBanner(presented, relativeCueVisible);
             RefreshRouteLocatorCue(presented);
+            if (presented is { RouteVisible: true } || relativeCueVisible)
+                LogFirstRouteStartupPresentation(trip, acceptedRoute,
+                    cue: relativeCueVisible ? "first-direction-only-cue" : "first-ground-cue");
             if (presented.HasValue && hasPresentedTurn)
             {
                 ApplyPrototypeTurnGuidance(guidance, horizon);
                 SetTurnGuidanceVisible(true);
+                LogFirstRouteStartupPresentation(trip, acceptedRoute, maneuver: true);
                 return;
             }
             if (presented is not { RouteVisible: true } || !HasCurrentGuidancePosition(progress, NavigationClock.UtcNow))
                 ClearPresentedTurnGuidance();
-            if (!TryShowGeographicRecoveryGuidance(acceptedRoute, trip))
+            if (TryShowGeographicRecoveryGuidance(acceptedRoute, trip))
+                LogFirstRouteStartupPresentation(trip, acceptedRoute, maneuver: true);
+            else
             {
                 if (!string.IsNullOrEmpty(_lastSpokenInstruction)) CancelCameraInstructionSpeech();
                 SetTurnGuidanceVisible(false);
@@ -2986,6 +3006,8 @@ namespace RescuAR.App.Views.Camera
                 true;
             ARRouteRenderer.PresentedGuidanceChanged -= OnPresentedGuidanceChanged;
             ARRouteRenderer.PresentedGuidanceChanged += OnPresentedGuidanceChanged;
+            ARCameraPresentationPolicy.RelativeCuePresentationChanged -= OnPresentedGuidanceChanged;
+            ARCameraPresentationPolicy.RelativeCuePresentationChanged += OnPresentedGuidanceChanged;
             ARCameraSpatialController.RouteObstructionChanged -= OnPresentedGuidanceChanged;
             ARCameraSpatialController.RouteObstructionChanged += OnPresentedGuidanceChanged;
             RefreshForegroundLocationOwnership();
@@ -3087,6 +3109,7 @@ namespace RescuAR.App.Views.Camera
                 false;
             ClearRelativeChevronCue(requireFreshFix: true);
             ARRouteRenderer.PresentedGuidanceChanged -= OnPresentedGuidanceChanged;
+            ARCameraPresentationPolicy.RelativeCuePresentationChanged -= OnPresentedGuidanceChanged;
             ARCameraSpatialController.RouteObstructionChanged -= OnPresentedGuidanceChanged;
             locatorConfirmation.Reset();
             ClearPresentedTurnGuidance();
@@ -3166,33 +3189,17 @@ namespace RescuAR.App.Views.Camera
         private void OnArCoreLifecycleChanged(
             ArCoreLifecycleSnapshot snapshot)
         {
-            if (IsTerminalCameraPipelineFailure(
-                    snapshot.Failure))
-            {
-                Dispatcher.Dispatch(
-                    () =>
-                    {
-                        if (_arCoreService.LifecycleSnapshot != snapshot) return;
-                        ApplyTerminalCameraPipelineFailure(snapshot.Failure);
-                    });
-
-                return;
-            }
-
-            if (snapshot.State !=
-                ArCoreLifecycleState.Running)
-            {
-                return;
-            }
-
             Dispatcher.Dispatch(
                 () =>
                 {
                     if (_arCoreService.LifecycleSnapshot != snapshot) return;
-                    cameraPipelineTerminalFailureVisible =
-                        false;
+                    if (IsTerminalCameraPipelineFailure(snapshot.Failure))
+                        ApplyTerminalCameraPipelineFailure(snapshot.Failure);
+                    else if (snapshot.State == ArCoreLifecycleState.Running)
+                        cameraPipelineTerminalFailureVisible = false;
 
-                    if (pageIsVisible &&
+                    RefreshCameraStartupPresentation();
+                    if (snapshot.State == ArCoreLifecycleState.Running && pageIsVisible &&
                         currentCameraModuleView !=
                             CameraModuleViewMode.Map2D)
                     {
@@ -3709,6 +3716,7 @@ namespace RescuAR.App.Views.Camera
             routeRequestInProgress =
                 true;
             routeStartupStartedAt = NavigationClock.UtcNow;
+            ResetRouteStartupMilestones(destination.Version);
             routeStartupFirstVisibleLogged = false;
             routeStartupPublishedVersion = -1;
             routeStartupFailureMessage = null;
@@ -3856,6 +3864,7 @@ namespace RescuAR.App.Views.Camera
                 }
 
                 routeStartupGpsRetryPending = false;
+                LogRouteStartupMilestone(destination.Version, "eligible-location");
                 Log.Info(
                     RoutingLogTag,
                     "navigation route-start location selected: " +
@@ -3946,6 +3955,8 @@ namespace RescuAR.App.Views.Camera
                     RouteHazardGeometry.RouteAvoidsHazardsFromOrigin(pendingInitialRoute, origin, startupHazards) &&
                     NavigationClock.UtcNow - pendingInitialRouteAt <
                         TimeSpan.FromMinutes(2);
+                LogRouteStartupMilestone(destination.Version,
+                    reuseComputedRoute ? "provider-reused" : "provider-request");
                 Task<RouteResult?> routeWork = reuseComputedRoute
                     ? Task.FromResult(pendingInitialRoute)
                     : _mldArIntegrationService.RequestRouteWithDeferredRoadApproachAsync(
@@ -3974,6 +3985,7 @@ namespace RescuAR.App.Views.Camera
                 try
                 {
                     route = await routeWork;
+                    LogRouteStartupMilestone(destination.Version, "provider-result", route);
                 }
                 catch
                 {
@@ -4143,6 +4155,7 @@ namespace RescuAR.App.Views.Camera
                 _headingRevalidationPolicy.Reset("new geographic route accepted");
 
                 RetainRouteAfterNetworkLoss("initial route accepted");
+                LogRouteStartupMilestone(destination.Version, "route-applied", route);
                 UpdateTurnGuidance();
 
                 StartRouteProgress();

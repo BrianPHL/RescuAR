@@ -2,7 +2,8 @@ using RescuAR.MAUI.Services;
 
 namespace RescuAR.MAUI.Services.Navigation;
 
-internal readonly record struct CameraStartupPresentation(bool Visible, bool Busy, string Title, string Message)
+internal readonly record struct CameraStartupPresentation(bool Visible, bool Busy, string Title, string Message,
+    bool IsRecovery = false)
 {
     public static string? GetFailureMessage(ArCoreLifecycleSnapshot lifecycle, bool terminalPipelineFailure)
     {
@@ -44,42 +45,46 @@ internal readonly record struct CameraStartupRun(long Session, long Graphics)
 }
 
 /// <summary>
-/// Startup ends after the first qualified camera texture for this active run.
-/// Brief conversion gaps must not turn a startup cover into a frame monitor.
-/// Rendering and spatial consumers retain their independent freshness gates.
+/// Startup and recovery end on a recent presentation from the current run.
+/// Camera textures that never reach the display cannot clear the cover.
 /// </summary>
 internal sealed class CameraStartupState
 {
-    private CameraStartupRun? readyRun;
+    private bool hasPresented;
     private long? missingSince;
 
-    public CameraStartupPresentation Update(bool active, bool running, bool freshTexture,
-        CameraStartupRun run, TimeSpan waiting, string? failure = null, long? monotonicNow = null,
-        bool recentPresentation = false)
+    public CameraStartupPresentation Update(bool active, bool running, bool recentPresentation,
+        CameraStartupRun run, TimeSpan waiting, string? failure = null, long? monotonicNow = null)
     {
-        if (!active || !running || readyRun != run || freshTexture || recentPresentation || !string.IsNullOrWhiteSpace(failure))
-            missingSince = null;
-        if (!active || !running || !run.IsValid || !string.IsNullOrWhiteSpace(failure))
-            readyRun = null;
-        else if (freshTexture)
-            readyRun = run;
-        else if (readyRun != run)
-            readyRun = null;
-
-        // Keep brief GPU conversion gaps invisible. A sustained interruption
-        // needs an honest recovery cover rather than a frozen camera image.
-        if (readyRun == run && !freshTexture && !recentPresentation && monotonicNow.HasValue)
+        if (!active)
         {
-            if (missingSince > monotonicNow) missingSince = null;
-            missingSince ??= monotonicNow;
-            long elapsed = monotonicNow.Value - missingSince.Value;
-            if (elapsed >= 20_000)
-                return new(true, false, "Camera view interrupted",
-                    "Switch to 2D Map to continue. The live view will return when ready.");
-            if (elapsed >= 2_000)
-                return new(true, true, "Recovering camera view…", "Keep the street in view while the camera recovers.");
+            hasPresented = false;
+            missingSince = null;
+            return default;
         }
-        return CameraStartupPresentation.Resolve(active, running,
-            run.IsValid && readyRun == run, waiting, failure);
+
+        if (!string.IsNullOrWhiteSpace(failure))
+            return new(true, false, "Camera unavailable", failure, IsRecovery: hasPresented);
+
+        if (running && run.IsValid && recentPresentation)
+        {
+            hasPresented = true;
+            missingSince = null;
+            return default;
+        }
+
+        if (!hasPresented)
+            return CameraStartupPresentation.Resolve(active, running, false, waiting);
+
+        if (monotonicNow is long now)
+        {
+            if (missingSince is null || missingSince > now) missingSince = now;
+            if (now - missingSince.Value >= 20_000)
+                return new(true, false, "Camera view interrupted",
+                    "Switch to 2D Map to continue. The live view will return when ready.", IsRecovery: true);
+        }
+
+        return new(true, true, "Recovering camera view…", "Keep the street in view while the camera recovers.",
+            IsRecovery: true);
     }
 }

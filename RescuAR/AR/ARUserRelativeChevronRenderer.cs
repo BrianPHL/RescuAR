@@ -32,20 +32,20 @@ internal static class ARUserRelativeChevronRenderer
         return cue.Root;
     }
 
-    internal static void ProcessDrawThreadWork(long graphicsGeneration, long trip,
+    internal static ARUserRelativeChevronBridge.CueSnapshot ProcessDrawThreadWork(long graphicsGeneration, long trip,
         in ARCameraPoseBridge.SpatialSnapshot frame, DrawBlocker blocker)
     {
         var visual = Volatile.Read(ref current);
-        if (visual is null || visual.GraphicsGeneration != graphicsGeneration) return;
+        if (visual is null || visual.GraphicsGeneration != graphicsGeneration) return default;
         if (blocker != DrawBlocker.None)
         {
             visual.SetDrawState(0, trip, blocker);
-            return;
+            return default;
         }
         if (!ARUserRelativeChevronBridge.TryGetForDraw(trip, frame, Environment.TickCount64, out var cue))
         {
             visual.SetDrawState(0, trip, DrawBlocker.CueUnavailable);
-            return;
+            return default;
         }
 
         if (visual.Frame != frame.Version || visual.Direction != cue.Direction)
@@ -53,7 +53,7 @@ internal static class ARUserRelativeChevronRenderer
             if (!TryGetCuePose(frame, out var center, out var orientation))
             {
                 visual.SetDrawState(0, trip, DrawBlocker.InvalidPose);
-                return;
+                return default;
             }
             visual.Transform.LocalPosition = new(center.X, center.Y, center.Z);
             if (visual.Direction != cue.Direction)
@@ -78,6 +78,7 @@ internal static class ARUserRelativeChevronRenderer
         if (visual.Style.Update())
             foreach (var mark in visual.Marks) mark.Edges.IsEnabled = visual.Style.EdgesEnabled;
         visual.SetDrawState(count, trip, DrawBlocker.None);
+        return cue;
     }
 
     internal static bool TryGetCueCenter(in ARCameraPoseBridge.SpatialSnapshot frame, out Position3 center) =>

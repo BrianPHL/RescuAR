@@ -25,6 +25,53 @@ public partial class CameraPage
     private string? lastGeographicRouteTrace;
     private ARCameraPoseBridge.SpatialSnapshot lastFieldReference;
     private string? lastNavigationUiTrace;
+    private bool firstStartupManeuverLogged;
+    private bool firstStartupCueLogged;
+
+    [System.Diagnostics.Conditional("RESCUAR_DIAGNOSTICS")]
+    private void LogRouteStartupMilestone(long trip, string stage, RouteResult? route = null, long? observedAt = null)
+    {
+        long at = observedAt ?? Environment.TickCount64;
+        double elapsed = routeStartupStartedAt is { } started
+            ? (NavigationClock.AtMonotonicMilliseconds(at) - started).TotalMilliseconds : -1;
+        var generation = ARRenderGenerationBridge.Current;
+        AndroidLog.Info(RoutingLogTag, $"NAV_ROUTE_STARTUP stage={stage}; atMs={at}; intentElapsedMs={elapsed:F0}; " +
+            $"trip={trip}; provider={route?.Provenance.Provider.ToString() ?? "pending"}; view={currentCameraModuleView}; " +
+            $"session={generation.SessionGeneration}; graphics={generation.GraphicsGeneration}; geometry={generation.GeometryGeneration}.");
+    }
+
+    [System.Diagnostics.Conditional("RESCUAR_DIAGNOSTICS")]
+    private void ResetRouteStartupMilestones(long trip)
+    {
+        firstStartupManeuverLogged = false;
+        firstStartupCueLogged = false;
+        LogRouteStartupMilestone(trip, "intent");
+    }
+
+    [System.Diagnostics.Conditional("RESCUAR_DIAGNOSTICS")]
+    private void LogCameraStartupPresentation(ARRenderGenerationToken generation, bool recovered)
+    {
+        if (ARCameraPresentationPolicy.TryGetLastPresentation(generation, out _, out long completedAt))
+            LogRouteStartupMilestone(NavigationDestinationBridge.Current.Version,
+                recovered ? "camera-recovered" : "first-camera", activeRoute, completedAt);
+    }
+
+    [System.Diagnostics.Conditional("RESCUAR_DIAGNOSTICS")]
+    private void LogFirstRouteStartupPresentation(long trip, RouteResult? route, bool maneuver = false, string? cue = null)
+    {
+        if (routeStartupStartedAt is null || route is null || trip != activeDestinationVersion ||
+            !ReferenceEquals(route, activeRoute)) return;
+        if (maneuver && !firstStartupManeuverLogged)
+        {
+            firstStartupManeuverLogged = true;
+            LogRouteStartupMilestone(trip, "first-maneuver", route);
+        }
+        if (cue is not null && !firstStartupCueLogged)
+        {
+            firstStartupCueLogged = true;
+            LogRouteStartupMilestone(trip, cue, route);
+        }
+    }
 
     [System.Diagnostics.Conditional("RESCUAR_DIAGNOSTICS")]
     private void AttachNavigationUiDiagnostics()

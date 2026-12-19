@@ -544,6 +544,7 @@ public partial class CameraPage
             ? "Check the entrance and your position"
             : $"{guidance.RemainingRouteMeters:F0} m remaining to {activeDestinationName}");
         SetTurnGuidanceVisible(true);
+        LogFirstRouteStartupPresentation(destination.Version, route, maneuver: true);
         TrySpeakGuidanceCue(guidance, text);
     }
 

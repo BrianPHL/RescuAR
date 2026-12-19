@@ -707,8 +707,9 @@ public static partial class ARCameraSpatialController
     }
 
     internal static ARRouteRenderer.PresentedGuidanceSnapshot ProcessDrawThreadWork(
-        long drawGraphicsGeneration, ARFrameMetadata cameraFrame)
+        long drawGraphicsGeneration, ARFrameMetadata cameraFrame, out ARUserRelativeChevronBridge.CueSnapshot relativeCue)
     {
+        relativeCue = default;
         Transform3D? camera;
         Camera3D? camera3D;
         Entity? capsule;
@@ -1262,7 +1263,7 @@ public static partial class ARCameraSpatialController
             relativeBlocker = ARUserRelativeChevronRenderer.DrawBlocker.Pavement;
         if (obstruction.BlocksGuidance)
             relativeBlocker = ARUserRelativeChevronRenderer.DrawBlocker.Obstruction;
-        ARUserRelativeChevronRenderer.ProcessDrawThreadWork(drawGraphicsGeneration, destinationVersion, frame,
+        relativeCue = ARUserRelativeChevronRenderer.ProcessDrawThreadWork(drawGraphicsGeneration, destinationVersion, frame,
             relativeBlocker);
         var guidance = ARRouteRenderer.CaptureGuidanceDraw(
             route.IsEnabled && trackingValid && headingTrusted && !roadDiagnostic.Active,

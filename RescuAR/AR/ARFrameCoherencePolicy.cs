@@ -55,12 +55,13 @@ public static class ARFrameCoherencePolicy
             ref lastCameraPoseSkewNanoseconds,
             skewNanoseconds);
 
-        if (accepted)
+        if (accepted && ARCameraPresentationPolicy.IsAfterRecovery(frame.Metadata))
         {
             Interlocked.Increment(ref acceptedCameraPosePairs);
         }
         else
         {
+            accepted = false;
             Interlocked.Increment(ref rejectedCameraPosePairs);
             frame = ARCameraPoseBridge.SpatialSnapshot.Unavailable;
         }

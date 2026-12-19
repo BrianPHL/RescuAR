@@ -55,6 +55,7 @@ public partial class CameraPage
             bool blocked = !pageIsVisible || cameraMapWindowStopped ||
                 currentCameraModuleView != CameraModuleViewMode.ArCamera ||
                 cameraPipelineTerminalFailureVisible || lowLightFallbackActive ||
+                !ARCameraPresentationPolicy.HasRecentPresentation(frame.Generation, monotonicNow) ||
                 emergencyAdvisoryVisible || safeZoneConfirmed || dynamicRerouteInProgress ||
                 routeHazardBlocksGuidance || IsIndoorRouteTestModeEnabled ||
                 ARRouteRenderer.CurrentRoadDiagnosticPlacement.Active ||

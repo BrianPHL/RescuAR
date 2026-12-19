@@ -55,6 +55,7 @@ public static partial class ARRouteRenderer
             guidance.CameraFrame.CameraZoomRatio == frame.Metadata.CameraZoomRatio &&
             guidance.PresentedAt <= now &&
             guidance.CameraFrame.IsFresh(ARCameraTextureBridge.MaximumTextureAgeMilliseconds, now) &&
+            ARCameraPresentationPolicy.IsAfterRecovery(guidance.CameraFrame) &&
             ARCameraPoseBridge.IsCurrentTrackingFrame(frame) && ARRouteBridge.Current.Version == route.Version &&
             (!MldGuidanceBridge.AppliesTo(route) || MldGuidanceBridge.CanRenderPath(route, frame, route.DestinationVersion)))
             return true;
@@ -165,6 +166,7 @@ public static partial class ARRouteRenderer
         {
             var previous = presentedGuidance;
             if (!ARRenderGenerationBridge.IsCurrent(cameraFrame.Generation) ||
+                !ARCameraPresentationPolicy.IsAfterRecovery(cameraFrame) ||
                 (lastCompletedGuidanceFrame.Generation == cameraFrame.Generation &&
                     lastCompletedGuidanceFrame.FrameTimestamp > cameraFrame.FrameTimestamp))
                 return;
@@ -201,6 +203,7 @@ public static partial class ARRouteRenderer
         lock (sync) held = presentedGuidance;
         if (!held.HasNavigableGeometry || held.Generation.GraphicsGeneration != graphicsGeneration) return;
         if (held.CameraFrame.IsFresh(ARCameraTextureBridge.MaximumTextureAgeMilliseconds, now) &&
+            ARCameraPresentationPolicy.IsAfterRecovery(held.CameraFrame) &&
             ARRenderGenerationBridge.IsCurrent(held.Generation) &&
             ARRouteBridge.Current.Version == held.RouteVersion) return;
 

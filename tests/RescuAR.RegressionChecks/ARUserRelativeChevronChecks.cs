@@ -10,7 +10,7 @@ internal static class ARUserRelativeChevronChecks
         var camera = new Vector3(10, 1.5f, -7);
         var generation = new ARRenderGenerationToken(1, 2, 3);
         var frame = Frame(generation, camera, Quaternion.Identity);
-        var cue = new ARUserRelativeChevronBridge.CueSnapshot(10, generation, 4, 5, Vector2.UnitX, 2, 1500);
+        var cue = new ARUserRelativeChevronBridge.CueSnapshot(10, generation, 4, 5, Vector2.UnitX, 2, 1500, frame.Metadata);
         check(cue.IsFor(10, frame, 1499) &&
             !cue.IsFor(11, frame, 1499) && !cue.IsFor(10, frame, 1501),
             "user-relative chevrons are scoped to a live trip and expire");

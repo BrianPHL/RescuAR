@@ -68,7 +68,17 @@ public partial class MyApplication
             ARCameraBackgroundBehavior.ProcessDrawThreadWork(drawGraphicsGeneration);
 
             var guidance = ARCameraSpatialController.ProcessDrawThreadWork(
-                drawGraphicsGeneration, camera.Metadata);
+                drawGraphicsGeneration, camera.Metadata, out var relativeCue);
+
+            // Recovery can start while the scene is being prepared. It cannot
+            // cancel a native present already in flight, but this draw must not start one.
+            if (!ARCameraPresentationPolicy.CanPresent(drawGraphicsGeneration, camera.Metadata,
+                    camera.Texture is not null, Environment.TickCount64))
+            {
+                WasArDrawSkipped = true;
+                ARRouteRenderer.ExpireGuidanceDraw(drawGraphicsGeneration, Environment.TickCount64);
+                return;
+            }
 
 #if RESCUAR_DIAGNOSTICS
             long profileRun = drawGraphicsGeneration > 0 ? ARPerformanceProfile.CurrentRun : 0;
@@ -81,9 +91,11 @@ public partial class MyApplication
                 long now = Environment.TickCount64;
 #if RESCUAR_DIAGNOSTICS
                 ARPerformanceProfile.RecordElapsed(profileRun, ARPerformanceProfile.Metric.SceneDrawPresent, sceneDrawStarted);
+#endif
+                if (!ARCameraPresentationPolicy.RecordPresented(camera.Metadata, now, relativeCue)) return;
+#if RESCUAR_DIAGNOSTICS
                 ARPerformanceProfile.RecordPresentation(profileRun, camera.Metadata, now);
 #endif
-                ARCameraPresentationPolicy.RecordPresented(camera.Metadata, now);
                 ARUserRelativeChevronRenderer.ReportCompletedDraw(drawGraphicsGeneration);
                 ARRouteRenderer.CompleteGuidanceDraw(guidance, camera.Metadata, now);
             }

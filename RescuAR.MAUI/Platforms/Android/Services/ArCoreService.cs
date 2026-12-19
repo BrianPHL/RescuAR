@@ -1095,7 +1095,7 @@ public sealed partial class ArCoreService : IArCoreService
                     cancellationToken);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             // Expected during normal shutdown.
         }
@@ -1104,6 +1104,7 @@ public sealed partial class ArCoreService : IArCoreService
             Log.Error(
                 Tag,
                 $"Automatic ARCore frame loop terminated: {exception}");
+            HandleUnexpectedCameraFrameLoopExit(sessionGeneration, exception, cancellationToken);
         }
         finally
         {
@@ -1291,6 +1292,7 @@ public sealed partial class ArCoreService : IArCoreService
                 return missingFrame;
             }
 
+            RecordCameraFrameStage(CameraFrameStage.Acquired, frameMetadata, publicationCycle, Environment.TickCount64);
             RecordProcessedFrame();
 
             ArCoreCamera camera =
@@ -1430,7 +1432,7 @@ public sealed partial class ArCoreService : IArCoreService
                 var completedTexture = importer?.TryCompletePendingImport();
                 if (completedTexture is null) return true;
                 pendingCameraConversionMetadata = null;
-                RecordCameraConversionCompleted();
+                RecordCameraConversionCompleted(submittedMetadata, pendingCameraConversionCycle);
                 if (!CanPublishCameraFrame(submittedMetadata.Generation, pendingCameraConversionCycle)) return true;
                 if (Environment.TickCount64 - cameraConversionStartedAt >
                     ARCameraTextureBridge.MaximumTextureAgeMilliseconds)
@@ -1494,12 +1496,16 @@ public sealed partial class ArCoreService : IArCoreService
             try
             {
                 cameraConversionStartedAt = Environment.TickCount64;
+                RecordCameraFrameStage(CameraFrameStage.ConversionStarted, pendingFrame.Metadata, pendingFrame.PublicationCycle,
+                    cameraConversionStartedAt);
                 var texture =
                     importer.Import(
                         pendingFrame.HardwareBuffer,
                         pendingFrame.CameraUv,
                         pendingFrame.OutputWidth,
                         pendingFrame.OutputHeight);
+                RecordCameraFrameStage(CameraFrameStage.Submitted, pendingFrame.Metadata, pendingFrame.PublicationCycle,
+                    Environment.TickCount64);
 
                 if (texture is null)
                 {
@@ -1512,7 +1518,7 @@ public sealed partial class ArCoreService : IArCoreService
                     return true;
                 }
 
-                RecordCameraConversionCompleted();
+                RecordCameraConversionCompleted(pendingFrame.Metadata, pendingFrame.PublicationCycle);
                 if (!CanPublishCameraFrame(pendingFrame.Metadata.Generation, pendingFrame.PublicationCycle)) return true;
                 RecordCameraImportSuccess();
 
@@ -1550,10 +1556,12 @@ public sealed partial class ArCoreService : IArCoreService
         pendingFrame?.Dispose();
     }
 
-    private void RecordCameraConversionCompleted()
+    private void RecordCameraConversionCompleted(ARFrameMetadata metadata, long publicationCycle)
     {
         Interlocked.Increment(ref completedCameraConversions);
-        long elapsed = Math.Max(0, Environment.TickCount64 - cameraConversionStartedAt);
+        long now = Environment.TickCount64;
+        RecordCameraFrameStage(CameraFrameStage.Converted, metadata, publicationCycle, now);
+        long elapsed = Math.Max(0, now - cameraConversionStartedAt);
         long previous = Interlocked.Read(ref maximumCameraConversionMilliseconds);
         while (elapsed > previous)
         {
@@ -3917,22 +3925,18 @@ public sealed partial class ArCoreService : IArCoreService
 
     private void ActivateRenderGenerationIfReady()
     {
-        ARRenderGenerationToken token =
-            CaptureRenderGeneration(
-                Interlocked.Read(ref currentSessionGeneration));
-
-        if (!token.IsValid ||
-            graphicsContext is null ||
-            !runIntent.ShouldRun ||
-            session is null ||
-            sessionPaused)
+        lock (lifecycleStateLock)
         {
-            return;
-        }
+            var run = CurrentCameraFrameRun();
+            var token = CaptureRenderGeneration(run.Session);
+            if (!token.IsValid || graphicsContext is null || !runIntent.ShouldRun ||
+                session is null || sessionPaused ||
+                scheduledFrameRecovery == (run, Interlocked.Read(ref cameraFramePublicationCycle)))
+                return;
 
-        ARRenderGenerationBridge.Activate(token);
-        ARCameraTextureBridge.ResumeProcessing(
-            token.GraphicsGeneration);
+            ARRenderGenerationBridge.Activate(token);
+            ARCameraTextureBridge.ResumeProcessing(token.GraphicsGeneration);
+        }
     }
 
     private static IArCameraFrameImporter CreateImporter(

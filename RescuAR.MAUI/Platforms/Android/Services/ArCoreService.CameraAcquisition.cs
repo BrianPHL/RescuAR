@@ -10,6 +10,14 @@ public sealed partial class ArCoreService
     private readonly object cameraAcquisitionSync = new();
     private (ArCameraFrameRun Run, long Cycle)? scheduledFrameRecovery;
 
+    private enum CameraFrameStage { Acquired, ConversionStarted, Submitted, Converted }
+
+#if RESCUAR_DIAGNOSTICS
+    private readonly object cameraFrameStagesSync = new();
+    private readonly CameraFrameStageStamp[] cameraFrameStages = new CameraFrameStageStamp[Enum.GetValues<CameraFrameStage>().Length];
+    private readonly record struct CameraFrameStageStamp(ARFrameMetadata Metadata, long Cycle, long At);
+#endif
+
     private readonly record struct CameraFrameAttempt(ArCameraFrameRun Run, long PublicationCycle,
         ArCameraFrameAcquisitionEvent Event, Exception? Error = null);
 
@@ -91,19 +99,90 @@ public sealed partial class ArCoreService
 
     private bool TryScheduleCameraFrameRecovery(CameraFrameAttempt attempt, ArCameraFrameAcquisitionDecision decision)
     {
+        ARRenderGenerationToken generation;
+        long now;
         lock (lifecycleStateLock)
         {
             if (!OwnsCameraFrameRun(attempt.Run) || sessionPaused ||
                 attempt.PublicationCycle != Interlocked.Read(ref cameraFramePublicationCycle)) return false;
             scheduledFrameRecovery = (attempt.Run, attempt.PublicationCycle);
+            generation = ARRenderGenerationBridge.Current;
+            now = Environment.TickCount64;
+            // Hide this generation immediately. The native owner may still
+            // need to wait for the worker or draw-thread conversion to drain.
+            ARCameraPresentationPolicy.BeginRecovery(generation, now);
+            ARRenderGenerationBridge.Suspend(attempt.Run.Session, attempt.Run.Graphics);
+            ARCameraTextureBridge.SuspendProcessing(TimeSpan.Zero);
             // Mark the producer as retiring before a competing start request
             // can mistake it for a healthy loop. The watchdog cannot release
             // the native update gate or close a camera it does not own.
             RequestCameraFrameLoopRetirement();
         }
+        LogCameraRecoveryStages(attempt, decision, generation, now);
         TrackTransition(Task.Run(() => RecoverFrameAcquisitionAsync(attempt, decision)),
             "ARCore frame acquisition");
         return true;
+    }
+
+    [System.Diagnostics.Conditional("RESCUAR_DIAGNOSTICS")]
+    private void RecordCameraFrameStage(CameraFrameStage stage, ARFrameMetadata metadata, long cycle, long now)
+    {
+#if RESCUAR_DIAGNOSTICS
+        lock (cameraFrameStagesSync) cameraFrameStages[(int)stage] = new(metadata, cycle, now);
+#endif
+    }
+
+    [System.Diagnostics.Conditional("RESCUAR_DIAGNOSTICS")]
+    private void LogCameraRecoveryStages(CameraFrameAttempt attempt, ArCameraFrameAcquisitionDecision decision,
+        ARRenderGenerationToken generation, long now)
+    {
+#if RESCUAR_DIAGNOSTICS
+        CameraFrameStageStamp acquired, conversionStarted, submitted, converted;
+        lock (cameraFrameStagesSync)
+        {
+            acquired = cameraFrameStages[(int)CameraFrameStage.Acquired];
+            conversionStarted = cameraFrameStages[(int)CameraFrameStage.ConversionStarted];
+            submitted = cameraFrameStages[(int)CameraFrameStage.Submitted];
+            converted = cameraFrameStages[(int)CameraFrameStage.Converted];
+        }
+        bool hasPresent = ARCameraPresentationPolicy.TryGetLastPresentation(generation,
+            out var presented, out long presentedAt) && presentedAt <= now;
+        Log.Warn(Tag, $"ARCORE_CAMERA_FREEZE atMs={now}; reason={attempt.Event}; action={decision.Action}; " +
+            $"session={attempt.Run.Session}; graphics={attempt.Run.Graphics}; geometry={generation.GeometryGeneration}; " +
+            $"request={attempt.Run.Request}; cycle={attempt.PublicationCycle}; " +
+            $"{Stage("acquired", acquired)}; {Stage("convertStarted", conversionStarted)}; " +
+            $"{Stage("submitted", submitted)}; {Stage("converted", converted)}; " +
+            $"presentedNs={(hasPresent ? presented.FrameTimestamp : -1)}; " +
+            $"presentedAgeMs={(hasPresent ? now - presentedAt : -1)}; " +
+            $"thermal={ARPowerThermalPolicy.CurrentDecision.ThermalSeverity}.");
+
+        string Stage(string name, CameraFrameStageStamp stamp)
+        {
+            bool current = stamp.Metadata.IsValid && stamp.Metadata.Generation == generation &&
+                stamp.Cycle == attempt.PublicationCycle && stamp.At <= now;
+            return $"{name}Ns={(current ? stamp.Metadata.FrameTimestamp : -1)}; {name}AgeMs={(current ? now - stamp.At : -1)}";
+        }
+#endif
+    }
+
+    private void HandleUnexpectedCameraFrameLoopExit(long sessionGeneration, Exception error,
+        CancellationToken cancellationToken)
+    {
+        lock (cameraAcquisitionSync)
+        {
+            var run = CurrentCameraFrameRun();
+            long cycle = Interlocked.Read(ref cameraFramePublicationCycle);
+            if (cancellationToken.IsCancellationRequested || run.Session != sessionGeneration ||
+                !OwnsCameraFrameRun(run) || scheduledFrameRecovery == (run, cycle)) return;
+
+            // The loop is already exiting. A retry that waits for another
+            // iteration cannot recover it, so use the serialized interruption path.
+            var failure = ArCameraFrameAcquisitionPolicy.Classify(error) == ArCameraFrameAcquisitionEvent.FatalFailure
+                ? ArCameraFrameAcquisitionEvent.FatalFailure
+                : ArCameraFrameAcquisitionEvent.SessionInterrupted;
+            var attempt = new CameraFrameAttempt(run, cycle, failure, error);
+            TryScheduleCameraFrameRecovery(attempt, cameraFrameAcquisition.Observe(run, failure, Environment.TickCount64));
+        }
     }
 
     private void RequestCameraFrameLoopRetirement()

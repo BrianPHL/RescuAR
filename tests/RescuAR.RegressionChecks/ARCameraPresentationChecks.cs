@@ -20,21 +20,44 @@ internal static class ARCameraPresentationChecks
             check(!ARCameraPresentationPolicy.CanPresent(102, metadata, true, 1751) &&
                 !ARCameraPresentationPolicy.CanPresent(102, metadata, true, 999),
                 "stale and future acquisition timestamps cannot present a camera frame");
-            ARCameraPresentationPolicy.RecordPresented(metadata, 1000);
-            check(ARCameraPresentationPolicy.HasRecentPresentation(generation, 1500) &&
+            check(ARCameraPresentationPolicy.RecordPresented(metadata, 1000),
+                "the first current camera draw records a completion receipt");
+            check(!ARCameraPresentationPolicy.RecordPresented(metadata, 1490) &&
+                ARCameraPresentationPolicy.HasRecentPresentation(generation, 1500) &&
                 !ARCameraPresentationPolicy.HasRecentPresentation(generation, 1751),
-                "camera health observes actual completed presentation without extending its freshness budget");
+                "drawing the same camera image again cannot extend its acquisition freshness budget");
+            var newer = metadata with { FrameTimestamp = 9001, AcquiredAtMonotonicMilliseconds = 1510 };
+            check(ARCameraPresentationPolicy.RecordPresented(newer, 1520) &&
+                !ARCameraPresentationPolicy.RecordPresented(metadata, 1525),
+                "an out-of-order draw cannot replace a newer completed camera image");
+
+            ARCameraPresentationPolicy.BeginRecovery(generation, 1530);
+            ARRenderGenerationBridge.Suspend(generation.SessionGeneration, generation.GraphicsGeneration);
+            ARRenderGenerationBridge.Activate(generation);
+            var capturedAtRecovery = newer with { FrameTimestamp = 9002, AcquiredAtMonotonicMilliseconds = 1530 };
+            check(!ARCameraPresentationPolicy.HasRecentPresentation(generation, 1535) &&
+                !ARCameraPresentationPolicy.CanPresent(102, newer, true, 1535) &&
+                !ARCameraPresentationPolicy.RecordPresented(capturedAtRecovery, 1535),
+                "resuming the same render generation cannot revive an already presented or in-flight recovery frame");
+            var recovered = newer with { FrameTimestamp = 9003, AcquiredAtMonotonicMilliseconds = 1531 };
+            check(ARCameraPresentationPolicy.CanPresent(102, recovered, true, 1540) &&
+                !ARCameraPresentationPolicy.HasRecentPresentation(generation, 1540) &&
+                ARCameraPresentationPolicy.RecordPresented(recovered, 1540) &&
+                ARCameraPresentationPolicy.HasRecentPresentation(generation, 1540),
+                "a post-recovery frame becomes live only after its completed draw");
             check(!ARCameraPresentationPolicy.CanPresent(104, metadata, true, 1000),
                 "another graphics context cannot present the old camera texture");
             foreach (var changed in new[] { generation with { SessionGeneration = 104 },
                 generation with { GraphicsGeneration = 104 }, generation with { GeometryGeneration = 104 } })
             {
                 ARRenderGenerationBridge.Activate(changed);
-                check(!ARCameraPresentationPolicy.CanPresent(102, metadata, true, 1000),
+                check(!ARCameraPresentationPolicy.CanPresent(102, recovered, true, 1540) &&
+                    !ARCameraPresentationPolicy.HasRecentPresentation(changed, 1540),
                     "session, graphics or display changes invalidate camera presentation");
             }
-            ARRenderGenerationBridge.Invalidate();
-            check(!ARCameraPresentationPolicy.CanPresent(102, metadata, true, 1000),
+            ARRenderGenerationBridge.Activate(generation);
+            ARRenderGenerationBridge.Suspend(generation.SessionGeneration, generation.GraphicsGeneration);
+            check(!ARCameraPresentationPolicy.CanPresent(102, recovered, true, 1540),
                 "suspended AR processing cannot present retained camera content");
             check(ARCameraPresentationPolicy.CanPresent(0, default, false, 1000),
                 "ordinary desktop rendering does not acquire an Android camera requirement");
@@ -48,25 +71,26 @@ internal static class ARCameraPresentationChecks
         var state = new CameraStartupState();
         var run = new CameraStartupRun(1, 2);
         state.Update(true, true, true, run, TimeSpan.Zero, monotonicNow: 1000);
-        var view = state.Update(true, true, false, run, TimeSpan.Zero, monotonicNow: 1100);
-        check(!view.Visible, "a brief post-ready gap does not flash a recovery cover");
-        view = state.Update(true, true, false, run, TimeSpan.Zero, monotonicNow: 3099);
-        check(!view.Visible, "camera recovery cover waits two continuous seconds");
-        view = state.Update(true, true, false, run, TimeSpan.Zero, monotonicNow: 3100);
-        check(view.Visible && view.Busy && view.Title == "Recovering camera view…",
-            "a sustained missing camera frame shows recovery rather than frozen imagery or a skybox");
-        view = state.Update(true, true, false, run, TimeSpan.Zero, monotonicNow: 21_100);
-        check(view.Visible && !view.Busy && view.Message.Contains("2D Map"),
+        var view = state.Update(true, true, true, run, TimeSpan.Zero, monotonicNow: 1100);
+        check(!view.Visible, "a recent completed draw between polls avoids flashing the camera cover");
+        view = state.Update(true, true, false, run, TimeSpan.Zero, monotonicNow: 1751);
+        check(view.Visible && view.Busy && view.IsRecovery && view.Title == "Recovering camera view…",
+            "the first expired camera receipt immediately masks a stale composite");
+        view = state.Update(true, false, false, run, TimeSpan.Zero, monotonicNow: 1800);
+        check(view.Visible && view.IsRecovery, "pausing a previously live camera keeps its recovery cover");
+        var nextRun = run with { Graphics = 3 };
+        view = state.Update(true, true, false, nextRun, TimeSpan.Zero, monotonicNow: 21_751);
+        check(view.Visible && view.IsRecovery && !view.Busy && view.Message.Contains("2D Map"),
             "a prolonged interruption provides an actionable map fallback");
-        view = state.Update(true, true, true, run, TimeSpan.Zero, monotonicNow: 21_200);
-        check(!view.Visible, "a fresh recovered texture clears the recovery cover immediately");
-        state.Update(true, true, false, run, TimeSpan.Zero, monotonicNow: 22_000);
-        view = state.Update(true, true, false, run, TimeSpan.Zero, monotonicNow: 23_000);
-        check(!view.Visible, "separate short gaps cannot accumulate into a camera failure");
-        view = state.Update(true, true, false, run, TimeSpan.Zero, monotonicNow: 25_000, recentPresentation: true);
-        check(!view.Visible, "completed camera draws between UI polls prevent a false recovery cover during conversion");
-        state.Update(false, true, false, run, TimeSpan.Zero, monotonicNow: 23_100);
-        view = state.Update(true, true, false, run, TimeSpan.Zero, monotonicNow: 23_200, recentPresentation: true);
-        check(view.Visible && view.Title == "Preparing camera view…", "leaving AR clears recovery and still requires a fresh startup frame on return");
+        view = state.Update(true, true, true, nextRun, TimeSpan.Zero, monotonicNow: 21_800);
+        check(!view.Visible, "a fresh completed draw of the replacement graphics run clears recovery");
+        view = state.Update(true, true, false, nextRun, TimeSpan.Zero, monotonicNow: 23_000);
+        check(view.Visible && view.IsRecovery && view.Busy, "a separate interruption starts a new recovery interval");
+        state.Update(false, true, false, nextRun, TimeSpan.Zero, monotonicNow: 23_100);
+        view = state.Update(true, true, false, nextRun, TimeSpan.Zero, monotonicNow: 23_200);
+        check(view.Visible && !view.IsRecovery && view.Title == "Preparing camera view…",
+            "leaving AR clears recovery and still requires a fresh startup draw on return");
+        view = state.Update(true, true, true, nextRun, TimeSpan.Zero, monotonicNow: 23_300);
+        check(!view.Visible, "the first draw completed after re-entry clears the startup cover");
     }
 }
