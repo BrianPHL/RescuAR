@@ -177,3 +177,105 @@ The [routing guide](../../RescuAR/Navigation/Routing/README.md),
   APK signature and native bridge checks passed. The embedded roads, points,
   manifest and policy match the field bundle. Device rendering, repeat stall
   timing, reroute latency and verified-entrance field checks remain pending.
+
+## December 19 recording audit and chevron shape
+
+Reviewed the supplied 2:19 screen recording of the MLD walk to Cordis Mariae
+School. Clip SHA-256:
+`fccd259ff2ead1cadb7666edffd5ffe5a7d693441be551953beecdbc40eedfbb`.
+The APK revision and matching logs are unknown. Times are positions in the clip.
+The baseline for the shape edit was `dev` at `3cb8f8f`.
+
+| Time | What the recording shows |
+| --- | --- |
+| 00:10.5–00:19 | The camera opens, a live feed appears with **Finding a walking route**, and the first unobscured instruction follows around 00:19. The clip cannot separate GPS, provider and presentation delays. |
+| 00:24–00:57 | Direction-only chevrons have uneven joints and read as two strokes at oblique angles. Some appear across a curb or clipped near the controls. The route bearing and a later turn in the maneuver card can legitimately differ. The apparent placement needs a test against known path geometry. |
+| 00:44–00:47.5, 01:23–01:27, 01:51–01:55 | The visible camera frame stalls and then jumps forward. The app reports recovery in each interval. At 00:47, the old chevrons and guide are still visible under the recovery banner. At 01:54.5 they clear before the live feed returns. |
+| 01:03–01:45 | The cue alternates between **Direction only** and **Mapped walking line unavailable**. At 01:23–01:25 the obstacle row and **Path blocked** appear with no visible chevrons and a walking-line fallback banner. |
+| 01:51–01:55 | A car is visible ahead during direction-only guidance. The status explicitly says obstacle checks are unavailable for this cue. Automatic detection, manual hold and the 2D handoff need separate trials. |
+| 02:00–02:13.5 | Approach reminders stack with the straight-ahead card. Manual confirmation appears at about 02:11.5 alongside an approximate 11 m reading. By 02:13.5, the result correctly reports user-confirmed arrival. |
+
+### Implemented in this follow-up
+
+- Ground and direction-only marks share one chevron design in
+  [ARChevronVisual](../../RescuAR/AR/ARChevronVisual.cs). Two intersecting boxes
+  per color layer became a connected cyan face with a centered apex, parallel
+  arms and capped ends. The teal border meets the face edge in the same plane.
+  The scene caches one mesh for each layer and the core remains visible when
+  the workload policy hides the outline. The [camera reference](../design/README.md)
+  informed the existing cyan/teal treatment. The renderer keeps the same
+  projection footprint and heading, including the ground visibility samples.
+- Added focused geometry checks for symmetry, depth, outline fit, triangle
+  winding and total area. A* and MLD continue to use their existing placement,
+  hazard, tracking and obstacle policies. The [routing guide](../../RescuAR/Navigation/Routing/README.md)
+  and [field procedure](../field-testing/README.md) still describe those contracts.
+
+### Implementation plan for the recorded issues
+
+1. **Establish a comparable field baseline.** Build one identified diagnostic
+   APK. Record its SHA-256, source, phone/OS/ARCore, Depth/workload mode, provider
+   and app/server dataset identities. Repeat the Cordis approach and the mapped
+   Marikina City Hall sidewalk and corner fixture. Take a synced screen recording,
+   field bundle and short performance trace. Align capture frames with the same
+   monotonic event clock. Capture at least three comparable walks per provider.
+2. **Fix stale camera presentation first.** Trace distinct frame IDs across
+   native acquire, conversion, render submission and completed presentation.
+   Use the stalls to distinguish camera acquisition, rendering and UI work in
+   `ArCoreService.CameraAcquisition` and `FrameBoundaryDisplay`. Invalidate the
+   old cue and mask stale composites when the presentation watchdog enters
+   recovery. Keep geographic directions and the 2D action available. Restore
+   the AR cue only after a fresh frame from the current graphics and trip
+   generations completes with qualified tracking. Check that recovery never
+   shows an old chevron or guide, including after AR → 2D → AR.
+3. **Publish one guidance presentation state.** Key the state to current route,
+   trip, frame and render generation. Drive the banner and obstacle status from
+   the presented cue in `CameraPage`. Keep **Resume AR** available during an
+   intentional manual hold, even while the cue is hidden. Log reason codes for
+   unavailable walking evidence, short gaps, invalid tracking, obstruction and
+   off-screen geometry. Retain an eligible cue through brief uncertainty only
+   within the existing confidence window. Hazards, confirmed obstruction and
+   invalid tracking must clear it immediately. Check each provider's transitions
+   between pavement, direction-only, geographic guidance and recovery.
+4. **Clarify bearing and obstruction behavior.** Evaluate the hovering renderer
+   at an angle, at a curb and beside the camera controls. Keep the projected
+   bearing tied to the route yaw, place the cue within a safe visible area, and
+   use text or the 2D route when a clear direction-only cue cannot be presented.
+   Distinguish a future maneuver from the current bearing and give hazard and
+   recovery status priority. On a qualified pavement cue, stage a clear path,
+   adjacent object and blocking object. Require compatible recent Depth for an
+   automatic hold. Verify manual hold/resume independently and ensure there is
+   no visual claim of a clear path when Depth is unavailable.
+5. **Measure startup and simplify arrival.** Timestamp route intent, first
+   presented camera frame, first eligible location, provider request/response,
+   route apply, first maneuver and first useful AR draw. Measure the largest
+   delay across controlled cold and warm starts before changing waits. Keep
+   confirmed directions available while the camera qualifies. Use one approach
+   action and distance label when the arrival card is eligible. Check that
+   verification still requires the reviewed entrance and measured approach,
+   and that explicit confirmation stays reachable in AR and 2D and is labeled
+   as user-confirmed.
+6. **Gate field acceptance on both providers.** Use offline A* and online MLD
+   with matching verified data on the same safe segments. Require a clean apex
+   and notch in ground and direction-only modes, including low-workload mode.
+   Compare straight approach, corner, pan and pavement transition. Repeat
+   tracking recovery, 2D handoff, actual reroute and manual arrival. Compare
+   camera gaps, startup milestones and cue transitions against the recorded
+   baseline. Include the approach with no qualifying walking line, where the
+   correct result is geographic directions and 2D. Keep screen recordings and
+   corresponding field bundles for each provider.
+
+### Verification of the shape change
+
+- Release host checks passed: 279 for chevrons, obstruction and placement, and
+  389 for route visibility. They include shared geometry, both providers'
+  direction-only eligibility, A* mapped guidance, and MLD presentation ownership.
+  The first run stopped in the restricted Evergine add-on resolver. The retry
+  with installed tooling passed.
+- `dotnet build RescuAR.MAUI/RescuAR.MAUI.csproj -c Release --no-restore -p:RescuArDiagnosticBuild=true`
+  passed with the existing nullable assignment warning in `SafetyCircleService.cs`.
+- Whitespace checks passed. The documentation verifier reported the same 25
+  broken targets in archived material, with none in this change record.
+- The checkout contains the regional assets without a packaged central manifest.
+  Follow the [routing bundle procedure](../../RescuAR/Navigation/Data/QC_IMPORT.md)
+  to match the app identity to the MLD response `data_version` for the field
+  gate. The recording and host checks leave physical rendering on both providers open.

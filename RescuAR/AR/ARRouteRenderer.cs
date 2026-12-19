@@ -420,11 +420,10 @@ public static partial class ARRouteRenderer
 
         public void Apply(ARRouteChevronLayout.Mark mark)
         {
-            const float coreHeight = 0.018f;
             Forward = new(mark.Direction.X, 0, mark.Direction.Y);
             var right = new Vector3(Forward.Z, 0, -Forward.X);
             Center = new(mark.Center.X, 0, mark.Center.Z);
-            var core = Center + new Vector3(0, coreHeight * mark.Scale, 0);
+            var core = Center + new Vector3(0, ARChevronVisual.SurfaceHeight * mark.Scale, 0);
             var along = Forward * (ARChevronVisual.HalfLength * mark.Scale);
             var across = right * (ARChevronVisual.HalfWidth * mark.Scale);
             Tip = core + along;

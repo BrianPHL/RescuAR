@@ -1,10 +1,12 @@
 using System.Numerics;
 using RescuAR.AR;
+using MeshPoint = Evergine.Mathematics.Vector3;
 
 internal static class ARUserRelativeChevronChecks
 {
     public static void Run(Action<bool, string> check)
     {
+        CheckSharedMesh(check);
         var camera = new Vector3(10, 1.5f, -7);
         var generation = new ARRenderGenerationToken(1, 2, 3);
         var frame = Frame(generation, camera, Quaternion.Identity);
@@ -45,6 +47,47 @@ internal static class ARUserRelativeChevronChecks
         ARCameraPoseBridge.SpatialSnapshot bad = Frame(generation, new Vector3(float.NaN, 1, 0), Quaternion.Identity);
         check(!ARUserRelativeChevronRenderer.TryGetCueCenter(bad, out _),
             "an invalid pose cannot place a relative chevron");
+    }
+
+    private static void CheckSharedMesh(Action<bool, string> check)
+    {
+        var (core, coreIndices) = ARChevronVisual.CreateFace(outline: false);
+        var (outline, outlineIndices) = ARChevronVisual.CreateFace(outline: true);
+        check(core.Length == 6 && outline.Length == 12 && core[0].X == 0 && core[3].X == 0 &&
+            core[0].Z > core[3].Z && core[3].Z > core[2].Z &&
+            core[1].X == -core[5].X && core[2].X == -core[4].X &&
+            core[1].Z == core[5].Z && core[2].Z == core[4].Z,
+            "shared chevron has a centered forward apex, open notch and symmetric capped arms");
+        check(core.SequenceEqual(outline.Skip(core.Length)) && outline.All(vertex =>
+                MathF.Abs(vertex.X) <= ARChevronVisual.HalfWidth && MathF.Abs(vertex.Z) <= ARChevronVisual.HalfLength &&
+                vertex.Y == ARChevronVisual.SurfaceHeight),
+            "shared chevron has a flush outline seam inside the existing projection bounds");
+
+        var coreAreas = TriangleAreas(core, coreIndices);
+        var outlineAreas = TriangleAreas(outline, outlineIndices);
+        float exteriorArea = 0;
+        for (int i = 0; i < core.Length; i++)
+        {
+            var a = outline[i];
+            var b = outline[(i + 1) % core.Length];
+            exteriorArea += a.Z * b.X - a.X * b.Z;
+        }
+        check(coreAreas.Length == 4 && outlineAreas.Length == 12 && coreAreas.All(area => area > 0) &&
+            outlineAreas.All(area => area > 0) && MathF.Abs(coreAreas.Sum() + outlineAreas.Sum() - exteriorArea) < 0.00001f,
+            "core and outline tessellate the chevron face with consistent winding and area");
+    }
+
+    private static float[] TriangleAreas(MeshPoint[] vertices, int[] indices)
+    {
+        var areas = new float[indices.Length / 3];
+        for (int i = 0; i < areas.Length; i++)
+        {
+            var a = vertices[indices[i * 3]];
+            var b = vertices[indices[i * 3 + 1]] - a;
+            var c = vertices[indices[i * 3 + 2]] - a;
+            areas[i] = b.X * c.Z - b.Z * c.X;
+        }
+        return areas;
     }
 
     private static ARCameraPoseBridge.SpatialSnapshot Frame(ARRenderGenerationToken generation, Vector3 position,
